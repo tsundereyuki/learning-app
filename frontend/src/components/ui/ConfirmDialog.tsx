@@ -1,7 +1,8 @@
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React, { useEffect, useState } from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+import { useEffect, useState } from "react";
 import { Modal, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 interface ConfirmDialogProps {
@@ -32,7 +33,7 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const [typedText, setTypedText] = useState("");
 
   useEffect(() => {
@@ -50,31 +51,12 @@ export function ConfirmDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
       <View style={styles.backdrop}>
         <View style={[styles.dialog, { backgroundColor: theme.colors.surface }]}>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.title, { color: theme.colors.onSurface }],
-            ]}
-          >
-            {title}
-          </Text>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.message, { color: theme.colors.onSurfaceVariant }],
-            ]}
-          >
-            {message}
-          </Text>
+          <Text style={[styles.title, { color: theme.colors.onSurface }]}>{title}</Text>
+          <Text style={[styles.message, { color: theme.colors.onSurfaceVariant }]}>{message}</Text>
 
           {requiredConfirmText ? (
             <>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.hint, { color: theme.colors.onSurfaceVariant }],
-                ]}
-              >
+              <Text style={[styles.hint, { color: theme.colors.onSurfaceVariant }]}>
                 {i18n.t("settings.deleteTypePrompt")}
               </Text>
               <TextInput
@@ -85,15 +67,12 @@ export function ConfirmDialog({
                 autoCapitalize="characters"
                 autoCorrect={false}
                 style={[
-                  { color: theme.colors.onSurface },
-                  [
-                    styles.input,
-                    {
-                      color: theme.colors.onSurface,
-                      borderColor: theme.colors.outline,
-                      backgroundColor: theme.colors.background,
-                    },
-                  ],
+                  styles.input,
+                  {
+                    color: theme.colors.onSurface,
+                    borderColor: theme.colors.outline,
+                    backgroundColor: theme.colors.background,
+                  },
                 ]}
                 testID="confirm-dialog-input"
               />
@@ -106,12 +85,7 @@ export function ConfirmDialog({
               onPress={onCancel}
               testID="confirm-dialog-cancel"
             >
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.cancelText, { color: theme.colors.onSurfaceVariant }],
-                ]}
-              >
+              <Text style={[styles.cancelText, { color: theme.colors.onSurfaceVariant }]}>
                 {cancelLabel}
               </Text>
             </TouchableOpacity>
@@ -125,16 +99,14 @@ export function ConfirmDialog({
               <Text
                 style={[
                   { color: theme.colors.onSurface },
-                  [
-                    styles.confirmText,
-                    {
-                      color: canConfirm
-                        ? isDestructive
-                          ? theme.colors.error
-                          : theme.colors.primary
-                        : theme.colors.outline,
-                    },
-                  ],
+                  styles.confirmText,
+                  {
+                    color: canConfirm
+                      ? isDestructive
+                        ? theme.colors.error
+                        : theme.colors.primary
+                      : theme.colors.outline,
+                  },
                 ]}
               >
                 {confirmLabel}
