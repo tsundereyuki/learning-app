@@ -1,201 +1,20 @@
 import { getMaterial } from "@/api/endpoints/materials";
 import { getStudySession } from "@/api/endpoints/study";
-import {
-  CardRating,
-  FlashcardItem,
-  QuizQuestion,
-  type StudySession,
-  type Verdict,
-} from "@/api/types";
+import type { StudySession, Verdict } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { SourceRefChip } from "@/components/ui/SourceRefChip";
-import i18n from "@/i18n";
-import { haptics } from "@/lib/haptics";
-import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import { FlatList, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    scoreCard: {
-      marginHorizontal: 20,
-      marginTop: 16,
-      marginBottom: 24,
-      borderRadius: tokens.radii["2xl"],
-      padding: 24,
-      alignItems: "center",
-    },
-    scoreCircle: {
-      width: 120,
-      height: 120,
-      borderRadius: 60,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: 16,
-      shadowColor: theme.colors.shadow,
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.15,
-      shadowRadius: 16,
-      elevation: 4,
-    },
-    scoreNumber: {
-      fontSize: 40,
-      fontWeight: "800",
-    },
-    scoreLabel: {
-      fontSize: 16,
-      fontWeight: "600",
-    },
-    statsRow: {
-      flexDirection: "row",
-      justifyContent: "space-around",
-      width: "100%",
-      marginTop: 16,
-      paddingTop: 16,
-      borderTopWidth: 1,
-    },
-    statItem: {
-      alignItems: "center",
-    },
-    statValue: {
-      fontSize: 22,
-      fontWeight: "800",
-    },
-    statLabel: {
-      fontSize: 12,
-      fontWeight: "500",
-      marginTop: 2,
-    },
-    sectionTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-      paddingHorizontal: 20,
-      marginBottom: 12,
-    },
-    itemCard: {
-      marginHorizontal: 20,
-      marginBottom: 12,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      overflow: "hidden",
-    },
-    itemHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 16,
-    },
-    verdictBadge: {
-      paddingHorizontal: 12,
-      paddingVertical: 4,
-      borderRadius: tokens.radii.full,
-      fontSize: 11,
-      fontWeight: "700",
-    },
-    verdictCorrect: {
-      backgroundColor: theme.colors.successContainer,
-      color: theme.colors.onSuccessContainer,
-    },
-    verdictPartial: {
-      backgroundColor: theme.colors.warningContainer,
-      color: theme.colors.onWarningContainer,
-    },
-    verdictIncorrect: {
-      backgroundColor: theme.colors.errorContainer,
-      color: theme.colors.onErrorContainer,
-    },
-    itemContent: {
-      paddingHorizontal: 16,
-      paddingBottom: 16,
-    },
-    questionPrompt: {
-      fontSize: 15,
-      fontWeight: "600",
-      marginBottom: 12,
-    },
-    answerRow: {
-      flexDirection: "row",
-      gap: 8,
-      marginBottom: 8,
-      flexWrap: "wrap",
-    },
-    answerLabel: {
-      fontSize: 13,
-      fontWeight: "600",
-      color: theme.colors.onSurfaceVariant,
-    },
-    answerText: {
-      fontSize: 13,
-      lineHeight: 20,
-    },
-    explanation: {
-      marginTop: 12,
-      padding: 12,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.successContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.success,
-    },
-    explanationLabel: {
-      fontSize: 12,
-      fontWeight: "600",
-      color: theme.colors.onSuccessContainer,
-      marginBottom: 4,
-    },
-    explanationText: {
-      fontSize: 13,
-      lineHeight: 20,
-      color: theme.colors.onSuccessContainer,
-    },
-    sourceRefs: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 4,
-      marginTop: 12,
-    },
-    actionRow: {
-      flexDirection: "row",
-      gap: 12,
-      paddingHorizontal: 20,
-      paddingBottom: 30,
-    },
-    actionButton: {
-      flex: 1,
-    },
-  });
+import { createStyles } from "@/features/screens/study-result-sessionId.styles";
+import i18n from "@/i18n";
+
+import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { FlatList, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const createVERDICT_COLORS = (theme: AppTheme): Record<Verdict, { bg: string; text: string }> => ({
   correct: { bg: theme.colors.successContainer, text: theme.colors.onSuccessContainer },
@@ -217,7 +36,7 @@ const VERDICT_STYLES: Record<Verdict, keyof ReturnType<typeof createStyles>> = {
 
 export default function StudyResultScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const VERDICT_COLORS = createVERDICT_COLORS(theme);
   const { isAuthenticated } = useAuth();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
@@ -258,11 +77,7 @@ export default function StudyResultScreen() {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -277,14 +92,7 @@ export default function StudyResultScreen() {
             onPress={handleExit}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("history.title")}
@@ -305,14 +113,7 @@ export default function StudyResultScreen() {
             onPress={handleExit}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("history.title")}
@@ -320,11 +121,7 @@ export default function StudyResultScreen() {
           <View style={{ width: 40 }} />
         </View>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.error")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -350,14 +147,7 @@ export default function StudyResultScreen() {
           onPress={handleExit}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
         <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
           {material?.title || i18n.t("history.title")}
@@ -377,75 +167,33 @@ export default function StudyResultScreen() {
         {/* Score Card */}
         <View style={[styles.scoreCard, { backgroundColor: scoreCardBg }]}>
           <View style={[styles.scoreCircle, { shadowColor: scoreCardBg }]}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.scoreNumber, { color: theme.colors.onPrimary }],
-              ]}
-            >
-              {score}%
-            </Text>
+            <Text style={[styles.scoreNumber, { color: theme.colors.onPrimary }]}>{score}%</Text>
           </View>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.scoreLabel, { color: theme.colors.onPrimary }],
-            ]}
-          >
+          <Text style={[styles.scoreLabel, { color: theme.colors.onPrimary }]}>
             {i18n.t("study.scoreLabel", { score })}
           </Text>
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.statValue, { color: theme.colors.onPrimary }],
-                ]}
-              >
+              <Text style={[styles.statValue, { color: theme.colors.onPrimary }]}>
                 {correctCount}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.statLabel, { color: "rgba(255,255,255,0.8)" }],
-                ]}
-              >
+              <Text style={[styles.statLabel, { color: "rgba(255,255,255,0.8)" }]}>
                 {i18n.t("enums.verdicts.correct")}
               </Text>
             </View>
             <View style={styles.statItem}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.statValue, { color: theme.colors.onPrimary }],
-                ]}
-              >
+              <Text style={[styles.statValue, { color: theme.colors.onPrimary }]}>
                 {partialCount}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.statLabel, { color: "rgba(255,255,255,0.8)" }],
-                ]}
-              >
+              <Text style={[styles.statLabel, { color: "rgba(255,255,255,0.8)" }]}>
                 {i18n.t("enums.verdicts.partially_correct")}
               </Text>
             </View>
             <View style={styles.statItem}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.statValue, { color: theme.colors.onPrimary }],
-                ]}
-              >
+              <Text style={[styles.statValue, { color: theme.colors.onPrimary }]}>
                 {incorrectCount}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.statLabel, { color: "rgba(255,255,255,0.8)" }],
-                ]}
-              >
+              <Text style={[styles.statLabel, { color: "rgba(255,255,255,0.8)" }]}>
                 {i18n.t("enums.verdicts.incorrect")}
               </Text>
             </View>
@@ -488,7 +236,8 @@ export default function StudyResultScreen() {
                     <Text
                       style={[
                         { color: theme.colors.onSurface },
-                        [styles.answerRow, { flexDirection: "row" }],
+                        styles.answerRow,
+                        { flexDirection: "row" },
                       ]}
                     >
                       <Text style={styles.answerLabel}>{i18n.t("study.hint")}: </Text>
