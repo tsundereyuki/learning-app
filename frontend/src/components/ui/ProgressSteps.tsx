@@ -1,7 +1,8 @@
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 
 const SOURCE_STAGES = [
@@ -31,7 +32,7 @@ export function ProgressSteps({
   style,
 }: ProgressStepsProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const stages = (
     type === "source_processing" ? SOURCE_STAGES : GENERATE_STAGES
   ) as readonly string[];
@@ -49,21 +50,11 @@ export function ProgressSteps({
       ]}
     >
       <View style={styles.header}>
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.progressText, { color: theme.colors.primary }],
-          ]}
-        >
+        <Text style={[styles.progressText, { color: theme.colors.primary }]}>
           {Math.round(progress)}%
         </Text>
         {detail?.page && detail?.pagesTotal && (
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.detailText, { color: theme.colors.onSurfaceVariant }],
-            ]}
-          >
+          <Text style={[styles.detailText, { color: theme.colors.onSurfaceVariant }]}>
             {detail.page}/{detail.pagesTotal}
           </Text>
         )}
@@ -107,17 +98,15 @@ export function ProgressSteps({
               <Text
                 style={[
                   { color: theme.colors.onSurface },
-                  [
-                    styles.stepLabel,
-                    {
-                      color: isCurrent
-                        ? theme.colors.onSurface
-                        : isDone
-                          ? theme.colors.onSurfaceVariant
-                          : theme.colors.outline,
-                      fontWeight: isCurrent ? "700" : "500",
-                    },
-                  ],
+                  styles.stepLabel,
+                  {
+                    color: isCurrent
+                      ? theme.colors.onSurface
+                      : isDone
+                        ? theme.colors.onSurfaceVariant
+                        : theme.colors.outline,
+                    fontWeight: isCurrent ? "700" : "500",
+                  },
                 ]}
               >
                 {label}
