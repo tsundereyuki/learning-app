@@ -1,6 +1,29 @@
 import { apiClient } from "../client";
 import type { AuthResponse, AuthTokens } from "../types";
 
+export type SocialProvider = "google" | "line";
+export async function getSocialProviders(): Promise<Record<SocialProvider, boolean>> {
+  return (await apiClient.get("/auth/social/providers")).data;
+}
+export async function startSocialLogin(
+  provider: SocialProvider,
+  codeChallenge: string,
+  state: string,
+) {
+  return (
+    await apiClient.post<{ authorizationUrl: string }>(`/auth/social/${provider}/start`, {
+      codeChallenge,
+      state,
+    })
+  ).data;
+}
+export async function exchangeSocialCode(
+  code: string,
+  codeVerifier: string,
+): Promise<AuthResponse> {
+  return (await apiClient.post<AuthResponse>("/auth/social/exchange", { code, codeVerifier })).data;
+}
+
 export async function createGuestSession(): Promise<AuthResponse> {
   const response = await apiClient.post<AuthResponse>("/auth/guest", {});
   return response.data;
