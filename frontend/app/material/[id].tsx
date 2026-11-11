@@ -9,292 +9,21 @@ import type {
 } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { PrimaryButton } from "@/components/ui/Buttons";
+
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SourceRefChip } from "@/components/ui/SourceRefChip";
+import { createStyles } from "@/features/screens/material-id.styles";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Modal,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Modal, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    scrollContent: {
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 120,
-    },
-    materialCard: {
-      marginBottom: 16,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      overflow: "hidden",
-    },
-    materialHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 16,
-    },
-    materialIcon: {
-      width: 56,
-      height: 56,
-      borderRadius: tokens.radii.lg,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    materialInfo: {
-      flex: 1,
-    },
-    materialTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-      marginBottom: 4,
-    },
-    materialMeta: {
-      fontSize: 13,
-      flexDirection: "row",
-      gap: 16,
-      flexWrap: "wrap",
-    },
-    saveButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    contentSection: {
-      padding: 16,
-      borderTopWidth: 1,
-    },
-    sectionTitle: {
-      fontSize: 16,
-      fontWeight: "700",
-      marginBottom: 12,
-    },
-    keyPointItem: {
-      flexDirection: "row",
-      gap: 8,
-      marginBottom: 12,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: tokens.radii.md,
-      borderWidth: 1,
-    },
-    keyPointText: {
-      flex: 1,
-      fontSize: 15,
-      lineHeight: 24,
-    },
-    sectionItem: {
-      marginBottom: 20,
-    },
-    sectionHeading: {
-      fontSize: 17,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
-    sectionBody: {
-      fontSize: 15,
-      lineHeight: 24,
-    },
-    glossaryItem: {
-      flexDirection: "row",
-      gap: 8,
-      marginBottom: 10,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: tokens.radii.md,
-      borderWidth: 1,
-    },
-    glossaryTerm: {
-      fontWeight: "700",
-      fontSize: 15,
-    },
-    glossaryDefinition: {
-      flex: 1,
-      fontSize: 15,
-      lineHeight: 24,
-    },
-    limitationItem: {
-      flexDirection: "row",
-      gap: 8,
-      marginBottom: 8,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.errorContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.error,
-    },
-    limitationText: {
-      flex: 1,
-      fontSize: 14,
-      lineHeight: 22,
-      color: theme.colors.onErrorContainer,
-    },
-    flashcardItem: {
-      marginBottom: 12,
-      padding: 16,
-      borderRadius: tokens.radii.lg,
-      borderWidth: 1,
-    },
-    flashcardFront: {
-      fontSize: 16,
-      fontWeight: "600",
-      marginBottom: 8,
-    },
-    flashcardBack: {
-      fontSize: 15,
-      lineHeight: 24,
-      marginTop: 8,
-      paddingTop: 8,
-      borderTopWidth: 1,
-    },
-    quizItem: {
-      marginBottom: 16,
-      padding: 16,
-      borderRadius: tokens.radii.lg,
-      borderWidth: 1,
-    },
-    quizQuestion: {
-      fontSize: 16,
-      fontWeight: "600",
-      marginBottom: 12,
-    },
-    choiceItem: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      padding: 12,
-      borderRadius: tokens.radii.md,
-      borderWidth: 1,
-      marginBottom: 8,
-    },
-    choiceText: {
-      flex: 1,
-      fontSize: 15,
-    },
-    explanation: {
-      marginTop: 12,
-      padding: 12,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.successContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.success,
-    },
-    explanationLabel: {
-      fontSize: 13,
-      fontWeight: "600",
-      color: theme.colors.onSuccessContainer,
-      marginBottom: 4,
-    },
-    explanationText: {
-      fontSize: 14,
-      lineHeight: 22,
-      color: theme.colors.onSuccessContainer,
-    },
-    actionRow: {
-      flexDirection: "row",
-      gap: 10,
-      marginTop: 16,
-    },
-    actionButton: {
-      flex: 1,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-    },
-    modalContent: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: tokens.radii.xl,
-      padding: 24,
-    },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
-    modalText: {
-      fontSize: 15,
-      lineHeight: 24,
-      marginBottom: 20,
-    },
-    modalButtons: {
-      flexDirection: "row",
-      gap: 12,
-    },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
-    modalButtonCancel: {
-      backgroundColor: theme.colors.surfaceVariant,
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-    },
-    modalButtonConfirm: {
-      backgroundColor: theme.colors.error,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
-    },
-    modalButtonTextCancel: {
-      color: theme.colors.onSurfaceVariant,
-    },
-    modalButtonTextConfirm: {
-      color: theme.colors.onPrimary,
-    },
-  });
 
 const TYPE_ICONS: Record<MaterialType, string> = {
   summary: "📄",
@@ -312,7 +41,7 @@ const createTYPE_COLORS = (
 
 export default function MaterialScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const TYPE_COLORS = createTYPE_COLORS(theme);
   const { isAuthenticated } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -373,11 +102,7 @@ export default function MaterialScreen() {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -392,14 +117,7 @@ export default function MaterialScreen() {
             onPress={() => router.back()}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("navigation.library")}
@@ -433,14 +151,7 @@ export default function MaterialScreen() {
           onPress={() => router.back()}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
         <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]} numberOfLines={2}>
           {material.title}
@@ -498,10 +209,7 @@ export default function MaterialScreen() {
             </View>
             <View style={styles.materialInfo}>
               <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.materialTitle, { color: theme.colors.onSurface }],
-                ]}
+                style={[styles.materialTitle, { color: theme.colors.onSurface }]}
                 numberOfLines={2}
               >
                 {material.title}
@@ -527,23 +235,13 @@ export default function MaterialScreen() {
                     {i18n.t(`enums.materialTypes.${material.type}`)}
                   </Text>
                 </View>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                   {itemCount}{" "}
                   {material.type === "flashcards"
                     ? i18n.t("material.cardsCount", { count: itemCount })
                     : i18n.t("material.questionsCount", { count: itemCount })}
                 </Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                   {formatDate(material.createdAt, i18n.language as "th" | "en")}
                 </Text>
               </View>
@@ -552,12 +250,7 @@ export default function MaterialScreen() {
 
           {material.sourceId && (
             <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  { color: theme.colors.onSurfaceVariant, fontSize: 13 },
-                ]}
-              >
+              <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>
                 {i18n.t("material.createdFrom", { sourceTitle: material.sourceId })}
               </Text>
             </View>
@@ -566,12 +259,7 @@ export default function MaterialScreen() {
           {/* Content Sections */}
           {material.type === "summary" && content && "overview" in content && (
             <View style={styles.contentSection}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sectionTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("material.keyPoints")}
               </Text>
               {(content as SummaryContent).keyPoints.map((kp, idx) => (
@@ -585,20 +273,10 @@ export default function MaterialScreen() {
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.primary, fontSize: 18, marginTop: 2 },
-                    ]}
-                  >
+                  <Text style={[{ color: theme.colors.primary, fontSize: 18, marginTop: 2 }]}>
                     •
                   </Text>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.keyPointText, { color: theme.colors.onSurface }],
-                    ]}
-                  >
+                  <Text style={[styles.keyPointText, { color: theme.colors.onSurface }]}>
                     {kp.text}
                   </Text>
                   {kp.sourceRefs && kp.sourceRefs.length > 0 && (
@@ -615,30 +293,15 @@ export default function MaterialScreen() {
                 </View>
               ))}
 
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sectionTitle, { color: theme.colors.onSurface, marginTop: 20 }],
-                ]}
-              >
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface, marginTop: 20 }]}>
                 {i18n.t("material.sections")}
               </Text>
               {(content as SummaryContent).sections.map((section, idx) => (
                 <View key={`section-${idx}-${section.heading}`} style={styles.sectionItem}>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.sectionHeading, { color: theme.colors.onSurface }],
-                    ]}
-                  >
+                  <Text style={[styles.sectionHeading, { color: theme.colors.onSurface }]}>
                     {section.heading}
                   </Text>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.sectionBody, { color: theme.colors.onSurface }],
-                    ]}
-                  >
+                  <Text style={[styles.sectionBody, { color: theme.colors.onSurface }]}>
                     {section.body}
                   </Text>
                   {section.sourceRefs && section.sourceRefs.length > 0 && (
@@ -658,10 +321,7 @@ export default function MaterialScreen() {
               {(content as SummaryContent).glossary.length > 0 && (
                 <>
                   <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.sectionTitle, { color: theme.colors.onSurface, marginTop: 20 }],
-                    ]}
+                    style={[styles.sectionTitle, { color: theme.colors.onSurface, marginTop: 20 }]}
                   >
                     {i18n.t("material.glossary")}
                   </Text>
@@ -676,20 +336,10 @@ export default function MaterialScreen() {
                         },
                       ]}
                     >
-                      <Text
-                        style={[
-                          { color: theme.colors.onSurface },
-                          [styles.glossaryTerm, { color: theme.colors.onSurface }],
-                        ]}
-                      >
+                      <Text style={[styles.glossaryTerm, { color: theme.colors.onSurface }]}>
                         {item.term}
                       </Text>
-                      <Text
-                        style={[
-                          { color: theme.colors.onSurface },
-                          [styles.glossaryDefinition, { color: theme.colors.onSurface }],
-                        ]}
-                      >
+                      <Text style={[styles.glossaryDefinition, { color: theme.colors.onSurface }]}>
                         {item.definition}
                       </Text>
                     </View>
@@ -700,10 +350,7 @@ export default function MaterialScreen() {
               {(content as SummaryContent).limitations.length > 0 && (
                 <>
                   <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.sectionTitle, { color: theme.colors.onSurface, marginTop: 20 }],
-                    ]}
+                    style={[styles.sectionTitle, { color: theme.colors.onSurface, marginTop: 20 }]}
                   >
                     {i18n.t("material.limitations")}
                   </Text>
@@ -722,12 +369,7 @@ export default function MaterialScreen() {
 
           {material.type === "flashcards" && content && "cards" in content && (
             <View style={styles.contentSection}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sectionTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("material.cardsCount", {
                   count: (content as FlashcardsContent).cards.length,
                 })}
@@ -743,28 +385,15 @@ export default function MaterialScreen() {
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.flashcardFront, { color: theme.colors.onSurface }],
-                    ]}
-                  >
+                  <Text style={[styles.flashcardFront, { color: theme.colors.onSurface }]}>
                     Q: {card.front}
                   </Text>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.flashcardBack, { color: theme.colors.onSurface }],
-                    ]}
-                  >
+                  <Text style={[styles.flashcardBack, { color: theme.colors.onSurface }]}>
                     A: {card.back}
                   </Text>
                   {card.hint && (
                     <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        { color: theme.colors.secondary, fontSize: 13, fontStyle: "italic" },
-                      ]}
+                      style={[{ color: theme.colors.secondary, fontSize: 13, fontStyle: "italic" }]}
                     >
                       💡 {card.hint}
                     </Text>
@@ -787,12 +416,7 @@ export default function MaterialScreen() {
 
           {material.type === "quiz" && content && "questions" in content && (
             <View style={styles.contentSection}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sectionTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("material.questionsCount", {
                   count: (content as QuizContent).questions.length,
                 })}
@@ -808,12 +432,7 @@ export default function MaterialScreen() {
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.quizQuestion, { color: theme.colors.onSurface }],
-                    ]}
-                  >
+                  <Text style={[styles.quizQuestion, { color: theme.colors.onSurface }]}>
                     {idx + 1}. {question.prompt}
                   </Text>
                   {question.choices?.map((choice, cIdx) => (
@@ -851,26 +470,19 @@ export default function MaterialScreen() {
                       <Text
                         style={[
                           { color: theme.colors.onSurface },
-                          [
-                            styles.choiceText,
-                            {
-                              color:
-                                choice.id === question.correctChoiceId
-                                  ? theme.colors.onSuccessContainer
-                                  : theme.colors.onSurface,
-                            },
-                          ],
+                          styles.choiceText,
+                          {
+                            color:
+                              choice.id === question.correctChoiceId
+                                ? theme.colors.onSuccessContainer
+                                : theme.colors.onSurface,
+                          },
                         ]}
                       >
                         {choice.text}
                       </Text>
                       {choice.id === question.correctChoiceId && (
-                        <Text
-                          style={[
-                            { color: theme.colors.onSurface },
-                            { color: theme.colors.onSuccessContainer, fontSize: 16 },
-                          ]}
-                        >
+                        <Text style={[{ color: theme.colors.onSuccessContainer, fontSize: 16 }]}>
                           ✓
                         </Text>
                       )}
@@ -932,12 +544,7 @@ export default function MaterialScreen() {
               onPress={() => setShowDeleteConfirm(true)}
               activeOpacity={0.9}
             >
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  { color: theme.colors.error, fontWeight: "600", fontSize: 15 },
-                ]}
-              >
+              <Text style={[{ color: theme.colors.error, fontWeight: "600", fontSize: 15 }]}>
                 {i18n.t("common.delete")}
               </Text>
             </TouchableOpacity>
@@ -951,20 +558,10 @@ export default function MaterialScreen() {
         <Modal visible={showDeleteConfirm} animationType="slide" transparent>
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("material.deleteTitle")}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalText, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalText, { color: theme.colors.onSurface }]}>
                 {i18n.t("material.deleteDesc")}
               </Text>
               <View style={styles.modalButtons}>
