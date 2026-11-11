@@ -1,110 +1,25 @@
 import { getSourceText } from "@/api/endpoints/sources";
-import { Source, type SourceChunk } from "@/api/types";
+import type { SourceChunk } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { PrimaryButton } from "@/components/ui/Buttons";
+
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { MarkdownLiteText } from "@/components/ui/MarkdownLiteText";
+import { createStyles } from "@/features/screens/source-id-text.styles";
 import i18n from "@/i18n";
-import { formatDate } from "@/lib/format";
-import { haptics } from "@/lib/haptics";
-import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState, useRef } from "react";
-import {
-  FlatList,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    chunkItem: {
-      paddingHorizontal: 20,
-      paddingVertical: 16,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.surfaceVariant,
-    },
-    chunkHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 8,
-    },
-    chunkIndex: {
-      fontSize: 12,
-      fontWeight: "600",
-      color: theme.colors.primary,
-      backgroundColor: theme.colors.primaryContainer,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: tokens.radii.full,
-    },
-    chunkPage: {
-      fontSize: 12,
-      color: theme.colors.onSurfaceVariant,
-      backgroundColor: theme.colors.surfaceVariant,
-      paddingHorizontal: 8,
-      paddingVertical: 2,
-      borderRadius: tokens.radii.full,
-    },
-    chunkText: {
-      fontSize: 15,
-      lineHeight: 24,
-      color: theme.colors.onSurface,
-    },
-    highlight: {
-      backgroundColor: theme.colors.warning,
-      borderRadius: 2,
-    },
-    emptyState: {
-      paddingVertical: 60,
-      alignItems: "center",
-    },
-    loadingContainer: {
-      flex: 1,
-      justifyContent: "center",
-      alignItems: "center",
-      paddingHorizontal: 20,
-    },
-  });
+import { haptics } from "@/lib/haptics";
+
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FlatList, RefreshControl, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SourceTextScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated } = useAuth();
   const { id, chunk } = useLocalSearchParams<{ id: string; chunk?: string }>();
   const [chunks, setChunks] = useState<SourceChunk[]>([]);
@@ -204,14 +119,7 @@ export default function SourceTextScreen() {
           onPress={() => router.back()}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
         <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
           {i18n.t("source.sourceTextTitle")}
@@ -221,11 +129,7 @@ export default function SourceTextScreen() {
 
       {loading && chunks.length === 0 ? (
         <View style={styles.loadingContainer}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       ) : (
         <FlatList
