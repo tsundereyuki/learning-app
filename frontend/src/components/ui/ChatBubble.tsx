@@ -2,7 +2,8 @@ import type { Grounding, Message } from "@/api/types";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+
 import {
   ActivityIndicator,
   StyleSheet,
@@ -63,7 +64,7 @@ export function ChatBubble({
 }: ChatBubbleProps) {
   const theme = useTheme();
   const GROUNDING_COLORS = createGROUNDING_COLORS(theme);
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const isUser = message.role === "user";
   const isSending = status === "sending";
   const isFailed = status === "failed";
