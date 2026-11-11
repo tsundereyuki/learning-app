@@ -1,3 +1,4 @@
+import { persistAuthTokens } from "@/auth/session";
 import { tokenStore } from "@/auth/tokenStore";
 import i18n from "@/i18n";
 import { normalizeDisplayNames } from "@/lib/displayNames";
@@ -82,8 +83,7 @@ async function refreshAuthTokens(): Promise<string | null> {
       );
 
       const tokens = response.data.tokens;
-      tokenStore.setAccessToken(tokens.accessToken, tokens.accessTokenExpiresAt);
-      await tokenStore.setRefreshToken(tokens.refreshToken);
+      await persistAuthTokens(tokens);
       return tokens.accessToken;
     } catch (err: any) {
       await tokenStore.clearTokens();
