@@ -2,7 +2,9 @@ import { getDb } from "../src/db/client.ts";
 
 async function runMigrations() {
   console.log("Initializing JSON data store...");
-  await getDb().select().from((await import("../src/db/schema.ts")).users);
+  await getDb()
+    .select()
+    .from((await import("../src/db/schema.ts")).users);
   console.log("JSON data store is ready.");
 }
 
