@@ -2,157 +2,20 @@ import { getHome } from "@/api/endpoints/home";
 import { getStudySessions } from "@/api/endpoints/study";
 import type { Job, StudySession } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Banner } from "@/components/ui/Banner";
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { createStyles } from "@/features/screens/history.styles";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
-import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { router } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import {
-  FlatList,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 44,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 26,
-      fontWeight: "700",
-    },
-    scrollContent: {
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 120,
-    },
-    sectionTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-      marginBottom: 12,
-      marginTop: 8,
-    },
-    jobCard: {
-      marginBottom: 12,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      overflow: "hidden",
-    },
-    jobHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 14,
-    },
-    jobIcon: {
-      width: 44,
-      height: 44,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    jobInfo: {
-      flex: 1,
-    },
-    jobTitle: {
-      fontSize: 15,
-      fontWeight: "600",
-      marginBottom: 2,
-    },
-    jobMeta: {
-      fontSize: 12,
-      flexDirection: "row",
-      gap: 12,
-      flexWrap: "wrap",
-    },
-    jobStatusBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: tokens.radii.full,
-      fontSize: 11,
-      fontWeight: "600",
-    },
-    sessionCard: {
-      marginBottom: 12,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      overflow: "hidden",
-    },
-    sessionHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 14,
-    },
-    sessionIcon: {
-      width: 44,
-      height: 44,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sessionInfo: {
-      flex: 1,
-    },
-    sessionTitle: {
-      fontSize: 15,
-      fontWeight: "600",
-      marginBottom: 2,
-    },
-    sessionMeta: {
-      fontSize: 12,
-      flexDirection: "row",
-      gap: 12,
-      flexWrap: "wrap",
-    },
-    sessionScore: {
-      fontSize: 16,
-      fontWeight: "700",
-      marginRight: 12,
-    },
-    actionButton: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: tokens.radii.md,
-      borderWidth: 1,
-      backgroundColor: theme.colors.surface,
-    },
-    actionButtonText: {
-      fontSize: 13,
-      fontWeight: "600",
-    },
-    emptyState: {
-      paddingVertical: 40,
-      alignItems: "center",
-    },
-  });
+import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 const JOB_TYPE_ICONS: Record<string, string> = {
   source_processing: "📄",
@@ -178,7 +41,7 @@ const SESSION_MODE_ICONS = {
 
 export default function HistoryScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const JOB_STATUS_COLORS = createJOB_STATUS_COLORS(theme);
   const { isAuthenticated } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
@@ -238,19 +101,9 @@ export default function HistoryScreen() {
   );
 
   return (
-    <SafeAreaView
-      style={[
-        { backgroundColor: theme.colors.background },
-        [styles.container, { backgroundColor: theme.colors.background }],
-      ]}
-    >
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={styles.header}>
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.headerTitle, { color: theme.colors.onSurface }],
-          ]}
-        >
+        <Text style={[styles.headerTitle, { color: theme.colors.onSurface }]}>
           {i18n.t("navigation.history")}
         </Text>
       </View>
@@ -261,12 +114,7 @@ export default function HistoryScreen() {
       >
         {activeAndFailedJobs.length > 0 && (
           <>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.sectionTitle, { color: theme.colors.onSurface }],
-              ]}
-            >
+            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("history.activeAndFailedJobs")}
             </Text>
             {activeAndFailedJobs.map((job) => (
@@ -289,29 +137,14 @@ export default function HistoryScreen() {
                     </Text>
                   </View>
                   <View style={styles.jobInfo}>
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        [styles.jobTitle, { color: theme.colors.onSurface }],
-                      ]}
-                    >
+                    <Text style={[styles.jobTitle, { color: theme.colors.onSurface }]}>
                       {i18n.t(`enums.jobTypes.${job.type}`)}
                     </Text>
                     <View style={styles.jobMeta}>
-                      <Text
-                        style={[
-                          { color: theme.colors.onSurface },
-                          { color: theme.colors.onSurfaceVariant },
-                        ]}
-                      >
+                      <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                         {job.stage ? i18n.t(`enums.stages.${job.stage}`) : ""}
                       </Text>
-                      <Text
-                        style={[
-                          { color: theme.colors.onSurface },
-                          { color: theme.colors.onSurfaceVariant },
-                        ]}
-                      >
+                      <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                         {formatDate(job.createdAt, i18n.language as "th" | "en")}
                       </Text>
                     </View>
@@ -327,12 +160,7 @@ export default function HistoryScreen() {
           </>
         )}
 
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.sectionTitle, { color: theme.colors.onSurface }],
-          ]}
-        >
+        <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
           {i18n.t("history.sessionsTitle")}
         </Text>
         {sessions.length > 0 ? (
@@ -353,50 +181,25 @@ export default function HistoryScreen() {
                   </Text>
                 </View>
                 <View style={styles.sessionInfo}>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.sessionTitle, { color: theme.colors.onSurface }],
-                    ]}
-                  >
+                  <Text style={[styles.sessionTitle, { color: theme.colors.onSurface }]}>
                     {i18n.t(`enums.materialTypes.${session.mode}`)}
                   </Text>
                   <View style={styles.sessionMeta}>
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        { color: theme.colors.onSurfaceVariant },
-                      ]}
-                    >
+                    <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                       {formatDate(session.startedAt, i18n.language as "th" | "en")}
                     </Text>
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        { color: theme.colors.onSurfaceVariant },
-                      ]}
-                    >
+                    <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                       {session.itemsAnswered}/{session.itemsTotal} {i18n.t("common.pages")}
                     </Text>
                     {session.status === "completed" && (
-                      <Text
-                        style={[
-                          { color: theme.colors.onSurface },
-                          { color: theme.colors.onSurfaceVariant },
-                        ]}
-                      >
+                      <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                         {i18n.t("history.completed")}
                       </Text>
                     )}
                   </View>
                 </View>
                 {session.score !== null && session.score !== undefined && (
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.sessionScore, { color: theme.colors.primary }],
-                    ]}
-                  >
+                  <Text style={[styles.sessionScore, { color: theme.colors.primary }]}>
                     {i18n.t("history.scoreText", { score: session.score })}
                   </Text>
                 )}
@@ -405,12 +208,7 @@ export default function HistoryScreen() {
                   onPress={() => router.push(`/study/result/${session.id}`)}
                   activeOpacity={0.9}
                 >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.actionButtonText, { color: theme.colors.primary }],
-                    ]}
-                  >
+                  <Text style={[styles.actionButtonText, { color: theme.colors.primary }]}>
                     {i18n.t("common.viewAll")}
                   </Text>
                 </TouchableOpacity>
@@ -432,12 +230,7 @@ export default function HistoryScreen() {
             onPress={() => fetchData(false)}
             disabled={refreshing}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.primary, fontWeight: "600" },
-              ]}
-            >
+            <Text style={[{ color: theme.colors.primary, fontWeight: "600" }]}>
               {i18n.t("common.viewAll")}
             </Text>
           </TouchableOpacity>
