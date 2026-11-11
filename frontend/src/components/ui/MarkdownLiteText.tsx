@@ -1,5 +1,6 @@
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+
 import { StyleSheet, Text, type TextStyle } from "react-native";
 
 interface MarkdownLiteTextProps {
@@ -61,7 +62,7 @@ function parseContent(content: string): ParsedLine[] {
 
 export function MarkdownLiteText({ content, style, selectable = true }: MarkdownLiteTextProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const lines = parseContent(content);
 
   return (
@@ -70,10 +71,7 @@ export function MarkdownLiteText({ content, style, selectable = true }: Markdown
         <Text
           key={line.key}
           selectable={selectable}
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.line, { color: theme.colors.onSurface }, style],
-          ]}
+          style={[styles.line, { color: theme.colors.onSurface }, style]}
         >
           {line.isBullet ? "• " : ""}
           {line.segments.map((segment) =>
