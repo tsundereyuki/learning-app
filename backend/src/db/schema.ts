@@ -13,6 +13,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { DEFAULT_DISPLAY_NAME, DEFAULT_USER_PREFERENCES } from "../lib/user-defaults.ts";
 
 // Users
 export const users = pgTable("users", {
@@ -20,17 +21,44 @@ export const users = pgTable("users", {
   email: text("email").unique(),
   passwordHash: text("password_hash"),
   isGuest: boolean("is_guest").notNull().default(false),
-  displayName: text("display_name").notNull().default("นักเรียน"),
-  preferences: jsonb("preferences").notNull().default({
-    uiLanguage: "th",
-    contentLanguage: "auto",
-    level: "general",
-    theme: "system",
-  }),
+  displayName: text("display_name").notNull().default(DEFAULT_DISPLAY_NAME),
+  preferences: jsonb("preferences").notNull().default(DEFAULT_USER_PREFERENCES),
   consentVersion: text("consent_version"),
   consentAt: timestamp("consent_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// OAuth subjects are the account key; matching email addresses never link accounts.
+export const socialIdentities = pgTable(
+  "social_identities",
+  {
+    provider: text("provider").notNull(),
+    subject: text("subject").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.provider, table.subject] })],
+);
+
+export const oauthStates = pgTable("oauth_states", {
+  stateHash: text("state_hash").primaryKey(),
+  provider: text("provider").notNull(),
+  nonce: text("nonce").notNull(),
+  providerVerifier: text("provider_verifier").notNull(),
+  appChallenge: text("app_challenge").notNull(),
+  appState: text("app_state").notNull(),
+  guestUserId: uuid("guest_user_id").references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  appChallenge: text("app_challenge").notNull(),
+  profile: jsonb("profile").notNull(),
+  guestUserId: uuid("guest_user_id").references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
 // Refresh Tokens
