@@ -1,104 +1,19 @@
-import { randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
-import { SignJWT, jwtVerify } from "jose";
-import { env } from "../config/env.ts";
+import { eq } from "drizzle-orm";
 import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
-import { sha256 } from "../lib/hash.ts";
-import { generateId } from "../lib/ids.ts";
+import { DEFAULT_DISPLAY_NAME, DEFAULT_USER_PREFERENCES } from "../lib/user-defaults.ts";
+import { AuthTokenService } from "./auth-tokens.ts";
+export type { AuthTokens, UserTokenPayload } from "./auth-tokens.ts";
 
-export interface UserTokenPayload {
-  sub: string;
-  jti: string;
-}
-
-export interface AuthTokens {
-  accessToken: string;
-  accessTokenExpiresAt: string;
-  refreshToken: string;
-  refreshTokenExpiresAt: string;
-}
-
-export class AuthService {
-  private secretKey: Uint8Array;
-
-  constructor() {
-    this.secretKey = new TextEncoder().encode(env.JWT_SECRET);
-  }
-
-  public async generateTokens(
-    userId: string,
-    familyId?: string,
-    userAgent?: string,
-  ): Promise<AuthTokens> {
-    const db = getDb();
-    const jti = generateId();
-    const accessExp = Math.floor(Date.now() / 1000) + env.ACCESS_TOKEN_TTL_SEC;
-
-    const accessToken = await new SignJWT({ sub: userId })
-      .setProtectedHeader({ alg: "HS256" })
-      .setJti(jti)
-      .setIssuedAt()
-      .setExpirationTime(accessExp)
-      .sign(this.secretKey);
-
-    const refreshTokenRaw = randomBytes(48).toString("base64url");
-    const refreshHash = sha256(refreshTokenRaw);
-    const tokenFamily = familyId || generateId();
-    const refreshExpDate = new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
-
-    await db.insert(schema.refreshTokens).values({
-      userId,
-      familyId: tokenFamily,
-      tokenHash: refreshHash,
-      expiresAt: refreshExpDate,
-      userAgent: userAgent || null,
-    });
-
-    return {
-      accessToken,
-      accessTokenExpiresAt: new Date(accessExp * 1000).toISOString(),
-      refreshToken: refreshTokenRaw,
-      refreshTokenExpiresAt: refreshExpDate.toISOString(),
-    };
-  }
-
-  public async verifyAccessToken(token: string): Promise<UserTokenPayload> {
-    try {
-      const { payload } = await jwtVerify(token, this.secretKey, {
-        algorithms: ["HS256"],
-      });
-
-      if (!payload.sub || !payload.jti) {
-        throw new AppError("UNAUTHENTICATED", { message: "Invalid token payload" });
-      }
-
-      return {
-        sub: payload.sub,
-        jti: payload.jti,
-      };
-    } catch (err: any) {
-      if (err instanceof AppError) throw err;
-      if (err.code === "ERR_JWT_EXPIRED") {
-        throw new AppError("TOKEN_EXPIRED", { message: "Access token has expired" });
-      }
-      throw new AppError("UNAUTHENTICATED", { message: "Invalid access token" });
-    }
-  }
-
+export class AuthService extends AuthTokenService {
   public async createGuest(userAgent?: string) {
     const db = getDb();
     const [user] = await db
       .insert(schema.users)
       .values({
         isGuest: true,
-        displayName: "นักเรียน",
-        preferences: {
-          uiLanguage: "th",
-          contentLanguage: "auto",
-          level: "general",
-          theme: "system",
-        },
+        displayName: DEFAULT_DISPLAY_NAME,
+        preferences: { ...DEFAULT_USER_PREFERENCES },
       })
       .returning();
 
@@ -158,14 +73,9 @@ export class AuthService {
       .values({
         email: emailNorm,
         passwordHash,
-        displayName: params.displayName?.trim() || "นักเรียน",
+        displayName: params.displayName?.trim() || DEFAULT_DISPLAY_NAME,
         isGuest: false,
-        preferences: {
-          uiLanguage: "th",
-          contentLanguage: "auto",
-          level: "general",
-          theme: "system",
-        },
+        preferences: { ...DEFAULT_USER_PREFERENCES },
       })
       .returning();
 
@@ -194,60 +104,6 @@ export class AuthService {
 
     const tokens = await this.generateTokens(user.id, undefined, userAgent);
     return { user: formatUserResponse(user), tokens };
-  }
-
-  public async refresh(
-    refreshTokenRaw: string,
-    userAgent?: string,
-  ): Promise<{ tokens: AuthTokens }> {
-    const db = getDb();
-    const tokenHash = sha256(refreshTokenRaw);
-
-    const [record] = await db
-      .select()
-      .from(schema.refreshTokens)
-      .where(eq(schema.refreshTokens.tokenHash, tokenHash));
-
-    if (!record) {
-      throw new AppError("REFRESH_TOKEN_INVALID", {
-        message: "Refresh token not found or invalid",
-      });
-    }
-
-    // Check reuse
-    if (record.revokedAt) {
-      // Token reuse detected! Revoke whole family
-      await db
-        .update(schema.refreshTokens)
-        .set({ revokedAt: new Date() })
-        .where(eq(schema.refreshTokens.familyId, record.familyId));
-
-      throw new AppError("REFRESH_TOKEN_REUSED", {
-        message: "Refresh token reuse detected; session family has been revoked",
-      });
-    }
-
-    if (new Date() > record.expiresAt) {
-      throw new AppError("REFRESH_TOKEN_INVALID", { message: "Refresh token has expired" });
-    }
-
-    // Revoke old token and rotate
-    await db
-      .update(schema.refreshTokens)
-      .set({ revokedAt: new Date() })
-      .where(eq(schema.refreshTokens.id, record.id));
-
-    const tokens = await this.generateTokens(record.userId, record.familyId, userAgent);
-    return { tokens };
-  }
-
-  public async logout(refreshTokenRaw: string): Promise<void> {
-    const db = getDb();
-    const tokenHash = sha256(refreshTokenRaw);
-    await db
-      .update(schema.refreshTokens)
-      .set({ revokedAt: new Date() })
-      .where(eq(schema.refreshTokens.tokenHash, tokenHash));
   }
 }
 
