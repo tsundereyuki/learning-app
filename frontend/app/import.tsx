@@ -1,181 +1,23 @@
 import { getMeta } from "@/api/endpoints/home";
 import { createSource } from "@/api/endpoints/sources";
 import { localizeError } from "@/api/errors";
-import { Banner } from "@/components/ui/Banner";
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+
+import { PrimaryButton } from "@/components/ui/Buttons";
+import { createStyles } from "@/features/screens/import.styles";
 import i18n from "@/i18n";
 import { formatBytes } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { type PreparedFile, prepareImagesForUpload } from "@/lib/imageUtils";
 import { generateUuid } from "@/lib/uuid";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Image,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Alert, Image, Platform, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    content: {
-      flex: 1,
-      paddingHorizontal: 20,
-      paddingTop: 24,
-    },
-    section: {
-      marginBottom: 24,
-      backgroundColor: theme.colors.surface,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-      overflow: "hidden",
-    },
-    sectionTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-      paddingHorizontal: 20,
-      paddingTop: 20,
-      paddingBottom: 8,
-    },
-    sectionDesc: {
-      fontSize: 14,
-      color: theme.colors.onSurfaceVariant,
-      paddingHorizontal: 20,
-      paddingBottom: 16,
-      lineHeight: 22,
-    },
-    optionButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 16,
-      paddingHorizontal: 20,
-      paddingVertical: 16,
-      borderTopWidth: 1,
-      borderTopColor: theme.colors.surfaceVariant,
-    },
-    optionIcon: {
-      width: 48,
-      height: 48,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    optionInfo: {
-      flex: 1,
-    },
-    optionLabel: {
-      fontSize: 15,
-      fontWeight: "600",
-      marginBottom: 2,
-    },
-    optionMeta: {
-      fontSize: 13,
-      color: theme.colors.onSurfaceVariant,
-    },
-    divider: {
-      height: 1,
-      backgroundColor: theme.colors.surfaceVariant,
-      marginHorizontal: 20,
-    },
-    selectedFilesContainer: {
-      marginTop: 24,
-      paddingHorizontal: 20,
-    },
-    selectedFilesTitle: {
-      fontSize: 16,
-      fontWeight: "700",
-      marginBottom: 12,
-    },
-    selectedFileItem: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 12,
-      borderRadius: tokens.radii.lg,
-      backgroundColor: "transparent",
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-      marginBottom: 8,
-    },
-    selectedFileIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.primaryContainer,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    selectedFileInfo: {
-      flex: 1,
-    },
-    selectedFileName: {
-      fontSize: 14,
-      fontWeight: "500",
-      marginBottom: 2,
-    },
-    selectedFileMeta: {
-      fontSize: 12,
-      color: theme.colors.onSurfaceVariant,
-    },
-    selectedFileDelete: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: theme.colors.errorContainer,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    uploadButton: {
-      marginHorizontal: 20,
-      marginTop: 20,
-      marginBottom: 30,
-    },
-    uploadButtonDisabled: {
-      opacity: 0.6,
-    },
-    emptyState: {
-      paddingVertical: 40,
-      alignItems: "center",
-    },
-  });
 
 type DocumentPickerAsset = {
   uri: string;
@@ -193,7 +35,7 @@ type ImagePickerAsset = {
 
 export default function ImportScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [selectedDocument, setSelectedDocument] = useState<DocumentPickerAsset | null>(null);
   const [meta, setMeta] = useState<any>(null);
@@ -333,14 +175,7 @@ export default function ImportScreen() {
           onPress={handleClose}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
         <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
           {i18n.t("import.title")}
@@ -366,12 +201,7 @@ export default function ImportScreen() {
               <Text style={[{ color: theme.colors.onSurface }, { fontSize: 22 }]}>🖼️</Text>
             </View>
             <View style={styles.optionInfo}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.optionLabel, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.optionLabel, { color: theme.colors.onSurface }]}>
                 {i18n.t("import.galleryTitle")}
               </Text>
               <Text style={[{ color: theme.colors.onSurface }, styles.optionMeta]}>
@@ -398,12 +228,7 @@ export default function ImportScreen() {
               <Text style={[{ color: theme.colors.onSurface }, { fontSize: 22 }]}>📄</Text>
             </View>
             <View style={styles.optionInfo}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.optionLabel, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.optionLabel, { color: theme.colors.onSurface }]}>
                 {i18n.t("import.documentTitle")}
               </Text>
               <Text style={[{ color: theme.colors.onSurface }, styles.optionMeta]}>
@@ -441,14 +266,7 @@ export default function ImportScreen() {
                   onPress={() => handleRemoveImage(index)}
                   accessibilityLabel={i18n.t("common.delete")}
                 >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.error, fontSize: 14 },
-                    ]}
-                  >
-                    ✕
-                  </Text>
+                  <Text style={[{ color: theme.colors.error, fontSize: 14 }]}>✕</Text>
                 </TouchableOpacity>
               </View>
             ))}
@@ -472,14 +290,7 @@ export default function ImportScreen() {
                   onPress={handleRemoveDocument}
                   accessibilityLabel={i18n.t("common.delete")}
                 >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.error, fontSize: 14 },
-                    ]}
-                  >
-                    ✕
-                  </Text>
+                  <Text style={[{ color: theme.colors.error, fontSize: 14 }]}>✕</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -498,12 +309,7 @@ export default function ImportScreen() {
               borderColor: theme.colors.error,
             }}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.error, fontSize: 14 },
-              ]}
-            >
+            <Text style={[{ color: theme.colors.error, fontSize: 14 }]}>
               {localizeError(error)}
             </Text>
           </View>
