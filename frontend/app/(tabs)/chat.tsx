@@ -4,154 +4,21 @@ import type { Conversation, Source } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { createStyles } from "@/features/screens/chat.styles";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
-import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useRef, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingBottom: 8,
-    },
-    title: {
-      fontSize: 26,
-      fontWeight: "700",
-    },
-    listContent: {
-      paddingHorizontal: 20,
-      paddingBottom: 120,
-    },
-    conversationList: {
-      flex: 1,
-    },
-    conversationItem: {
-      padding: 16,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      marginBottom: 12,
-    },
-    conversationHeader: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "flex-start",
-      marginBottom: 8,
-    },
-    conversationTitle: {
-      fontSize: 16,
-      fontWeight: "600",
-      flex: 1,
-      marginRight: 12,
-    },
-    conversationMeta: {
-      fontSize: 12,
-      flexDirection: "row",
-      gap: 12,
-      marginTop: 8,
-    },
-    sourceBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 8,
-      paddingVertical: 3,
-      borderRadius: tokens.radii.full,
-      fontSize: 11,
-      fontWeight: "600",
-      backgroundColor: theme.colors.primaryContainer,
-      color: theme.colors.primary,
-    },
-    newChatButton: {
-      position: "absolute",
-      right: 20,
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: theme.colors.primary,
-      alignItems: "center",
-      justifyContent: "center",
-      elevation: 6,
-      shadowColor: theme.colors.shadow,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
-      shadowRadius: 12,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-    },
-    modalContent: {
-      maxHeight: "80%",
-      backgroundColor: theme.colors.surface,
-      borderRadius: tokens.radii.xl,
-      padding: 24,
-    },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: "700",
-      marginBottom: 16,
-    },
-    sourceItem: {
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.surfaceVariant,
-    },
-    sourceItemLast: {
-      borderBottomWidth: 0,
-    },
-    sourceItemContent: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-    },
-    sourceIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.primaryContainer,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sourceInfo: {
-      flex: 1,
-    },
-    sourceTitle: {
-      fontSize: 15,
-      fontWeight: "600",
-    },
-    sourceMeta: {
-      fontSize: 12,
-      color: theme.colors.onSurfaceVariant,
-    },
-    cancelButton: {
-      marginTop: 20,
-      alignItems: "center",
-    },
-    cancelText: {
-      fontSize: 16,
-      fontWeight: "600",
-      color: theme.colors.onSurfaceVariant,
-    },
-  });
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export default function ChatScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useAuth();
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -220,12 +87,7 @@ export default function ChatScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.title, { color: theme.colors.onSurface }],
-          ]}
-        >
+        <Text style={[styles.title, { color: theme.colors.onSurface }]}>
           {i18n.t("navigation.chat")}
         </Text>
       </View>
@@ -247,30 +109,19 @@ export default function ChatScreen() {
             >
               <View style={styles.conversationHeader}>
                 <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    [styles.conversationTitle, { color: theme.colors.onSurface }],
-                  ]}
+                  style={[styles.conversationTitle, { color: theme.colors.onSurface }]}
                   numberOfLines={1}
                 >
                   {conv.title ||
                     (conv.sourceId ? i18n.t("chat.newChatWithSource") : i18n.t("chat.newChat"))}
                 </Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant, fontSize: 12 },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 12 }]}>
                   {formatDate(conv.updatedAt, i18n.language as "th" | "en")}
                 </Text>
               </View>
               {conv.lastMessagePreview && (
                 <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant, fontSize: 14, lineHeight: 20 },
-                  ]}
+                  style={[{ color: theme.colors.onSurfaceVariant, fontSize: 14, lineHeight: 20 }]}
                   numberOfLines={2}
                 >
                   {conv.lastMessagePreview}
@@ -302,11 +153,7 @@ export default function ChatScreen() {
 
       {loading && conversations.length === 0 && (
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       )}
 
@@ -323,14 +170,7 @@ export default function ChatScreen() {
           accessibilityRole="button"
           accessibilityLabel={i18n.t("chat.newChat")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { fontSize: 28, color: theme.colors.onPrimary },
-            ]}
-          >
-            +
-          </Text>
+          <Text style={[{ fontSize: 28, color: theme.colors.onPrimary }]}>+</Text>
         </TouchableOpacity>
       )}
 
@@ -346,12 +186,7 @@ export default function ChatScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: theme.colors.surface }]}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.modalTitle, { color: theme.colors.onSurface }],
-              ]}
-            >
+            <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("chat.newChat")}
             </Text>
             <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
@@ -365,12 +200,7 @@ export default function ChatScreen() {
                     <Text style={[{ color: theme.colors.onSurface }, { fontSize: 18 }]}>💬</Text>
                   </View>
                   <View style={styles.sourceInfo}>
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        [styles.sourceTitle, { color: theme.colors.onSurface }],
-                      ]}
-                    >
+                    <Text style={[styles.sourceTitle, { color: theme.colors.onSurface }]}>
                       {i18n.t("chat.newChat")}
                     </Text>
                     <Text style={[{ color: theme.colors.onSurface }, styles.sourceMeta]}>
@@ -382,7 +212,6 @@ export default function ChatScreen() {
               {availableSources.length > 0 && (
                 <Text
                   style={[
-                    { color: theme.colors.onSurface },
                     {
                       marginTop: 16,
                       marginBottom: 8,
@@ -419,10 +248,7 @@ export default function ChatScreen() {
                     </View>
                     <View style={styles.sourceInfo}>
                       <Text
-                        style={[
-                          { color: theme.colors.onSurface },
-                          [styles.sourceTitle, { color: theme.colors.onSurface }],
-                        ]}
+                        style={[styles.sourceTitle, { color: theme.colors.onSurface }]}
                         numberOfLines={2}
                       >
                         {source.title}
