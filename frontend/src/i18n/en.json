@@ -261,6 +261,10 @@
     "apiUrl": "Server API URL"
   },
   "auth": {
+    "continueGoogle": "Continue with Google",
+    "continueLine": "Continue with LINE",
+    "socialUnavailable": "Social sign-in will be available soon.",
+    "returningToApp": "Completing sign-in… If you opened an old link, please sign in again.",
     "signInTitle": "Sign In",
     "signInSubtitle": "Welcome back to your study journey",
     "registerTitle": "Register Account",
@@ -389,6 +393,9 @@
     }
   },
   "errors": {
+    "SOCIAL_LOGIN_NOT_CONFIGURED": "Sign-in with this provider is not available yet.",
+    "SOCIAL_LOGIN_FAILED": "Sign-in failed or expired. Please try again.",
+    "SOCIAL_EMAIL_CONFLICT": "This email already has an account. Please use your original sign-in method.",
     "VALIDATION_ERROR": "Invalid request parameters. Please verify and try again.",
     "UNAUTHENTICATED": "Session expired or missing authentication. Please sign in.",
     "TOKEN_EXPIRED": "Token expired. Session is being automatically refreshed.",
