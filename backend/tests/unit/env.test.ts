@@ -2,6 +2,38 @@ import { describe, expect, it } from "bun:test";
 import { loadEnv } from "../../src/config/env.ts";
 
 describe("Environment Validation", () => {
+  it("keeps runtime defaults and explicit provider settings", () => {
+    const test = loadEnv({ NODE_ENV: "test" });
+    expect(test.STORAGE_DIR).toBe("/tmp/thaistudy-storage");
+    expect(test.DOCS_ENABLED).toBe(true);
+    const production = loadEnv({
+      NODE_ENV: "production",
+      JWT_SECRET: "x".repeat(32),
+      GOOGLE_CLIENT_ID: "google-client",
+      GOOGLE_CLIENT_SECRET: "google-secret",
+      LINE_CHANNEL_ID: "line-channel",
+      LINE_CHANNEL_SECRET: "line-secret",
+    });
+    expect(production.DOCS_ENABLED).toBe(false);
+    expect(production.STORAGE_DIR).toBe("./data/storage");
+    expect(production.GOOGLE_CLIENT_ID).toBe("google-client");
+    expect(production.LINE_CHANNEL_SECRET).toBe("line-secret");
+  });
+
+  it("preserves numeric coercion, boolean overrides and invalid-number validation", () => {
+    const parsed = loadEnv({
+      NODE_ENV: "test",
+      PORT: "3001.5",
+      WORKER_ENABLED: "false",
+      DOCS_ENABLED: "true",
+      GENERATION_PRIMARY_TIMEOUT_MS: "1234.5",
+    });
+    expect(parsed.PORT).toBe(3001);
+    expect(parsed.GENERATION_PRIMARY_TIMEOUT_MS).toBe(1234.5);
+    expect(parsed.WORKER_ENABLED).toBe(false);
+    expect(parsed.DOCS_ENABLED).toBe(true);
+    expect(() => loadEnv({ NODE_ENV: "test", PORT: "invalid" })).toThrow(/PORT/);
+  });
   it("loads valid env with defaults", () => {
     const valid = {
       DATABASE_URL: "postgres://user:pass@localhost:5432/db",
