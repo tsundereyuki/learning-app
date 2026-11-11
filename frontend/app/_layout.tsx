@@ -1,6 +1,6 @@
 import { createQueryClient, setupFocusManager } from "@/api/queryClient";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
-import i18n from "@/i18n";
+
 import { setupNetworkManager } from "@/lib/network";
 import { darkPaperTheme, lightPaperTheme } from "@/theme/paperTheme";
 import {
@@ -12,16 +12,8 @@ import {
 } from "@expo-google-fonts/noto-sans-thai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
-import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Appearance,
-  Platform,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Appearance, StatusBar, StyleSheet, Text, View } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
