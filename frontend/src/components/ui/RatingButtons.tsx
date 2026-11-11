@@ -2,7 +2,8 @@ import type { CardRating } from "@/api/types";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+
 import { StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from "react-native";
 
 const RATINGS: CardRating[] = ["again", "hard", "good", "easy"];
@@ -45,7 +46,7 @@ export function RatingButtons({ onRate, disabled = false, style }: RatingButtons
   const theme = useTheme();
   const RATING_BUTTON_STYLES = createRATING_BUTTON_STYLES(theme);
   const RATING_TEXT_COLORS = createRATING_TEXT_COLORS(theme);
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   return (
     <View style={[styles.ratingRow, style]}>
       {RATINGS.map((rating) => (
@@ -62,7 +63,8 @@ export function RatingButtons({ onRate, disabled = false, style }: RatingButtons
           <Text
             style={[
               { color: theme.colors.onSurface },
-              [styles.ratingText, { color: RATING_TEXT_COLORS[rating] }],
+              styles.ratingText,
+              { color: RATING_TEXT_COLORS[rating] },
             ]}
           >
             {ratingLabel(rating)}
