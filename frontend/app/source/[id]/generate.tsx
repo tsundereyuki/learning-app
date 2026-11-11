@@ -1,208 +1,28 @@
 import { createMaterial } from "@/api/endpoints/materials";
 import { getSource } from "@/api/endpoints/sources";
-import { MaterialType, type Source } from "@/api/types";
+import type { Source } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ProgressSteps } from "@/components/ui/ProgressSteps";
+import { createStyles } from "@/features/screens/source-id-generate.styles";
 import { useJob } from "@/features/sources/useJob";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { generateUuid } from "@/lib/uuid";
-import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    handle: {
-      width: 40,
-      height: 5,
-      borderRadius: 2.5,
-      backgroundColor: theme.colors.outlineVariant,
-      alignSelf: "center",
-      marginTop: 8,
-      marginBottom: 16,
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingBottom: 16,
-    },
-    headerTitle: {
-      fontSize: 20,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    content: {
-      paddingHorizontal: 20,
-      paddingBottom: 30,
-    },
-    sourceInfo: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 16,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      marginBottom: 20,
-    },
-    sourceIcon: {
-      width: 48,
-      height: 48,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.primaryContainer,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sourceTitle: {
-      fontSize: 16,
-      fontWeight: "600",
-    },
-    sourceMeta: {
-      fontSize: 12,
-      color: theme.colors.onSurfaceVariant,
-    },
-    section: {
-      marginBottom: 24,
-    },
-    sectionTitle: {
-      fontSize: 16,
-      fontWeight: "700",
-      marginBottom: 12,
-    },
-    optionRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.surfaceVariant,
-    },
-    optionLabel: {
-      fontSize: 15,
-      fontWeight: "500",
-    },
-    optionValue: {
-      fontSize: 14,
-      color: theme.colors.onSurfaceVariant,
-    },
-    sliderContainer: {
-      paddingVertical: 8,
-    },
-    sliderLabel: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      marginBottom: 8,
-    },
-    sliderValue: {
-      fontSize: 14,
-      fontWeight: "600",
-      color: theme.colors.primary,
-    },
-    chipRow: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    chip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: tokens.radii.full,
-      borderWidth: 1,
-    },
-    chipActive: {
-      backgroundColor: theme.colors.primary,
-      borderColor: theme.colors.primary,
-    },
-    chipInactive: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.outlineVariant,
-    },
-    chipText: {
-      fontSize: 13,
-      fontWeight: "600",
-    },
-    rangeRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-    },
-    rangeInput: {
-      flex: 1,
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-      borderRadius: tokens.radii.md,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      fontSize: 15,
-      textAlign: "center",
-    },
-    rangeSeparator: {
-      fontSize: 14,
-      color: theme.colors.onSurfaceVariant,
-    },
-    generateButton: {
-      marginTop: 24,
-      paddingVertical: 16,
-      borderRadius: tokens.radii.lg,
-    },
-    generateButtonDisabled: {
-      opacity: 0.6,
-    },
-    generatingOverlay: {
-      ...StyleSheet.absoluteFill,
-      backgroundColor: "rgba(255,255,255,0.95)",
-      justifyContent: "center",
-      alignItems: "center",
-      paddingHorizontal: 40,
-    },
-    generatingTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-      marginTop: 20,
-      marginBottom: 8,
-      textAlign: "center",
-    },
-    generatingSubtitle: {
-      fontSize: 14,
-      color: theme.colors.onSurfaceVariant,
-      textAlign: "center",
-      marginBottom: 24,
-    },
-  });
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 type GenerateType = "summary" | "flashcards" | "quiz";
 
 export default function GenerateScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated, user } = useAuth();
   const { id: sourceId, type = "summary" } = useLocalSearchParams<{
     id: string;
@@ -332,11 +152,7 @@ export default function GenerateScreen() {
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
         <View style={styles.handle} />
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -360,14 +176,7 @@ export default function GenerateScreen() {
           onPress={() => router.back()}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
       </View>
 
@@ -379,10 +188,7 @@ export default function GenerateScreen() {
             </View>
             <View>
               <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sourceTitle, { color: theme.colors.onSurface }],
-                ]}
+                style={[styles.sourceTitle, { color: theme.colors.onSurface }]}
                 numberOfLines={2}
               >
                 {source.title}
@@ -397,12 +203,7 @@ export default function GenerateScreen() {
 
         {/* Common Options */}
         <View style={styles.section}>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.sectionTitle, { color: theme.colors.onSurface }],
-            ]}
-          >
+          <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
             {i18n.t("generate.language")}
           </Text>
           <View style={styles.chipRow}>
@@ -418,13 +219,11 @@ export default function GenerateScreen() {
                 <Text
                   style={[
                     { color: theme.colors.onSurface },
-                    [
-                      styles.chipText,
-                      {
-                        color:
-                          options.language === lang ? theme.colors.surface : theme.colors.onSurface,
-                      },
-                    ],
+                    styles.chipText,
+                    {
+                      color:
+                        options.language === lang ? theme.colors.surface : theme.colors.onSurface,
+                    },
                   ]}
                 >
                   {lang === "auto"
@@ -439,12 +238,7 @@ export default function GenerateScreen() {
         </View>
 
         <View style={styles.section}>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.sectionTitle, { color: theme.colors.onSurface }],
-            ]}
-          >
+          <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
             {i18n.t("generate.level")}
           </Text>
           <View style={styles.chipRow}>
@@ -461,13 +255,11 @@ export default function GenerateScreen() {
                   <Text
                     style={[
                       { color: theme.colors.onSurface },
-                      [
-                        styles.chipText,
-                        {
-                          color:
-                            options.level === level ? theme.colors.surface : theme.colors.onSurface,
-                        },
-                      ],
+                      styles.chipText,
+                      {
+                        color:
+                          options.level === level ? theme.colors.surface : theme.colors.onSurface,
+                      },
                     ]}
                   >
                     {i18n.t(`enums.levels.${level}`).split(" ")[0]}
@@ -480,12 +272,7 @@ export default function GenerateScreen() {
 
         {source && source.pageCount > 1 && (
           <View style={styles.section}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.sectionTitle, { color: theme.colors.onSurface }],
-              ]}
-            >
+            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("generate.pageRange")}
             </Text>
             <View style={styles.rangeRow}>
@@ -517,12 +304,7 @@ export default function GenerateScreen() {
         {/* Type-specific Options */}
         {type === "summary" && (
           <View style={styles.section}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.sectionTitle, { color: theme.colors.onSurface }],
-              ]}
-            >
+            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("generate.summaryLength")}
             </Text>
             <View style={styles.chipRow}>
@@ -538,13 +320,11 @@ export default function GenerateScreen() {
                   <Text
                     style={[
                       { color: theme.colors.onSurface },
-                      [
-                        styles.chipText,
-                        {
-                          color:
-                            options.length === len ? theme.colors.surface : theme.colors.onSurface,
-                        },
-                      ],
+                      styles.chipText,
+                      {
+                        color:
+                          options.length === len ? theme.colors.surface : theme.colors.onSurface,
+                      },
                     ]}
                   >
                     {i18n.t(`generate.length${len.charAt(0).toUpperCase() + len.slice(1)}`)}
@@ -557,35 +337,16 @@ export default function GenerateScreen() {
 
         {type === "flashcards" && (
           <View style={styles.section}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.sectionTitle, { color: theme.colors.onSurface }],
-              ]}
-            >
+            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("generate.flashcardCount", { count: options.count })}
             </Text>
             <View style={styles.sliderContainer}>
               <View style={styles.sliderLabel}>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant, fontSize: 13 },
-                  ]}
-                >
-                  5
-                </Text>
+                <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>5</Text>
                 <Text style={[{ color: theme.colors.onSurface }, styles.sliderValue]}>
                   {options.count}
                 </Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant, fontSize: 13 },
-                  ]}
-                >
-                  50
-                </Text>
+                <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>50</Text>
               </View>
               <View
                 style={{
@@ -618,13 +379,10 @@ export default function GenerateScreen() {
                   <Text
                     style={[
                       { color: theme.colors.onSurface },
-                      [
-                        styles.chipText,
-                        {
-                          color:
-                            options.count === c ? theme.colors.surface : theme.colors.onSurface,
-                        },
-                      ],
+                      styles.chipText,
+                      {
+                        color: options.count === c ? theme.colors.surface : theme.colors.onSurface,
+                      },
                     ]}
                   >
                     {c}
@@ -638,35 +396,16 @@ export default function GenerateScreen() {
         {type === "quiz" && (
           <>
             <View style={styles.section}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sectionTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("generate.quizCount", { count: options.quizCount })}
               </Text>
               <View style={styles.sliderContainer}>
                 <View style={styles.sliderLabel}>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.onSurfaceVariant, fontSize: 13 },
-                    ]}
-                  >
-                    3
-                  </Text>
+                  <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>3</Text>
                   <Text style={[{ color: theme.colors.onSurface }, styles.sliderValue]}>
                     {options.quizCount}
                   </Text>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.onSurfaceVariant, fontSize: 13 },
-                    ]}
-                  >
-                    30
-                  </Text>
+                  <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>30</Text>
                 </View>
                 <View
                   style={{
@@ -689,12 +428,7 @@ export default function GenerateScreen() {
             </View>
 
             <View style={styles.section}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sectionTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("generate.difficulty")}
               </Text>
               <View style={styles.chipRow}>
@@ -710,15 +444,13 @@ export default function GenerateScreen() {
                     <Text
                       style={[
                         { color: theme.colors.onSurface },
-                        [
-                          styles.chipText,
-                          {
-                            color:
-                              options.difficulty === d
-                                ? theme.colors.surface
-                                : theme.colors.onSurface,
-                          },
-                        ],
+                        styles.chipText,
+                        {
+                          color:
+                            options.difficulty === d
+                              ? theme.colors.surface
+                              : theme.colors.onSurface,
+                        },
                       ]}
                     >
                       {i18n.t(`enums.difficulties.${d}`)}
@@ -729,12 +461,7 @@ export default function GenerateScreen() {
             </View>
 
             <View style={styles.section}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sectionTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("generate.questionTypes")}
               </Text>
               <View style={styles.chipRow}>
@@ -759,14 +486,12 @@ export default function GenerateScreen() {
                     <Text
                       style={[
                         { color: theme.colors.onSurface },
-                        [
-                          styles.chipText,
-                          {
-                            color: options.questionTypes.includes(qt as any)
-                              ? theme.colors.surface
-                              : theme.colors.onSurface,
-                          },
-                        ],
+                        styles.chipText,
+                        {
+                          color: options.questionTypes.includes(qt as any)
+                            ? theme.colors.surface
+                            : theme.colors.onSurface,
+                        },
                       ]}
                     >
                       {i18n.t(`enums.questionTypes.${qt}`)}
