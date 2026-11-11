@@ -1,5 +1,5 @@
-import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import type React from "react";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { PrimaryButton } from "./Buttons";
@@ -24,7 +24,7 @@ export function EmptyState({
   illustration,
 }: EmptyStateProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
 
   return (
     <View style={[styles.container, style]}>
@@ -40,21 +40,9 @@ export function EmptyState({
           )}
         </View>
       )}
-      <Text
-        style={[
-          { color: theme.colors.onSurface },
-          [styles.title, { color: theme.colors.onSurface }],
-        ]}
-      >
-        {title}
-      </Text>
+      <Text style={[styles.title, { color: theme.colors.onSurface }]}>{title}</Text>
       {description && (
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.description, { color: theme.colors.onSurfaceVariant }],
-          ]}
-        >
+        <Text style={[styles.description, { color: theme.colors.onSurfaceVariant }]}>
           {description}
         </Text>
       )}
