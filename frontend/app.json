@@ -4,7 +4,7 @@
     "slug": "thai-ai-study",
     "version": "1.0.5",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/study-icon.png",
     "scheme": "thaistudy",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -15,8 +15,8 @@
       "package": "cc.rynni.studyapp",
       "versionCode": 6,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F8FAFC"
+        "foregroundImage": "./assets/study-adaptive-icon.png",
+        "backgroundColor": "#65558F"
       },
       "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
     },
@@ -40,7 +40,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#F8FAFC"
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "extra": {
       "router": {},
