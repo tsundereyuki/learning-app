@@ -9,7 +9,7 @@
 ### Navigation / routing
 - Onboarding order: welcome (3-slide pager, Next/Skip) → language → guest session → consent → `/(tabs)`. Navigation uses `expo-router` with `router.replace`.
 - Consent is a blocking step before accessing the app; the backend requires authentication for `PUT /v1/me/consent`, so a guest session is created on the language screen.
-- `app/source/[id]/generate.tsx` navigates to `/material/${materialId}` on a successful generation job.
+- `src/features/materials/GenerateScreen.tsx` navigates to `/material/${materialId}` on a successful generation job.
 - Source image previews use `expo-image` with `sourceFileUrl()` + `authHeaders()`.
 
 ### API and networking
@@ -32,11 +32,11 @@
 - `src/components/ui/ChatBubble.tsx` supports delivery states `sent`/`sending`/`failed` with a Retry action; `testID="chat-bubble-retry"` exposed for tests.
 
 ### Chat flow (hardened)
-- `app/chat/[conversationId].tsx`: optimistic user bubble with `sending` state, typing indicator capped at 60s, failure keeps the typed text and shows a failed bubble with Retry. Retry reuses the same `clientMessageId` and `Idempotency-Key`. Both IDs are UUIDs (the backend rejects non-UUID idempotency keys).
+- `src/features/chat/ChatConversationScreen.tsx`: optimistic user bubble with `sending` state, typing indicator capped at 60s, failure keeps the typed text and shows a failed bubble with Retry. Retry reuses the same `clientMessageId` and `Idempotency-Key`. Both IDs are UUIDs (the backend rejects non-UUID idempotency keys).
 - Messages are loaded and reversed as returned by `getMessages`.
 
 ### Settings / destructive actions
-- `app/(tabs)/settings.tsx`: delete-all-data uses `ConfirmDialog` with `requiredConfirmText="DELETE"`, calls `deleteMe()` then `signOut()`, navigates back to `/(onboarding)/welcome`.
+- `src/features/settings/SettingsScreen.tsx`: delete-all-data uses `ConfirmDialog` with `requiredConfirmText="DELETE"`, calls `deleteMe()` then `signOut()`, navigates back to `/(onboarding)/welcome`.
 
 ### Testing
 - Jest + `jest-expo` + React Native Testing Library v14. `jest.setup.js` registers RNTL matchers. `setupFilesAfterEnv` is used (typo fixed from `setupFilesAfterEach`).
