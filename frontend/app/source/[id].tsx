@@ -1,283 +1,28 @@
 import { authHeaders, sourceFileUrl } from "@/api/client";
 import { deleteSource, getSource, retrySource } from "@/api/endpoints/sources";
-import { getSourceText } from "@/api/endpoints/sources";
+
 import { localizeErrorBody } from "@/api/errors";
-import { type ExtractionWarning, type Source, SourceChunk } from "@/api/types";
+import type { ExtractionWarning, Source } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { EmptyState } from "@/components/ui/EmptyState";
+
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ProgressSteps } from "@/components/ui/ProgressSteps";
-import { SourceRefChip } from "@/components/ui/SourceRefChip";
+
+import { createStyles } from "@/features/screens/source-id.styles";
 import { useJob } from "@/features/sources/useJob";
 import i18n from "@/i18n";
 import { formatBytes, formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Modal,
-  Platform,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Modal, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    scrollContent: {
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 120,
-    },
-    sourceCard: {
-      marginBottom: 16,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      overflow: "hidden",
-    },
-    sourceHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 16,
-    },
-    sourceIcon: {
-      width: 56,
-      height: 56,
-      borderRadius: tokens.radii.lg,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    sourceInfo: {
-      flex: 1,
-    },
-    sourceTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-      marginBottom: 4,
-    },
-    sourceMeta: {
-      fontSize: 13,
-      flexDirection: "row",
-      gap: 16,
-      flexWrap: "wrap",
-    },
-    statusBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: tokens.radii.full,
-      fontSize: 11,
-      fontWeight: "600",
-    },
-    extractionCard: {
-      marginBottom: 16,
-      padding: 16,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-    },
-    extractionTitle: {
-      fontSize: 15,
-      fontWeight: "600",
-      marginBottom: 12,
-    },
-    extractionStatus: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      marginBottom: 12,
-    },
-    extractionStatusText: {
-      flex: 1,
-    },
-    qualityBadge: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: tokens.radii.full,
-      fontSize: 11,
-      fontWeight: "600",
-    },
-    warningItem: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      gap: 8,
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.warningContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.warning,
-      marginBottom: 8,
-    },
-    warningIcon: {
-      fontSize: 16,
-      marginTop: 1,
-    },
-    warningText: {
-      flex: 1,
-      fontSize: 13,
-      lineHeight: 20,
-      color: theme.colors.onWarningContainer,
-    },
-    previewSection: {
-      marginBottom: 16,
-    },
-    previewTitle: {
-      fontSize: 16,
-      fontWeight: "700",
-      marginBottom: 12,
-    },
-    imagePager: {
-      height: 300,
-      borderRadius: tokens.radii.xl,
-      overflow: "hidden",
-      marginBottom: 12,
-    },
-    imagePage: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    previewImage: {
-      width: "100%",
-      height: "100%",
-    },
-    textPreview: {
-      padding: 16,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      maxHeight: 200,
-    },
-    textPreviewContent: {
-      fontSize: 14,
-      lineHeight: 22,
-    },
-    actionRow: {
-      flexDirection: "row",
-      gap: 10,
-      marginBottom: 10,
-    },
-    actionButton: {
-      flex: 1,
-    },
-    partialNotice: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      padding: 12,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.warningContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.warning,
-      marginBottom: 12,
-    },
-    partialNoticeText: {
-      flex: 1,
-      fontSize: 13,
-      color: theme.colors.onWarningContainer,
-    },
-    deleteConfirmText: {
-      fontSize: 14,
-      lineHeight: 22,
-      marginBottom: 8,
-    },
-    keepMaterialsLabel: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      marginTop: 12,
-      paddingVertical: 8,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-    },
-    modalContent: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: tokens.radii.xl,
-      padding: 24,
-    },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
-    modalText: {
-      fontSize: 15,
-      lineHeight: 24,
-      marginBottom: 20,
-    },
-    modalButtons: {
-      flexDirection: "row",
-      gap: 12,
-    },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
-    modalButtonCancel: {
-      backgroundColor: theme.colors.surfaceVariant,
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-    },
-    modalButtonConfirm: {
-      backgroundColor: theme.colors.error,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
-    },
-    modalButtonTextCancel: {
-      color: theme.colors.onSurfaceVariant,
-    },
-    modalButtonTextConfirm: {
-      color: theme.colors.onPrimary,
-    },
-  });
 
 const createSTATUS_COLORS = (theme: AppTheme): Record<string, { bg: string; text: string }> => ({
   ready: { bg: theme.colors.successContainer, text: theme.colors.onSuccessContainer },
@@ -312,7 +57,7 @@ const WARNING_MESSAGES: Record<string, string> = {
 
 export default function SourceScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const STATUS_COLORS = createSTATUS_COLORS(theme);
   const QUALITY_COLORS = createQUALITY_COLORS(theme);
   const { isAuthenticated, user } = useAuth();
@@ -400,11 +145,7 @@ export default function SourceScreen() {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -419,14 +160,7 @@ export default function SourceScreen() {
             onPress={() => router.back()}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("source.previewTitle")}
@@ -450,14 +184,7 @@ export default function SourceScreen() {
           onPress={() => router.back()}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
         <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]} numberOfLines={2}>
           {source.title}
@@ -467,11 +194,7 @@ export default function SourceScreen() {
           onPress={() => setShowDeleteConfirm(true)}
           accessibilityLabel={i18n.t("common.delete")}
         >
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.error, fontSize: 20 }]}
-          >
-            🗑️
-          </Text>
+          <Text style={[{ color: theme.colors.error, fontSize: 20 }]}>🗑️</Text>
         </TouchableOpacity>
       </View>
 
@@ -502,45 +225,22 @@ export default function SourceScreen() {
             </View>
             <View style={styles.sourceInfo}>
               <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.sourceTitle, { color: theme.colors.onSurface }],
-                ]}
+                style={[styles.sourceTitle, { color: theme.colors.onSurface }]}
                 numberOfLines={2}
               >
                 {source.title}
               </Text>
               <View style={styles.sourceMeta}>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                   {i18n.t(`enums.sourceKinds.${source.kind}`)}
                 </Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                   {formatBytes(source.sizeBytes)}
                 </Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                   {source.pageCount} {i18n.t("source.pagesCount", { count: source.pageCount })}
                 </Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurfaceVariant },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                   {formatDate(source.createdAt, i18n.language as "th" | "en")}
                 </Text>
               </View>
@@ -580,32 +280,17 @@ export default function SourceScreen() {
                 { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
               ]}
             >
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.extractionTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.extractionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("source.chunksCount", { count: source.extraction?.pagesExtracted || 0 })}
               </Text>
               <View style={styles.extractionStatus}>
                 <View style={{ flex: 1 }}>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.onSurface, fontWeight: "600" },
-                    ]}
-                  >
+                  <Text style={[{ color: theme.colors.onSurface, fontWeight: "600" }]}>
                     {source.status === "ready"
                       ? i18n.t("source.extractionSuccess")
                       : i18n.t("source.extractionPartial")}
                   </Text>
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.onSurfaceVariant, fontSize: 13 },
-                    ]}
-                  >
+                  <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>
                     {i18n.t("source.charsCount", { count: source.charCount })} •{" "}
                     {source.extraction?.pagesExtracted}/{source.extraction?.pagesTotal}{" "}
                     {i18n.t("common.pages")}
@@ -631,12 +316,7 @@ export default function SourceScreen() {
               </View>
 
               {source.extraction?.pagesFailed && source.extraction.pagesFailed.length > 0 && (
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.warning, fontSize: 13, marginBottom: 8 },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.warning, fontSize: 13, marginBottom: 8 }]}>
                   {i18n.t("source.partialNotice")}{" "}
                   {source.extraction.pagesFailed.map((p) => `p${p}`).join(", ")}
                 </Text>
@@ -675,20 +355,10 @@ export default function SourceScreen() {
                 { backgroundColor: theme.colors.errorContainer, borderColor: theme.colors.error },
               ]}
             >
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.extractionTitle, { color: theme.colors.error }],
-                ]}
-              >
+              <Text style={[styles.extractionTitle, { color: theme.colors.error }]}>
                 {i18n.t("source.extractionFailed")}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  { color: theme.colors.onErrorContainer, marginBottom: 12 },
-                ]}
-              >
+              <Text style={[{ color: theme.colors.onErrorContainer, marginBottom: 12 }]}>
                 {source.error
                   ? localizeErrorBody(source.error)
                   : i18n.t("errors.EXTRACTION_FAILED")}
@@ -705,12 +375,7 @@ export default function SourceScreen() {
           {/* Preview Section */}
           {isReady && source.kind === "images" && (
             <View style={styles.previewSection}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.previewTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.previewTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("source.previewTitle")}
               </Text>
               <View
@@ -755,12 +420,7 @@ export default function SourceScreen() {
                 onPress={() => router.push(`/source/${source.id}/text`)}
                 activeOpacity={0.9}
               >
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.primary, fontWeight: "600", fontSize: 15 },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.primary, fontWeight: "600", fontSize: 15 }]}>
                   {i18n.t("source.fullTextAction")}
                 </Text>
               </TouchableOpacity>
@@ -769,12 +429,7 @@ export default function SourceScreen() {
 
           {isReady && source.kind !== "images" && (
             <View style={styles.previewSection}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.previewTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.previewTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("source.previewTitle")}
               </Text>
               <View
@@ -786,12 +441,7 @@ export default function SourceScreen() {
                   },
                 ]}
               >
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    [styles.textPreviewContent, { color: theme.colors.onSurface }],
-                  ]}
-                >
+                <Text style={[styles.textPreviewContent, { color: theme.colors.onSurface }]}>
                   {i18n.t("source.fullTextAction")}
                 </Text>
               </View>
@@ -809,12 +459,7 @@ export default function SourceScreen() {
                 onPress={() => router.push(`/source/${source.id}/text`)}
                 activeOpacity={0.9}
               >
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.primary, fontWeight: "600", fontSize: 15 },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.primary, fontWeight: "600", fontSize: 15 }]}>
                   {i18n.t("source.fullTextAction")}
                 </Text>
               </TouchableOpacity>
@@ -874,7 +519,6 @@ export default function SourceScreen() {
               >
                 <Text
                   style={[
-                    { color: theme.colors.onSurface },
                     { color: theme.colors.onWarningContainer, fontSize: 14, fontWeight: "600" },
                   ]}
                 >
@@ -892,20 +536,10 @@ export default function SourceScreen() {
         <Modal visible={showDeleteConfirm} animationType="slide" transparent>
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("source.deleteConfirmTitle")}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalText, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalText, { color: theme.colors.onSurface }]}>
                 {i18n.t("source.deleteConfirmDesc")}
               </Text>
               <View
@@ -926,21 +560,13 @@ export default function SourceScreen() {
                 >
                   {keepMaterials && (
                     <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        { color: theme.colors.onPrimary, fontSize: 14, fontWeight: "700" },
-                      ]}
+                      style={[{ color: theme.colors.onPrimary, fontSize: 14, fontWeight: "700" }]}
                     >
                       ✓
                     </Text>
                   )}
                 </TouchableOpacity>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    { color: theme.colors.onSurface, fontSize: 15 },
-                  ]}
-                >
+                <Text style={[{ color: theme.colors.onSurface, fontSize: 15 }]}>
                   {i18n.t("source.keepMaterials")}
                 </Text>
               </View>
