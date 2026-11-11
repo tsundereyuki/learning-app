@@ -1,257 +1,26 @@
 import { getMaterial } from "@/api/endpoints/materials";
 import { completeStudySession, createStudySession, submitQuizAnswer } from "@/api/endpoints/study";
-import {
-  type AnswerResult,
-  type Material,
-  QuestionType,
-  type QuizQuestion,
-  Verdict,
-} from "@/api/types";
+import type { AnswerResult, Material, QuizQuestion } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Banner } from "@/components/ui/Banner";
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+
+import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { QuizVerdict } from "@/components/ui/QuizVerdict";
-import { SourceRefChip } from "@/components/ui/SourceRefChip";
+
+import { createStyles } from "@/features/screens/study-quiz-materialId.styles";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  Keyboard,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    progressBar: {
-      height: 4,
-      backgroundColor: theme.colors.outlineVariant,
-      borderRadius: 2,
-      marginHorizontal: 20,
-      marginTop: 8,
-      overflow: "hidden",
-    },
-    progressFill: {
-      height: "100%",
-      borderRadius: 2,
-    },
-    progressText: {
-      paddingHorizontal: 20,
-      paddingTop: 4,
-      paddingBottom: 12,
-      fontSize: 13,
-      textAlign: "center",
-    },
-    scrollContent: {
-      flex: 1,
-      paddingHorizontal: 20,
-      paddingVertical: 16,
-    },
-    questionCard: {
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      padding: 20,
-      marginBottom: 16,
-    },
-    questionNumber: {
-      fontSize: 13,
-      fontWeight: "600",
-      marginBottom: 8,
-    },
-    questionPrompt: {
-      fontSize: 18,
-      fontWeight: "700",
-      marginBottom: 16,
-      lineHeight: 26,
-    },
-    choiceItem: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      padding: 14,
-      borderRadius: tokens.radii.lg,
-      borderWidth: 2,
-      marginBottom: 10,
-    },
-    choiceItemSelected: {},
-    choiceItemCorrect: {
-      borderColor: theme.colors.success,
-      backgroundColor: theme.colors.successContainer,
-    },
-    choiceItemIncorrect: {
-      borderColor: theme.colors.error,
-      backgroundColor: theme.colors.errorContainer,
-    },
-    choiceLabel: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      borderWidth: 2,
-      alignItems: "center",
-      justifyContent: "center",
-      fontSize: 14,
-      fontWeight: "700",
-    },
-    choiceLabelDefault: {},
-    choiceLabelSelected: {},
-    choiceLabelCorrect: {
-      borderColor: theme.colors.success,
-      color: theme.colors.success,
-      backgroundColor: theme.colors.successContainer,
-    },
-    choiceLabelIncorrect: {
-      borderColor: theme.colors.error,
-      color: theme.colors.error,
-      backgroundColor: theme.colors.errorContainer,
-    },
-    choiceText: {
-      flex: 1,
-      fontSize: 16,
-      lineHeight: 24,
-    },
-    choiceTextCorrect: { color: theme.colors.onSuccessContainer },
-    choiceTextIncorrect: { color: theme.colors.onErrorContainer },
-    choiceTextDefault: {},
-    shortAnswerInput: {
-      borderWidth: 1,
-      borderRadius: tokens.radii.lg,
-      padding: 16,
-      fontSize: 16,
-      minHeight: 100,
-      textAlignVertical: "top",
-      marginBottom: 16,
-    },
-    submitButton: {
-      marginTop: 8,
-    },
-    feedbackContainer: {
-      marginTop: 16,
-      padding: 16,
-      borderRadius: tokens.radii.lg,
-    },
-    feedbackCorrect: {
-      backgroundColor: theme.colors.successContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.success,
-    },
-    feedbackIncorrect: {
-      backgroundColor: theme.colors.errorContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.error,
-    },
-    feedbackPartial: {
-      backgroundColor: theme.colors.warningContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.warning,
-    },
-    feedbackTitle: {
-      fontSize: 15,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
-    feedbackTitleCorrect: { color: theme.colors.onSuccessContainer },
-    feedbackTitleIncorrect: { color: theme.colors.onErrorContainer },
-    feedbackTitlePartial: { color: theme.colors.onWarningContainer },
-    feedbackExplanation: {
-      fontSize: 14,
-      lineHeight: 22,
-    },
-    feedbackExplanationCorrect: { color: theme.colors.onSuccessContainer },
-    feedbackExplanationIncorrect: { color: theme.colors.onErrorContainer },
-    feedbackExplanationPartial: { color: theme.colors.onWarningContainer },
-    nextButton: {
-      marginTop: 16,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-    },
-    modalContent: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: tokens.radii.xl,
-      padding: 24,
-      alignItems: "center",
-    },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
-    modalText: {
-      fontSize: 15,
-      lineHeight: 24,
-      textAlign: "center",
-      marginBottom: 20,
-    },
-    modalButtons: {
-      flexDirection: "row",
-      gap: 12,
-      width: "100%",
-    },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
-    modalButtonCancel: {
-      backgroundColor: theme.colors.surfaceVariant,
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-    },
-    modalButtonConfirm: {
-      backgroundColor: theme.colors.primary,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
-    },
-    modalButtonTextCancel: { color: theme.colors.onSurfaceVariant },
-    modalButtonTextConfirm: { color: theme.colors.onPrimary },
-  });
 
 export default function QuizStudyScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated } = useAuth();
   const { materialId } = useLocalSearchParams<{ materialId: string }>();
   const [material, setMaterial] = useState<Material | null>(null);
@@ -384,11 +153,7 @@ export default function QuizStudyScreen() {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -403,14 +168,7 @@ export default function QuizStudyScreen() {
             onPress={handleExit}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("material.quizTitle")}
@@ -431,14 +189,7 @@ export default function QuizStudyScreen() {
             onPress={handleExit}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("material.quizTitle")}
@@ -446,11 +197,7 @@ export default function QuizStudyScreen() {
           <View style={{ width: 40 }} />
         </View>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.error")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -489,7 +236,6 @@ export default function QuizStudyScreen() {
             </Text>
             <Text
               style={[
-                { color: theme.colors.onSurface },
                 {
                   fontSize: 24,
                   fontWeight: "700",
@@ -502,7 +248,6 @@ export default function QuizStudyScreen() {
             </Text>
             <Text
               style={[
-                { color: theme.colors.onSurface },
                 {
                   fontSize: 16,
                   color: theme.colors.onSurfaceVariant,
@@ -584,14 +329,7 @@ export default function QuizStudyScreen() {
           onPress={handleExit}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
         <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]} numberOfLines={2}>
           {material.title}
@@ -607,12 +345,7 @@ export default function QuizStudyScreen() {
           ]}
         />
       </View>
-      <Text
-        style={[
-          { color: theme.colors.onSurface },
-          [styles.progressText, { color: theme.colors.onSurfaceVariant }],
-        ]}
-      >
+      <Text style={[styles.progressText, { color: theme.colors.onSurfaceVariant }]}>
         {i18n.t("study.questionProgress", { current: currentIndex + 1, total: questions.length })}
       </Text>
 
@@ -652,26 +385,12 @@ export default function QuizStudyScreen() {
                   {choice.text}
                 </Text>
                 {showFeedback && choice.id === currentQuestion.correctChoiceId && (
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      { color: theme.colors.success, fontSize: 20 },
-                    ]}
-                  >
-                    ✓
-                  </Text>
+                  <Text style={[{ color: theme.colors.success, fontSize: 20 }]}>✓</Text>
                 )}
                 {showFeedback &&
                   selectedChoice === choice.id &&
                   choice.id !== currentQuestion.correctChoiceId && (
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        { color: theme.colors.error, fontSize: 20 },
-                      ]}
-                    >
-                      ✗
-                    </Text>
+                    <Text style={[{ color: theme.colors.error, fontSize: 20 }]}>✗</Text>
                   )}
               </TouchableOpacity>
             ))}
@@ -679,15 +398,12 @@ export default function QuizStudyScreen() {
           {!isMultipleChoice && (
             <TextInput
               style={[
-                { color: theme.colors.onSurface },
-                [
-                  styles.shortAnswerInput,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.outline,
-                    color: theme.colors.onSurface,
-                  },
-                ],
+                styles.shortAnswerInput,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outline,
+                  color: theme.colors.onSurface,
+                },
               ]}
               placeholder={i18n.t("study.typeAnswerPlaceholder")}
               value={shortAnswer}
@@ -737,20 +453,10 @@ export default function QuizStudyScreen() {
         <Modal visible={showExitConfirm} animationType="slide" transparent>
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("common.close")}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalText, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalText, { color: theme.colors.onSurface }]}>
                 {i18n.t("study.questionProgress", {
                   current: currentIndex + 1,
                   total: questions.length,
