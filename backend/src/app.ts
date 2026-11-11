@@ -14,6 +14,7 @@ import { jobRoutes } from "./routes/jobs.ts";
 import { materialRoutes } from "./routes/materials.ts";
 import { meRoutes } from "./routes/me.ts";
 import { metaRoutes } from "./routes/meta.ts";
+import { socialAuthRoutes } from "./routes/social-auth.ts";
 import { sourceRoutes } from "./routes/sources.ts";
 import { studyRoutes } from "./routes/study.ts";
 
@@ -75,6 +76,7 @@ export function createServerApp() {
   app.use(healthRoutes);
   app.use(metaRoutes);
   app.use(authRoutes);
+  app.use(socialAuthRoutes);
   app.use(meRoutes);
   app.use(homeRoutes);
   app.use(sourceRoutes);
