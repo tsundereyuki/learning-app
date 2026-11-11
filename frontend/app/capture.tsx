@@ -1,12 +1,10 @@
-import { Banner } from "@/components/ui/Banner";
-import { IconButton, PrimaryButton } from "@/components/ui/Buttons";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
-import { imageToBase64 } from "@/lib/imageUtils";
+
 import { tokens } from "@/theme/tokens";
 import { type CameraType, CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Image,
