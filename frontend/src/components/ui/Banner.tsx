@@ -1,5 +1,6 @@
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import type React from "react";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 
@@ -14,7 +15,7 @@ interface BannerProps {
 
 export function Banner({ message, variant = "info", style, icon }: BannerProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
 
   const getColors = () => {
     if (variant === "fixture" || variant === "warning") {
@@ -54,7 +55,7 @@ export function Banner({ message, variant = "info", style, icon }: BannerProps) 
       ]}
     >
       {icon && <View style={styles.iconContainer}>{icon}</View>}
-      <Text style={[{ color: theme.colors.onSurface }, [styles.text, { color: colors.text }]]}>
+      <Text style={[{ color: theme.colors.onSurface }, styles.text, { color: colors.text }]}>
         {message}
       </Text>
     </View>
