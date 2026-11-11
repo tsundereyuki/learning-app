@@ -9,28 +9,24 @@ This is the Expo/React Native frontend for **Thai AI Study**. The project uses *
 
 ## Getting started
 ```bash
-bun install
+bun install --frozen-lockfile
 bun start        # start Expo dev server
 bun run android  # run on Android
 bun run ios      # run on iOS
-bun run web      # run on web
 ```
 
 ## Scripts
 ```bash
-bun run lint     # biome check .
+bun run lint     # biome lint .
 bun run format   # biome format --write .
 bun run typecheck
-bun test         # jest
+bun run test     # Jest through the package script
 ```
 
 ## Quality gates (must pass)
 ```bash
-npx biome check .
-npx tsc --noEmit
-npx jest --ci
-npx expo-doctor
-npx expo export --platform android --output-dir /tmp/export-check
+bun run check
+bun x expo export --platform ios --platform android --max-workers 2 --output-dir .expo/validation-bundle
 ```
 
 ## Environment
@@ -39,6 +35,7 @@ Expo development build, a loopback host is automatically replaced with Metro's L
 physical phone can reach the backend. Explicit LAN and production URLs are never rewritten.
 
 ## Architecture highlights
+- **Organization**: `app/` owns routes and layouts. Screens and styles live together under `src/features/<feature>/`. Start with the [code map](../docs/ARCHITECTURE.md).
 - **Auth**: guest-first flow with `AuthProvider`. Consent required before use; a guest session is created before consent because `PUT /v1/me/consent` is authenticated.
 - **i18n**: Thai default, English available. All user-visible strings go through `t()`. Error codes are mapped in `errors.*`.
 - **Networking**: Axios client normalises errors to `ApiError`, does single-flight token refresh, adds `Accept-Language` and `X-Request-Id`. Multipart uploads do not set `Content-Type` manually.
