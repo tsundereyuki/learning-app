@@ -1,6 +1,6 @@
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme } from "@/theme/useAppTheme";
 import type React from "react";
 import {
   ActivityIndicator,
@@ -8,7 +8,6 @@ import {
   Text,
   type TextStyle,
   TouchableOpacity,
-  View,
   type ViewStyle,
 } from "react-native";
 
@@ -24,18 +23,20 @@ interface ButtonProps {
   testID?: string;
 }
 
-interface IconButtonProps {
+interface IconButtonProps extends Omit<ButtonProps, "label" | "textStyle" | "icon"> {
   icon: React.ReactNode;
-  onPress: () => void | Promise<void>;
   size?: number;
-  loading?: boolean;
-  disabled?: boolean;
-  style?: ViewStyle;
-  accessibilityLabel?: string;
-  testID?: string;
 }
 
-export function PrimaryButton({
+export function PrimaryButton(props: ButtonProps) {
+  return <TextButton {...props} variant="primary" />;
+}
+
+export function SecondaryButton(props: ButtonProps) {
+  return <TextButton {...props} variant="secondary" />;
+}
+
+function TextButton({
   label,
   onPress,
   loading = false,
@@ -45,12 +46,20 @@ export function PrimaryButton({
   accessibilityLabel,
   icon,
   testID,
-}: ButtonProps) {
-  const theme = useTheme();
-  const styles = createStyles(theme);
-
+  variant,
+}: ButtonProps & { variant: "primary" | "secondary" }) {
+  const { colors } = useAppTheme();
+  const primary = variant === "primary";
+  const inactive = disabled || loading;
+  const textColor = primary
+    ? disabled
+      ? colors.onSurfaceVariant
+      : colors.onPrimary
+    : disabled
+      ? colors.outline
+      : colors.primary;
   const handlePress = () => {
-    if (disabled || loading) return;
+    if (inactive) return;
     haptics.light();
     onPress();
   };
@@ -59,37 +68,36 @@ export function PrimaryButton({
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || label}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityState={{ disabled: inactive, busy: loading }}
       testID={testID}
-      activeOpacity={0.82}
+      activeOpacity={primary ? 0.82 : 0.78}
       onPress={handlePress}
-      disabled={disabled || loading}
+      disabled={inactive}
       style={[
         styles.base,
-        {
-          backgroundColor: disabled ? theme.colors.surfaceVariant : theme.colors.primary,
-          shadowColor: theme.colors.primary,
-        },
-        styles.primaryShadow,
+        primary ? styles.primaryShadow : styles.outline,
+        primary
+          ? {
+              backgroundColor: disabled ? colors.surfaceVariant : colors.primary,
+              shadowColor: colors.primary,
+            }
+          : {
+              backgroundColor: "transparent",
+              borderColor: disabled ? colors.outlineVariant : colors.outline,
+            },
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={theme.colors.onPrimary} size="small" />
+        <ActivityIndicator color={primary ? colors.onPrimary : colors.primary} size="small" />
       ) : (
         <>
           {icon}
           <Text
             style={[
-              { color: theme.colors.onSurface },
-              [
-                styles.primaryText,
-                {
-                  color: disabled ? theme.colors.onSurfaceVariant : theme.colors.onPrimary,
-                  marginLeft: icon ? 8 : 0,
-                },
-                textStyle,
-              ],
+              styles.text,
+              { fontWeight: primary ? "700" : "600", color: textColor, marginLeft: icon ? 8 : 0 },
+              textStyle,
             ]}
           >
             {label}
@@ -99,106 +107,6 @@ export function PrimaryButton({
     </TouchableOpacity>
   );
 }
-
-export function SecondaryButton({
-  label,
-  onPress,
-  loading = false,
-  disabled = false,
-  style,
-  textStyle,
-  accessibilityLabel,
-  icon,
-  testID,
-}: ButtonProps) {
-  const theme = useTheme();
-  const styles = createStyles(theme);
-
-  const handlePress = () => {
-    if (disabled || loading) return;
-    haptics.light();
-    onPress();
-  };
-
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel || label}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
-      testID={testID}
-      activeOpacity={0.78}
-      onPress={handlePress}
-      disabled={disabled || loading}
-      style={[
-        styles.base,
-        {
-          backgroundColor: "transparent",
-          borderColor: disabled ? theme.colors.outlineVariant : theme.colors.outline,
-          borderWidth: 1.5,
-        },
-        style,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={theme.colors.primary} size="small" />
-      ) : (
-        <>
-          {icon}
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [
-                styles.secondaryText,
-                {
-                  color: disabled ? theme.colors.outline : theme.colors.primary,
-                  marginLeft: icon ? 8 : 0,
-                },
-                textStyle,
-              ],
-            ]}
-          >
-            {label}
-          </Text>
-        </>
-      )}
-    </TouchableOpacity>
-  );
-}
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    base: {
-      minHeight: 52,
-      minWidth: 44,
-      borderRadius: tokens.radii.full,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-      paddingVertical: 12,
-    },
-    primaryShadow: {
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.18,
-      shadowRadius: 12,
-      elevation: 4,
-    },
-    primaryText: {
-      fontSize: 16,
-      fontWeight: "700",
-      textAlign: "center",
-    },
-    secondaryText: {
-      fontSize: 16,
-      fontWeight: "600",
-      textAlign: "center",
-    },
-    iconBase: {
-      borderRadius: tokens.radii.full,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-  });
 
 export function IconButton({
   icon,
@@ -210,35 +118,54 @@ export function IconButton({
   accessibilityLabel,
   testID,
 }: IconButtonProps) {
-  const theme = useTheme();
-  const styles = createStyles(theme);
-
-  const handlePress = () => {
-    if (disabled || loading) return;
-    haptics.light();
-    onPress();
-  };
-
+  const { colors } = useAppTheme();
+  const inactive = disabled || loading;
   return (
     <TouchableOpacity
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      accessibilityState={{ disabled: inactive, busy: loading }}
       testID={testID}
       activeOpacity={0.7}
-      onPress={handlePress}
-      disabled={disabled || loading}
+      disabled={inactive}
+      onPress={() => {
+        if (inactive) return;
+        haptics.light();
+        onPress();
+      }}
       style={[
         styles.iconBase,
         {
           width: size,
           height: size,
-          backgroundColor: disabled ? theme.colors.surfaceVariant : theme.colors.surface,
+          backgroundColor: disabled ? colors.surfaceVariant : colors.surface,
         },
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={theme.colors.primary} size="small" /> : icon}
+      {loading ? <ActivityIndicator color={colors.primary} size="small" /> : icon}
     </TouchableOpacity>
   );
 }
+
+const styles = StyleSheet.create({
+  base: {
+    minHeight: 52,
+    minWidth: 44,
+    borderRadius: tokens.radii.full,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  primaryShadow: {
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  outline: { borderWidth: 1.5 },
+  text: { fontSize: 16, textAlign: "center" },
+  iconBase: { borderRadius: tokens.radii.full, alignItems: "center", justifyContent: "center" },
+});
