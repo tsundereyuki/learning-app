@@ -3,7 +3,8 @@ import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React, { useState } from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from "react-native";
 import { SourceRefChip } from "./SourceRefChip";
 
@@ -15,7 +16,7 @@ interface FlashCardProps {
 
 export function FlashCard({ card, sourceId, style }: FlashCardProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const [isFlipped, setIsFlipped] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
@@ -56,25 +57,18 @@ export function FlashCard({ card, sourceId, style }: FlashCardProps) {
             <Text
               style={[
                 { color: theme.colors.onSurface },
-                [
-                  styles.badgeText,
-                  {
-                    color: isFlipped
-                      ? theme.colors.onPrimaryContainer
-                      : theme.colors.onSurfaceVariant,
-                  },
-                ],
+                styles.badgeText,
+                {
+                  color: isFlipped
+                    ? theme.colors.onPrimaryContainer
+                    : theme.colors.onSurfaceVariant,
+                },
               ]}
             >
               {isFlipped ? "คำตอบ (Back)" : "คำถาม (Front)"}
             </Text>
           </View>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.flipHint, { color: theme.colors.onSurfaceVariant }],
-            ]}
-          >
+          <Text style={[styles.flipHint, { color: theme.colors.onSurfaceVariant }]}>
             {i18n.t("study.flipHint")}
           </Text>
         </View>
@@ -87,13 +81,11 @@ export function FlashCard({ card, sourceId, style }: FlashCardProps) {
           <Text
             style={[
               { color: theme.colors.onSurface },
-              [
-                styles.mainText,
-                {
-                  color: theme.colors.onSurface,
-                  fontSize: isFlipped ? 20 : 22,
-                },
-              ],
+              styles.mainText,
+              {
+                color: theme.colors.onSurface,
+                fontSize: isFlipped ? 20 : 22,
+              },
             ]}
           >
             {isFlipped ? card.back : card.front}
@@ -102,12 +94,7 @@ export function FlashCard({ card, sourceId, style }: FlashCardProps) {
           {!isFlipped && card.hint && (
             <View style={styles.hintContainer}>
               {showHint ? (
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    [styles.hintText, { color: theme.colors.secondary }],
-                  ]}
-                >
+                <Text style={[styles.hintText, { color: theme.colors.secondary }]}>
                   💡 {card.hint}
                 </Text>
               ) : (
@@ -118,12 +105,7 @@ export function FlashCard({ card, sourceId, style }: FlashCardProps) {
                   }}
                   style={styles.hintButton}
                 >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      [styles.hintBtnText, { color: theme.colors.secondary }],
-                    ]}
-                  >
+                  <Text style={[styles.hintBtnText, { color: theme.colors.secondary }]}>
                     💡 {i18n.t("study.hint")}
                   </Text>
                 </TouchableOpacity>
@@ -133,12 +115,7 @@ export function FlashCard({ card, sourceId, style }: FlashCardProps) {
 
           {isFlipped && card.sourceRefs && card.sourceRefs.length > 0 && (
             <View style={styles.refsContainer}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.refLabel, { color: theme.colors.onSurfaceVariant }],
-                ]}
-              >
+              <Text style={[styles.refLabel, { color: theme.colors.onSurfaceVariant }]}>
                 {i18n.t("study.sourceReference")}:
               </Text>
               <View style={styles.refChips}>
