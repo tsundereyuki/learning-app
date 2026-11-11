@@ -2,7 +2,8 @@ import type { Verdict } from "@/api/types";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+
 import { StyleSheet, Text, View } from "react-native";
 
 const VERDICT_ICONS: Record<Verdict, string> = {
@@ -25,7 +26,7 @@ interface QuizVerdictProps {
  */
 export function QuizVerdict({ verdict, explanation, questionExplanation }: QuizVerdictProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const isCorrect = verdict === "correct";
   const isPartial = verdict === "partially_correct";
 
@@ -49,16 +50,16 @@ export function QuizVerdict({ verdict, explanation, questionExplanation }: QuizV
 
   return (
     <View style={[styles.feedbackContainer, containerStyle]} testID="quiz-verdict">
-      <Text style={[{ color: theme.colors.onSurface }, [styles.feedbackTitle, titleStyle]]}>
+      <Text style={[{ color: theme.colors.onSurface }, styles.feedbackTitle, titleStyle]}>
         {`${VERDICT_ICONS[verdict]} ${i18n.t(`enums.verdicts.${verdict}`)}`}
       </Text>
       {explanation ? (
-        <Text style={[{ color: theme.colors.onSurface }, [styles.feedbackExplanation, bodyStyle]]}>
+        <Text style={[{ color: theme.colors.onSurface }, styles.feedbackExplanation, bodyStyle]}>
           {explanation}
         </Text>
       ) : null}
       {questionExplanation ? (
-        <Text style={[{ color: theme.colors.onSurface }, [styles.feedbackExplanation, bodyStyle]]}>
+        <Text style={[{ color: theme.colors.onSurface }, styles.feedbackExplanation, bodyStyle]}>
           {`${i18n.t("study.explanation")}: ${questionExplanation}`}
         </Text>
       ) : null}
