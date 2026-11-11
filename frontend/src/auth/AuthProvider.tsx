@@ -1,5 +1,6 @@
 import { setOnUnauthenticated } from "@/api/client";
 import {
+  type SocialProvider,
   createGuestSession,
   loginAccount,
   logoutAccount,
@@ -7,11 +8,12 @@ import {
   registerAccount,
 } from "@/api/endpoints/auth";
 import { updateConsent as apiUpdateConsent, getMe, updateMe } from "@/api/endpoints/me";
-import type { Preferences, User } from "@/api/types";
+import type { AuthResponse, Preferences, User } from "@/api/types";
 import i18n from "@/i18n";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type React from "react";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { persistAuthTokens } from "./session";
 import { tokenStore } from "./tokenStore";
 
 interface AuthContextType {
@@ -22,6 +24,7 @@ interface AuthContextType {
   hasConsent: boolean;
   startGuestSession: () => Promise<User>;
   signIn: (params: { email: string; password: string }) => Promise<User>;
+  signInSocial: (provider: SocialProvider) => Promise<User | null>;
   register: (params: { email: string; password: string; displayName?: string }) => Promise<User>;
   signOut: () => Promise<void>;
   acceptConsent: (version: string) => Promise<User>;
@@ -50,8 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       const res = await refreshTokens(refreshToken);
-      tokenStore.setAccessToken(res.tokens.accessToken, res.tokens.accessTokenExpiresAt);
-      await tokenStore.setRefreshToken(res.tokens.refreshToken);
+      await persistAuthTokens(res.tokens);
 
       const me = await getMe();
       setUser(me);
@@ -74,23 +76,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initAuth();
   }, [initAuth]);
 
-  const startGuestSession = async (): Promise<User> => {
-    const res = await createGuestSession();
-    tokenStore.setAccessToken(res.tokens.accessToken, res.tokens.accessTokenExpiresAt);
-    await tokenStore.setRefreshToken(res.tokens.refreshToken);
+  const acceptSession = async (res: AuthResponse, applyLanguage = false): Promise<User> => {
+    await persistAuthTokens(res.tokens);
     setUser(res.user);
-    return res.user;
-  };
-
-  const signIn = async (params: { email: string; password: string }): Promise<User> => {
-    const res = await loginAccount(params);
-    tokenStore.setAccessToken(res.tokens.accessToken, res.tokens.accessTokenExpiresAt);
-    await tokenStore.setRefreshToken(res.tokens.refreshToken);
-    setUser(res.user);
-    if (res.user.preferences?.uiLanguage) {
+    if (applyLanguage && res.user.preferences?.uiLanguage) {
       await i18n.changeLanguage(res.user.preferences.uiLanguage);
     }
     return res.user;
+  };
+
+  const startGuestSession = async (): Promise<User> => acceptSession(await createGuestSession());
+
+  const signIn = async (params: { email: string; password: string }): Promise<User> => {
+    return acceptSession(await loginAccount(params), true);
+  };
+
+  const signInSocial = async (provider: SocialProvider): Promise<User | null> => {
+    const { signInWithSocialProvider } = await import("./socialLogin");
+    const res = await signInWithSocialProvider(provider);
+    if (!res) return null;
+    return acceptSession(res, true);
   };
 
   const register = async (params: {
@@ -98,11 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string;
     displayName?: string;
   }): Promise<User> => {
-    const res = await registerAccount(params);
-    tokenStore.setAccessToken(res.tokens.accessToken, res.tokens.accessTokenExpiresAt);
-    await tokenStore.setRefreshToken(res.tokens.refreshToken);
-    setUser(res.user);
-    return res.user;
+    return acceptSession(await registerAccount(params));
   };
 
   const signOut = async () => {
@@ -155,6 +156,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         hasConsent: Boolean(user?.consent?.aiProcessing),
         startGuestSession,
         signIn,
+        signInSocial,
         register,
         signOut,
         acceptConsent,
