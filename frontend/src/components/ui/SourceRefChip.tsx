@@ -2,8 +2,9 @@ import type { SourceRef } from "@/api/types";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useRouter } from "expo-router";
-import React from "react";
+
 import { StyleSheet, Text, TouchableOpacity, type ViewStyle } from "react-native";
 
 interface SourceRefChipProps {
@@ -14,7 +15,7 @@ interface SourceRefChipProps {
 
 export function SourceRefChip({ sourceRef, sourceId, style }: SourceRefChipProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const router = useRouter();
 
   if (!sourceId) return null;
@@ -44,11 +45,7 @@ export function SourceRefChip({ sourceRef, sourceId, style }: SourceRefChipProps
         style,
       ]}
     >
-      <Text
-        style={[{ color: theme.colors.onSurface }, [styles.text, { color: theme.colors.primary }]]}
-      >
-        📎 {label}
-      </Text>
+      <Text style={[styles.text, { color: theme.colors.primary }]}>📎 {label}</Text>
     </TouchableOpacity>
   );
 }
