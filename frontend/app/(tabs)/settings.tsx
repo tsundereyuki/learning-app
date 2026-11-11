@@ -4,15 +4,17 @@ import { useAuth } from "@/auth/AuthProvider";
 import { SecondaryButton } from "@/components/ui/Buttons";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { createStyles } from "@/features/screens/settings.styles";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface ChoiceChipProps {
@@ -24,7 +26,7 @@ interface ChoiceChipProps {
 
 function ChoiceChip({ label, selected, onPress, icon }: ChoiceChipProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
 
   return (
     <TouchableOpacity
@@ -46,24 +48,15 @@ function ChoiceChip({ label, selected, onPress, icon }: ChoiceChipProps) {
       <Text
         style={[
           { color: theme.colors.onSurface },
-          [
-            styles.choiceLabel,
-            { color: selected ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant },
-          ],
+          styles.choiceLabel,
+          { color: selected ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant },
         ]}
       >
         {label}
       </Text>
       {selected ? (
         <View style={[styles.selectedMark, { backgroundColor: theme.colors.primary }]}>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.selectedMarkText, { color: theme.colors.onPrimary }],
-            ]}
-          >
-            ✓
-          </Text>
+          <Text style={[styles.selectedMarkText, { color: theme.colors.onPrimary }]}>✓</Text>
         </View>
       ) : null}
     </TouchableOpacity>
@@ -80,7 +73,7 @@ function Section({
   danger?: boolean;
 }) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
 
   return (
     <View
@@ -95,10 +88,8 @@ function Section({
       <Text
         style={[
           { color: theme.colors.onSurface },
-          [
-            styles.sectionTitle,
-            { color: danger ? theme.colors.error : theme.colors.onSurfaceVariant },
-          ],
+          styles.sectionTitle,
+          { color: danger ? theme.colors.error : theme.colors.onSurfaceVariant },
         ]}
       >
         {title}
@@ -110,17 +101,10 @@ function Section({
 
 function PreferenceBlock({ label, children }: { label: string; children: React.ReactNode }) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   return (
     <View style={styles.preferenceBlock}>
-      <Text
-        style={[
-          { color: theme.colors.onSurface },
-          [styles.preferenceLabel, { color: theme.colors.onSurface }],
-        ]}
-      >
-        {label}
-      </Text>
+      <Text style={[styles.preferenceLabel, { color: theme.colors.onSurface }]}>{label}</Text>
       <View accessibilityRole="radiogroup" style={styles.choiceGrid}>
         {children}
       </View>
@@ -130,7 +114,7 @@ function PreferenceBlock({ label, children }: { label: string; children: React.R
 
 export default function SettingsScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const insets = useSafeAreaInsets();
   const { user, updateUserPreferences, isGuest, signOut } = useAuth();
   const queryClient = useQueryClient();
@@ -205,20 +189,10 @@ export default function SettingsScreen() {
       ]}
     >
       <View style={styles.header}>
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.title, { color: theme.colors.onSurface }],
-          ]}
-        >
+        <Text style={[styles.title, { color: theme.colors.onSurface }]}>
           {i18n.t("settings.title")}
         </Text>
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.subtitle, { color: theme.colors.onSurfaceVariant }],
-          ]}
-        >
+        <Text style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
           {i18n.t("settings.sectionPreferences")}
         </Text>
       </View>
@@ -226,30 +200,15 @@ export default function SettingsScreen() {
       <Section title={i18n.t("settings.sectionAccount")}>
         <View style={styles.profileRow}>
           <View style={[styles.avatar, { backgroundColor: theme.colors.primaryContainer }]}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.avatarText, { color: theme.colors.onPrimaryContainer }],
-              ]}
-            >
+            <Text style={[styles.avatarText, { color: theme.colors.onPrimaryContainer }]}>
               {initials}
             </Text>
           </View>
           <View style={styles.profileText}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.userName, { color: theme.colors.onSurface }],
-              ]}
-            >
+            <Text style={[styles.userName, { color: theme.colors.onSurface }]}>
               {user.displayName}
             </Text>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.userMeta, { color: theme.colors.onSurfaceVariant }],
-              ]}
-            >
+            <Text style={[styles.userMeta, { color: theme.colors.onSurfaceVariant }]}>
               {user.email || i18n.t("settings.guestBadge")}
             </Text>
           </View>
@@ -266,14 +225,12 @@ export default function SettingsScreen() {
             <Text
               style={[
                 { color: theme.colors.onSurface },
-                [
-                  styles.accountBadgeText,
-                  {
-                    color: isGuest
-                      ? theme.colors.onSecondaryContainer
-                      : theme.colors.onTertiaryContainer,
-                  },
-                ],
+                styles.accountBadgeText,
+                {
+                  color: isGuest
+                    ? theme.colors.onSecondaryContainer
+                    : theme.colors.onTertiaryContainer,
+                },
               ]}
             >
               {isGuest ? i18n.t("settings.guestBadge") : i18n.t("settings.registeredBadge")}
@@ -287,12 +244,7 @@ export default function SettingsScreen() {
               style={[styles.accountButton, { backgroundColor: theme.colors.primary }]}
               onPress={() => router.push("/auth/register")}
             >
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.accountButtonText, { color: theme.colors.onPrimary }],
-                ]}
-              >
+              <Text style={[styles.accountButtonText, { color: theme.colors.onPrimary }]}>
                 {i18n.t("settings.upgradeAccount")}
               </Text>
             </TouchableOpacity>
@@ -301,10 +253,7 @@ export default function SettingsScreen() {
               onPress={() => router.push("/auth/sign-in")}
             >
               <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.accountButtonText, { color: theme.colors.onSecondaryContainer }],
-                ]}
+                style={[styles.accountButtonText, { color: theme.colors.onSecondaryContainer }]}
               >
                 {i18n.t("settings.signIn")}
               </Text>
@@ -386,20 +335,10 @@ export default function SettingsScreen() {
             ]}
           />
           <View style={styles.statusText}>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.rowTitle, { color: theme.colors.onSurface }],
-              ]}
-            >
+            <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("settings.consentStatus")}
             </Text>
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                [styles.rowDescription, { color: theme.colors.onSurfaceVariant }],
-              ]}
-            >
+            <Text style={[styles.rowDescription, { color: theme.colors.onSurfaceVariant }]}>
               {user.consent?.aiProcessing
                 ? i18n.t("settings.consentAccepted")
                 : i18n.t("settings.consentNotAccepted")}
@@ -412,32 +351,15 @@ export default function SettingsScreen() {
             Alert.alert(i18n.t("settings.privacyDetails"), i18n.t("onboarding.privacyModalContent"))
           }
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.linkLabel, { color: theme.colors.primary }],
-            ]}
-          >
+          <Text style={[styles.linkLabel, { color: theme.colors.primary }]}>
             {i18n.t("settings.privacyDetails")}
           </Text>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.chevron, { color: theme.colors.primary }],
-            ]}
-          >
-            ›
-          </Text>
+          <Text style={[styles.chevron, { color: theme.colors.primary }]}>›</Text>
         </TouchableOpacity>
       </Section>
 
       <Section title={i18n.t("settings.sectionDanger")} danger>
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.dangerDescription, { color: theme.colors.onErrorContainer }],
-          ]}
-        >
+        <Text style={[styles.dangerDescription, { color: theme.colors.onErrorContainer }]}>
           {i18n.t("settings.deleteConfirmPrompt")}
         </Text>
         <TouchableOpacity
@@ -445,20 +367,8 @@ export default function SettingsScreen() {
           style={[styles.deleteButton, { backgroundColor: theme.colors.error }]}
           onPress={() => setShowDeleteConfirm(true)}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.deleteIcon, { color: theme.colors.onError }],
-            ]}
-          >
-            ⌫
-          </Text>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.deleteButtonText, { color: theme.colors.onError }],
-            ]}
-          >
+          <Text style={[styles.deleteIcon, { color: theme.colors.onError }]}>⌫</Text>
+          <Text style={[styles.deleteButtonText, { color: theme.colors.onError }]}>
             {i18n.t("settings.deleteAllData")}
           </Text>
         </TouchableOpacity>
@@ -466,20 +376,10 @@ export default function SettingsScreen() {
 
       <Section title={i18n.t("settings.version")}>
         <View style={styles.aboutRow}>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.rowTitle, { color: theme.colors.onSurface }],
-            ]}
-          >
+          <Text style={[styles.rowTitle, { color: theme.colors.onSurface }]}>
             {i18n.t("settings.apiUrl")}
           </Text>
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              [styles.rowDescription, { color: theme.colors.onSurfaceVariant }],
-            ]}
-          >
+          <Text style={[styles.rowDescription, { color: theme.colors.onSurfaceVariant }]}>
             {apiVersion}
           </Text>
         </View>
@@ -501,215 +401,3 @@ export default function SettingsScreen() {
     </ScrollView>
   );
 }
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-    },
-    scrollContent: {
-      paddingHorizontal: 16,
-    },
-    header: {
-      marginBottom: 20,
-      paddingHorizontal: 4,
-    },
-    title: {
-      fontSize: 32,
-      lineHeight: 40,
-      fontWeight: "700",
-    },
-    subtitle: {
-      marginTop: 2,
-      fontSize: 14,
-      lineHeight: 20,
-    },
-    section: {
-      padding: 16,
-      marginBottom: 16,
-      borderRadius: tokens.radii["2xl"],
-      borderWidth: 1,
-      overflow: "hidden",
-    },
-    sectionTitle: {
-      marginBottom: 14,
-      fontSize: 13,
-      lineHeight: 18,
-      fontWeight: "700",
-      letterSpacing: 0.3,
-    },
-    profileRow: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    avatar: {
-      width: 52,
-      height: 52,
-      marginRight: 12,
-      borderRadius: tokens.radii.full,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    avatarText: {
-      fontSize: 19,
-      fontWeight: "700",
-    },
-    profileText: {
-      flex: 1,
-      minWidth: 0,
-    },
-    userName: {
-      fontSize: 17,
-      lineHeight: 24,
-      fontWeight: "700",
-    },
-    userMeta: {
-      fontSize: 13,
-      lineHeight: 18,
-    },
-    accountBadge: {
-      maxWidth: 96,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: tokens.radii.full,
-    },
-    accountBadgeText: {
-      fontSize: 11,
-      fontWeight: "700",
-      textAlign: "center",
-    },
-    accountActions: {
-      marginTop: 16,
-      gap: 10,
-    },
-    accountButton: {
-      minHeight: 48,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.full,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    accountButtonText: {
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: "700",
-      textAlign: "center",
-    },
-    logoutButton: {
-      marginTop: 16,
-    },
-    preferenceBlock: {
-      paddingVertical: 12,
-    },
-    preferenceLabel: {
-      marginBottom: 10,
-      fontSize: 15,
-      lineHeight: 22,
-      fontWeight: "600",
-    },
-    choiceGrid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 8,
-    },
-    choiceChip: {
-      minHeight: 40,
-      maxWidth: "100%",
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderWidth: 1,
-      borderRadius: tokens.radii.full,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-    },
-    choiceIcon: {
-      fontSize: 16,
-    },
-    choiceLabel: {
-      flexShrink: 1,
-      fontSize: 13,
-      lineHeight: 18,
-      fontWeight: "600",
-    },
-    selectedMark: {
-      width: 17,
-      height: 17,
-      borderRadius: 9,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    selectedMarkText: {
-      fontSize: 11,
-      lineHeight: 14,
-      fontWeight: "800",
-    },
-    statusRow: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    statusDot: {
-      width: 14,
-      height: 14,
-      marginRight: 12,
-      borderRadius: 7,
-    },
-    statusText: {
-      flex: 1,
-    },
-    rowTitle: {
-      fontSize: 15,
-      lineHeight: 21,
-      fontWeight: "600",
-    },
-    rowDescription: {
-      fontSize: 13,
-      lineHeight: 19,
-    },
-    linkRow: {
-      minHeight: 48,
-      marginTop: 10,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-    },
-    linkLabel: {
-      flex: 1,
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: "700",
-    },
-    chevron: {
-      fontSize: 28,
-      lineHeight: 28,
-    },
-    dangerDescription: {
-      fontSize: 13,
-      lineHeight: 20,
-    },
-    deleteButton: {
-      minHeight: 50,
-      marginTop: 16,
-      paddingHorizontal: 16,
-      borderRadius: tokens.radii.full,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-    },
-    deleteButtonText: {
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: "700",
-      textAlign: "center",
-    },
-    deleteIcon: {
-      fontSize: 20,
-      lineHeight: 22,
-      fontWeight: "700",
-    },
-    aboutRow: {
-      gap: 4,
-    },
-  });
