@@ -1,8 +1,8 @@
 import { cors } from "@elysiajs/cors";
-import { swagger } from "@elysiajs/swagger";
 import { Elysia } from "elysia";
 import { env } from "./config/env.ts";
 import { errorsPlugin } from "./plugins/errors.ts";
+import { createOpenApiPlugin } from "./plugins/openapi.ts";
 import { rateLimitPlugin } from "./plugins/rate-limit.ts";
 import { requestIdPlugin } from "./plugins/request-id.ts";
 import { securityHeadersPlugin } from "./plugins/security-headers.ts";
@@ -37,39 +37,7 @@ export function createServerApp() {
 
   // Swagger / OpenAPI documentation
   if (env.DOCS_ENABLED) {
-    app.use(
-      swagger({
-        path: "/docs",
-        documentation: {
-          info: {
-            title: "Thai AI Study API",
-            description: "Production API for Thai-First AI Learning Application",
-            version: "1.0.0",
-          },
-          tags: [
-            { name: "System", description: "Health and readiness checks" },
-            { name: "Meta", description: "Metadata and limits" },
-            { name: "Auth", description: "Authentication and session management" },
-            { name: "User", description: "User profile and consent" },
-            { name: "Home", description: "Home dashboard feed" },
-            { name: "Sources", description: "Document and image sources" },
-            { name: "Materials", description: "AI-generated study materials" },
-            { name: "Jobs", description: "Background async processing jobs" },
-            { name: "Chat", description: "Tutor conversations and messaging" },
-            { name: "Study", description: "Flashcards and quiz study sessions" },
-          ],
-          components: {
-            securitySchemes: {
-              bearerAuth: {
-                type: "http",
-                scheme: "bearer",
-                bearerFormat: "JWT",
-              },
-            },
-          },
-        },
-      }),
-    );
+    app.use(createOpenApiPlugin());
   }
 
   // Mount routes
