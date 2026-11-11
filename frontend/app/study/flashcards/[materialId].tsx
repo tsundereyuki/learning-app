@@ -2,183 +2,26 @@ import { getMaterial } from "@/api/endpoints/materials";
 import {
   completeStudySession,
   createStudySession,
-  getFlashcardProgress,
   submitFlashcardAnswer,
 } from "@/api/endpoints/study";
-import {
-  type CardRating,
-  type FlashcardItem,
-  FlashcardProgressItem,
-  type Material,
-} from "@/api/types";
+import type { CardRating, FlashcardItem, Material } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Banner } from "@/components/ui/Banner";
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+
+import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FlashCard } from "@/components/ui/FlashCard";
 import { RatingButtons } from "@/components/ui/RatingButtons";
-import { SourceRefChip } from "@/components/ui/SourceRefChip";
+
+import { createStyles } from "@/features/screens/study-flashcards-materialId.styles";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      paddingHorizontal: 20,
-      paddingTop: 16,
-      paddingBottom: 12,
-      backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.outlineVariant,
-    },
-    headerTitle: {
-      fontSize: 18,
-      fontWeight: "700",
-    },
-    closeButton: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: theme.colors.surfaceVariant,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    progressBar: {
-      height: 4,
-      backgroundColor: theme.colors.outlineVariant,
-      borderRadius: 2,
-      marginHorizontal: 20,
-      marginTop: 8,
-      overflow: "hidden",
-    },
-    progressFill: {
-      height: "100%",
-      borderRadius: 2,
-    },
-    progressText: {
-      paddingHorizontal: 20,
-      paddingTop: 4,
-      paddingBottom: 12,
-      fontSize: 13,
-      textAlign: "center",
-    },
-    cardContainer: {
-      flex: 1,
-      paddingHorizontal: 20,
-      paddingVertical: 16,
-      justifyContent: "center",
-    },
-    ratingRow: {
-      flexDirection: "row",
-      gap: 8,
-      paddingHorizontal: 20,
-      paddingBottom: 30,
-      justifyContent: "center",
-    },
-    ratingButton: {
-      flex: 1,
-      maxWidth: 80,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.lg,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 2,
-    },
-    ratingButtonAgain: {
-      backgroundColor: theme.colors.errorContainer,
-      borderColor: theme.colors.error,
-    },
-    ratingButtonHard: {
-      backgroundColor: theme.colors.warningContainer,
-      borderColor: theme.colors.warning,
-    },
-    ratingButtonGood: {
-      backgroundColor: theme.colors.infoContainer,
-      borderColor: theme.colors.info,
-    },
-    ratingButtonEasy: {
-      backgroundColor: theme.colors.successContainer,
-      borderColor: theme.colors.success,
-    },
-    ratingText: {
-      fontSize: 13,
-      fontWeight: "700",
-    },
-    ratingTextAgain: { color: theme.colors.error },
-    ratingTextHard: { color: theme.colors.warning },
-    ratingTextGood: { color: theme.colors.info },
-    ratingTextEasy: { color: theme.colors.success },
-    dueInfo: {
-      paddingHorizontal: 20,
-      paddingBottom: 20,
-      alignItems: "center",
-    },
-    dueText: {
-      fontSize: 13,
-      color: theme.colors.onSurfaceVariant,
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-    },
-    modalContent: {
-      backgroundColor: theme.colors.surface,
-      borderRadius: tokens.radii.xl,
-      padding: 24,
-      alignItems: "center",
-    },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
-    modalText: {
-      fontSize: 15,
-      lineHeight: 24,
-      textAlign: "center",
-      marginBottom: 20,
-    },
-    modalButtons: {
-      flexDirection: "row",
-      gap: 12,
-      width: "100%",
-    },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
-    modalButtonCancel: {
-      backgroundColor: theme.colors.surfaceVariant,
-      borderWidth: 1,
-      borderColor: theme.colors.outlineVariant,
-    },
-    modalButtonConfirm: {
-      backgroundColor: theme.colors.primary,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
-    },
-    modalButtonTextCancel: { color: theme.colors.onSurfaceVariant },
-    modalButtonTextConfirm: { color: theme.colors.onPrimary },
-  });
 
 const RATING_LABELS: Record<CardRating, string> = {
   again: i18n.t("study.again"),
@@ -189,7 +32,7 @@ const RATING_LABELS: Record<CardRating, string> = {
 
 export default function FlashcardStudyScreen() {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated } = useAuth();
   const { materialId } = useLocalSearchParams<{ materialId: string }>();
   const [material, setMaterial] = useState<Material | null>(null);
@@ -272,11 +115,7 @@ export default function FlashcardStudyScreen() {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.loading")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -291,14 +130,7 @@ export default function FlashcardStudyScreen() {
             onPress={handleExit}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("material.flashcardsTitle")}
@@ -319,14 +151,7 @@ export default function FlashcardStudyScreen() {
             onPress={handleExit}
             accessibilityLabel={i18n.t("common.close")}
           >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-              ]}
-            >
-              ✕
-            </Text>
+            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
           </TouchableOpacity>
           <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
             {i18n.t("material.flashcardsTitle")}
@@ -334,11 +159,7 @@ export default function FlashcardStudyScreen() {
           <View style={{ width: 40 }} />
         </View>
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text
-            style={[{ color: theme.colors.onSurface }, { color: theme.colors.onSurfaceVariant }]}
-          >
-            {i18n.t("common.error")}
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
         </View>
       </SafeAreaView>
     );
@@ -380,7 +201,6 @@ export default function FlashcardStudyScreen() {
             </Text>
             <Text
               style={[
-                { color: theme.colors.onSurface },
                 {
                   fontSize: 24,
                   fontWeight: "700",
@@ -393,7 +213,6 @@ export default function FlashcardStudyScreen() {
             </Text>
             <Text
               style={[
-                { color: theme.colors.onSurface },
                 {
                   fontSize: 16,
                   color: theme.colors.onSurfaceVariant,
@@ -423,14 +242,7 @@ export default function FlashcardStudyScreen() {
           onPress={handleExit}
           accessibilityLabel={i18n.t("common.close")}
         >
-          <Text
-            style={[
-              { color: theme.colors.onSurface },
-              { color: theme.colors.onSurfaceVariant, fontSize: 20 },
-            ]}
-          >
-            ✕
-          </Text>
+          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
         </TouchableOpacity>
         <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]} numberOfLines={2}>
           {material.title}
@@ -446,12 +258,7 @@ export default function FlashcardStudyScreen() {
           ]}
         />
       </View>
-      <Text
-        style={[
-          { color: theme.colors.onSurface },
-          [styles.progressText, { color: theme.colors.onSurfaceVariant }],
-        ]}
-      >
+      <Text style={[styles.progressText, { color: theme.colors.onSurfaceVariant }]}>
         {i18n.t("study.cardsRemaining", { count: cards.length - currentIndex - 1 })}
       </Text>
 
@@ -473,20 +280,10 @@ export default function FlashcardStudyScreen() {
         <Modal visible={showExitConfirm} animationType="slide" transparent>
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalTitle, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("common.close")}
               </Text>
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  [styles.modalText, { color: theme.colors.onSurface }],
-                ]}
-              >
+              <Text style={[styles.modalText, { color: theme.colors.onSurface }]}>
                 {i18n.t("study.cardsRemaining", { count: cards.length - currentIndex - 1 })}{" "}
                 {i18n.t("common.cancel")}?
               </Text>
