@@ -2,7 +2,8 @@ import { localizeError } from "@/api/errors";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import React from "react";
+import { useThemedStyles } from "@/theme/useThemedStyles";
+
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { PrimaryButton } from "./Buttons";
 
@@ -16,7 +17,7 @@ interface ErrorStateProps {
 
 export function ErrorState({ error, onRetry, style, customMessage, message }: ErrorStateProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
 
   const getMessage = (): string => {
     if (message) return message;
@@ -37,29 +38,12 @@ export function ErrorState({ error, onRetry, style, customMessage, message }: Er
       ]}
     >
       <View style={[styles.iconCircle, { backgroundColor: theme.colors.errorContainer }]}>
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            [styles.exclamation, { color: theme.colors.error }],
-          ]}
-        >
-          !
-        </Text>
+        <Text style={[styles.exclamation, { color: theme.colors.error }]}>!</Text>
       </View>
-      <Text
-        style={[
-          { color: theme.colors.onSurface },
-          [styles.title, { color: theme.colors.onSurface }],
-        ]}
-      >
+      <Text style={[styles.title, { color: theme.colors.onSurface }]}>
         {i18n.t("common.error")}
       </Text>
-      <Text
-        style={[
-          { color: theme.colors.onSurface },
-          [styles.message, { color: theme.colors.onSurfaceVariant }],
-        ]}
-      >
+      <Text style={[styles.message, { color: theme.colors.onSurfaceVariant }]}>
         {displayMessage}
       </Text>
       {onRetry && (
