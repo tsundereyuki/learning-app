@@ -1,5 +1,6 @@
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useThemedStyles } from "@/theme/useThemedStyles";
 import { BlurView } from "expo-blur";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
@@ -52,7 +53,7 @@ export function GlassSurface({
   borderRadius = tokens.radii.xl,
 }: GlassSurfaceProps) {
   const theme = useTheme();
-  const styles = createStyles(theme);
+  const styles = useThemedStyles(createStyles, theme);
   const paperTheme = useTheme();
   const [reduceTransparency, setReduceTransparency] = useState(false);
   const liquidGlass = useMemo(() => detectLiquidGlass(), []);
