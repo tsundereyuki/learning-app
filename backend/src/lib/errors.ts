@@ -1,4 +1,7 @@
 export type ErrorCode =
+  | "SOCIAL_LOGIN_NOT_CONFIGURED"
+  | "SOCIAL_LOGIN_FAILED"
+  | "SOCIAL_EMAIL_CONFLICT"
   | "VALIDATION_ERROR"
   | "UNAUTHENTICATED"
   | "TOKEN_EXPIRED"
@@ -43,6 +46,24 @@ const ERROR_METADATA: Record<
   ErrorCode,
   { httpStatus: number; retryable: boolean; th: string; en: string }
 > = {
+  SOCIAL_LOGIN_NOT_CONFIGURED: {
+    httpStatus: 503,
+    retryable: false,
+    th: "ยังไม่เปิดให้เข้าสู่ระบบด้วยผู้ให้บริการนี้",
+    en: "Sign-in with this provider is not configured yet",
+  },
+  SOCIAL_LOGIN_FAILED: {
+    httpStatus: 400,
+    retryable: false,
+    th: "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่",
+    en: "Sign-in failed or expired. Please try again",
+  },
+  SOCIAL_EMAIL_CONFLICT: {
+    httpStatus: 409,
+    retryable: false,
+    th: "อีเมลนี้มีบัญชีแล้ว กรุณาเข้าสู่ระบบด้วยวิธีเดิม",
+    en: "This email already has an account. Please use your original sign-in method",
+  },
   VALIDATION_ERROR: {
     httpStatus: 422,
     retryable: false,
