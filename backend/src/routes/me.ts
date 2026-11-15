@@ -4,6 +4,7 @@ import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { formatUserResponse } from "../services/auth.ts";
+import { clerkClient } from "../services/clerk-gateway.ts";
 import { storage } from "../storage/local.ts";
 
 export const meRoutes = new Elysia({ prefix: "/v1/me" })
@@ -102,7 +103,7 @@ export const meRoutes = new Elysia({ prefix: "/v1/me" })
   )
   .delete(
     "",
-    async ({ user, body, set }) => {
+    async ({ user, rawUser, body, set }) => {
       if (body.confirm !== "DELETE") {
         throw new AppError("VALIDATION_ERROR", {
           message: 'Must provide confirm: "DELETE" to delete account',
@@ -110,11 +111,43 @@ export const meRoutes = new Elysia({ prefix: "/v1/me" })
       }
 
       const db = getDb();
-      // Hard delete user from database (cascades all related tables)
-      await db.delete(schema.users).where(eq(schema.users.id, user.id));
-
-      // Remove storage directory for user
+      // Delete data before the identity, so failed cleanup can be retried while signed in.
       await storage.deletePrefix(`users/${user.id}`);
+      const sources = await db
+        .select()
+        .from(schema.sources)
+        .where(eq(schema.sources.userId, user.id));
+      const sessions = await db
+        .select()
+        .from(schema.studySessions)
+        .where(eq(schema.studySessions.userId, user.id));
+      for (const source of sources) {
+        await db.delete(schema.sourceFiles).where(eq(schema.sourceFiles.sourceId, source.id));
+        await db.delete(schema.sourceChunks).where(eq(schema.sourceChunks.sourceId, source.id));
+      }
+      for (const session of sessions)
+        await db.delete(schema.studyAnswers).where(eq(schema.studyAnswers.sessionId, session.id));
+      // The JSON adapter does not implement PostgreSQL's cascading foreign keys.
+      for (const table of [
+        schema.jobs,
+        schema.messages,
+        schema.conversations,
+        schema.studySessions,
+        schema.cardProgress,
+        schema.materials,
+        schema.sources,
+        schema.idempotencyKeys,
+        schema.refreshTokens,
+        schema.socialIdentities,
+      ]) {
+        await db.delete(table).where(eq(table.userId, user.id));
+      }
+      await db.delete(schema.oauthStates).where(eq(schema.oauthStates.guestUserId, user.id));
+      await db.delete(schema.oauthCodes).where(eq(schema.oauthCodes.guestUserId, user.id));
+      if (!rawUser.clerkUserId) throw new AppError("UNAUTHENTICATED");
+      // shortcut: cross-service deletion is not atomic, add a durable cleanup job if automatic recovery is needed.
+      await clerkClient().users.deleteUser(rawUser.clerkUserId);
+      await db.delete(schema.users).where(eq(schema.users.id, user.id));
 
       set.status = 204;
       return null;
