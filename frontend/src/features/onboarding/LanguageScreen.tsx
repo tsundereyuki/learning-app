@@ -1,7 +1,7 @@
-import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import i18n from "@/i18n";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createStyles } from "./LanguageScreen.styles";
 
 import { useAppTheme as useTheme } from "@/theme/useAppTheme";
@@ -15,28 +15,23 @@ export default function LanguageScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
   const router = useRouter();
-  const { startGuestSession } = useAuth();
   const [selectedLang, setSelectedLang] = useState<"th" | "en">("th");
   const [error, setError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  /**
-   * Contract 8: the guest session has to exist before the consent can be
-   * recorded (`PUT /v1/me/consent` is an authenticated endpoint).
-   */
   const handleContinue = useCallback(async () => {
     setSubmitting(true);
     setError(null);
     try {
       await i18n.changeLanguage(selectedLang);
-      await startGuestSession();
-      router.replace("/(onboarding)/consent");
+      await AsyncStorage.setItem("app_ui_language", selectedLang);
+      router.replace("/auth/sign-in");
     } catch (err) {
       setError(err);
     } finally {
       setSubmitting(false);
     }
-  }, [selectedLang, startGuestSession, router]);
+  }, [selectedLang, router]);
 
   const isSelected = (lang: "th" | "en") => selectedLang === lang;
 
