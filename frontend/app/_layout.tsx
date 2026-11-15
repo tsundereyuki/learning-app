@@ -1,5 +1,7 @@
 import { createQueryClient, setupFocusManager } from "@/api/queryClient";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
+import { ClerkProvider } from "@clerk/expo";
+import { tokenCache } from "@clerk/expo/token-cache";
 
 import { setupNetworkManager } from "@/lib/network";
 import { darkPaperTheme, lightPaperTheme } from "@/theme/paperTheme";
@@ -16,6 +18,8 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Appearance, StatusBar, StyleSheet, Text, View } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+
+const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
 
 const styles = StyleSheet.create({
   splash: {
@@ -41,12 +45,21 @@ export default function RootLayout() {
     return setupFocusManager();
   }, []);
 
-  return (
+  const app = (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <AppShell />
       </AuthProvider>
     </QueryClientProvider>
+  );
+
+  // Allow existing deployments to run during the staged Clerk migration.
+  return publishableKey ? (
+    <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+      {app}
+    </ClerkProvider>
+  ) : (
+    app
   );
 }
 
