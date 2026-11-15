@@ -7,12 +7,10 @@
   stable. Sign-in and registration wrappers select the shared form's mode.
 - `src/features/` groups screens by product area. Each `NameScreen.tsx` sits next
   to its `NameScreen.styles.ts`. Shared controls stay in `src/components/ui/`.
-- `src/features/auth/AccountScreen.tsx` owns the shared email sign-in/registration
-  form. The route files select its mode. The form retains the existing validation,
-  localization, keyboard/autofill settings and social sign-in choices.
-- `src/auth/AuthProvider.tsx` owns session state and account actions.
-  `src/auth/session.ts` persists tokens for both sign-in and refresh rotation.
-  `src/auth/socialLogin.ts` owns the native browser/PKCE exchange.
+- `src/features/auth/ClerkAccountScreen.tsx` opens Clerk's hosted sign-in/sign-up.
+  `src/auth/AuthProvider.tsx` restores the local profile from the Clerk session and
+  owns profile, preferences, consent and sign-out. Clerk's token cache persists
+  its session; legacy application tokens and password forms have been removed.
 - `src/api/` owns HTTP transport, error conversion and endpoint types. Screens
   depend on endpoint functions rather than constructing HTTP requests themselves.
 - `src/theme/tokens.ts` is the palette and spacing source. `paperTheme.ts` composes
@@ -47,13 +45,13 @@ points as well as the screen behavior.
 
 - `src/index.ts` owns process startup and shutdown. `src/app.ts` assembles the
   request pipeline; `src/plugins/openapi.ts` holds documentation metadata.
-- `src/routes/` declares validation and HTTP contracts. Password/guest auth and
-  social auth have separate route modules mounted by `src/app.ts`.
-- `src/services/auth.ts` manages account creation, upgrades and password login.
-  It inherits token issuance, verification, rotation and revocation from
-  `src/services/auth-tokens.ts`; the public `authService` methods are unchanged.
-- `src/services/social-auth.ts` manages OAuth state and single-use handoff codes.
-  `social-providers.ts` owns the provider protocol and identity verification.
+- `src/routes/` declares validation and HTTP contracts. `clerk-auth.ts` reports
+  Clerk availability; protected routes use `plugins/auth.ts` to verify Clerk
+  session tokens and resolve the local user.
+- `src/services/clerk-gateway.ts` verifies issuer, signature, session ownership and
+  user status through Clerk. `clerk-auth.ts` maps identities to existing UUIDs or
+  provisions a local profile without email-only linking. `services/auth.ts` only
+  formats the local profile response. Clerk owns authentication and token renewal.
 - `src/config/env.ts` defines settings/defaults once in the schema, parses strings
   by the declared type, applies runtime-dependent defaults, then validates them.
   Existing integer/decimal coercion and boolean behavior are preserved.
@@ -80,9 +78,10 @@ constraints and migration runner while providing `getDb`, `schema` and
 - **Generate material:** `features/materials/GenerateScreen.tsx` →
   `api/endpoints/materials.ts` → backend `routes/materials.ts` →
   `services/materials.ts` → `worker/handlers/generate.ts` → `ai/pipeline/`.
-- **Sign in:** `features/auth/AccountScreen.tsx` → `auth/AuthProvider.tsx` →
-  `api/endpoints/auth.ts` → backend auth routes and services.
-  `api/client.ts` handles later access-token refresh.
+- **Sign in:** `features/auth/ClerkAccountScreen.tsx` → Clerk hosted auth →
+  `auth/AuthProvider.tsx` → `GET /v1/me` with a Clerk session token → backend
+  auth plugin → verified Clerk identity → local UUID/profile. Other API requests
+  and source image requests also use Clerk session tokens.
 
 Route handlers own HTTP validation, services own application operations, and
 provider adapters own external AI protocols. Keep these boundaries when adding
