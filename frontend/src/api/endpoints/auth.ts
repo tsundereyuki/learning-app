@@ -1,7 +1,20 @@
 import { apiClient } from "../client";
+import { ApiError } from "../errors";
 import type { AuthResponse, AuthTokens } from "../types";
 
 export type SocialProvider = "google" | "line";
+export async function getClerkAvailability(): Promise<{ enabled: boolean }> {
+  try {
+    return (await apiClient.get("/auth/clerk/config")).data;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return { enabled: false };
+    throw error;
+  }
+}
+
+export async function exchangeClerkSession(token: string): Promise<AuthResponse> {
+  return (await apiClient.post<AuthResponse>("/auth/clerk/exchange", { token })).data;
+}
 export async function getSocialProviders(): Promise<Record<SocialProvider, boolean>> {
   return (await apiClient.get("/auth/social/providers")).data;
 }
