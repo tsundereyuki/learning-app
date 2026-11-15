@@ -18,7 +18,7 @@ it("preserves local identities and enforces Clerk session verification", () => {
         WORKER_ENABLED: "false",
         JSON_DB_PATH: join(root, "db.json"),
         STORAGE_DIR: join(root, "storage"),
-        JWT_SECRET: "clerk-test-secret-at-least-32-characters",
+
         CLERK_SECRET_KEY: "sk_test_placeholder",
         CLERK_ISSUER: "https://clerk.test",
       },
