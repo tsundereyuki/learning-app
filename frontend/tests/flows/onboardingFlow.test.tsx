@@ -1,14 +1,12 @@
-import { AuthProvider } from "@/auth/AuthProvider";
+import { useAuth } from "@/auth/AuthProvider";
 import i18n from "@/i18n";
 import { lightPaperTheme } from "@/theme/paperTheme";
 /**
  * Onboarding flow (contract Section 8 + 9.1 + Section 13 "screen-level flows").
  *
- * welcome -> language -> guest session -> consent -> home
+ * welcome -> language -> Clerk sign-in -> consent modal over home
  *
- * The guest session has to be created before the consent can be recorded,
- * because `PUT /v1/me/consent` is an authenticated endpoint (see
- * docs/CONTRACT-NOTES.md).
+ * Consent is recorded only after Clerk sign-in.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
@@ -37,13 +35,7 @@ jest.mock("expo-router", () => ({
   useLocalSearchParams: () => ({}),
 }));
 
-jest.mock("@/api/endpoints/auth", () => ({
-  createGuestSession: (...args: unknown[]) => mockCreateGuestSession(...args),
-  loginAccount: jest.fn(),
-  registerAccount: jest.fn(),
-  logoutAccount: jest.fn(),
-  refreshTokens: jest.fn(),
-}));
+jest.mock("@/auth/AuthProvider", () => ({ useAuth: jest.fn() }));
 
 jest.mock("@/api/endpoints/me", () => ({
   getMe: (...args: unknown[]) => mockGetMe(...args),
@@ -56,7 +48,7 @@ jest.mock("@/api/endpoints/meta", () => ({
 
 const WelcomeScreen = require("../../app/(onboarding)/welcome").default;
 const LanguageScreen = require("../../app/(onboarding)/language").default;
-const ConsentScreen = require("../../app/(onboarding)/consent").default;
+const { ConsentModal } = require("@/features/onboarding/ConsentModal");
 
 const guestUser = {
   id: "guest-1",
@@ -68,25 +60,19 @@ const guestUser = {
   createdAt: "2026-01-01T00:00:00.000Z",
 };
 
-const tokens = {
-  accessToken: "access-1",
-  refreshToken: "refresh-1",
-  accessTokenExpiresAt: "2030-01-01T00:00:00.000Z",
-  refreshTokenExpiresAt: "2030-01-01T00:00:00.000Z",
-};
-
 function withProviders(node: React.ReactElement) {
-  return (
-    <PaperProvider theme={lightPaperTheme}>
-      <AuthProvider>{node}</AuthProvider>
-    </PaperProvider>
-  );
+  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
 }
 
 describe("onboarding flow", () => {
   beforeEach(async () => {
     jest.clearAllMocks();
-    mockCreateGuestSession.mockResolvedValue({ user: guestUser, tokens });
+    jest.mocked(useAuth).mockReturnValue({
+      user: { ...guestUser, id: "member-1", isGuest: false },
+      isLoading: false,
+      hasConsent: false,
+      acceptConsent: async (version: string) => mockUpdateConsent({ aiProcessing: true, version }),
+    } as unknown as ReturnType<typeof useAuth>);
     mockGetMeta.mockResolvedValue({
       consentVersion: "2026-10-v1",
       ai: { extraction: "live", generation: "live" },
@@ -127,7 +113,7 @@ describe("onboarding flow", () => {
     expect(mockReplace).toHaveBeenCalledWith("/(onboarding)/language");
   });
 
-  it("creates the guest session on the language screen and continues to the consent", async () => {
+  it("saves the language and requires Clerk sign-in before consent", async () => {
     await render(withProviders(<LanguageScreen />));
 
     // Thai is preselected (contract 9.1).
@@ -137,13 +123,13 @@ describe("onboarding flow", () => {
     await fireEvent.press(screen.getByTestId("language-continue"));
 
     await waitFor(() => {
-      expect(mockCreateGuestSession).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith("/auth/sign-in");
     });
-    expect(mockReplace).toHaveBeenCalledWith("/(onboarding)/consent");
+    expect(mockCreateGuestSession).not.toHaveBeenCalled();
   });
 
   it("keeps the accept button disabled until the consent checkbox is ticked", async () => {
-    await render(withProviders(<ConsentScreen />));
+    await render(withProviders(<ConsentModal />));
 
     await waitFor(() => {
       expect(screen.getByTestId("consent-accept")).toBeTruthy();
@@ -160,8 +146,8 @@ describe("onboarding flow", () => {
     });
   });
 
-  it("records the consent with the version from the backend and opens the tabs", async () => {
-    await render(withProviders(<ConsentScreen />));
+  it("records consent on the signed-in account without navigating away", async () => {
+    await render(withProviders(<ConsentModal />));
 
     await waitFor(() => {
       expect(mockGetMeta).toHaveBeenCalledTimes(1);
@@ -176,26 +162,26 @@ describe("onboarding flow", () => {
         version: "2026-10-v1",
       });
     });
-    expect(mockReplace).toHaveBeenCalledWith("/(tabs)/home");
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it("runs the complete onboarding: welcome -> language -> consent -> home", async () => {
+  it("routes through sign-in before recording consent", async () => {
     const view = await render(withProviders(<WelcomeScreen />));
 
     // 1. welcome -> language
     await fireEvent.press(screen.getByTestId("intro-skip"));
     expect(mockReplace).toHaveBeenLastCalledWith("/(onboarding)/language");
 
-    // 2. language -> guest session -> consent
+    // 2. Language selection leads to Clerk sign-in.
     await view.rerender(withProviders(<LanguageScreen />));
     await fireEvent.press(screen.getByTestId("language-continue"));
     await waitFor(() => {
-      expect(mockCreateGuestSession).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith("/auth/sign-in");
     });
-    expect(mockReplace).toHaveBeenLastCalledWith("/(onboarding)/consent");
+    expect(mockReplace).toHaveBeenLastCalledWith("/auth/sign-in");
 
-    // 3. consent -> home
-    await view.rerender(withProviders(<ConsentScreen />));
+    // 3. After sign-in the consent modal appears over the app.
+    await view.rerender(withProviders(<ConsentModal />));
     await waitFor(() => {
       expect(screen.getByTestId("consent-accept")).toBeTruthy();
     });
@@ -204,6 +190,79 @@ describe("onboarding flow", () => {
     await waitFor(() => {
       expect(mockUpdateConsent).toHaveBeenCalled();
     });
-    expect(mockReplace).toHaveBeenLastCalledWith("/(tabs)/home");
+    expect(mockReplace).toHaveBeenLastCalledWith("/auth/sign-in");
   });
+});
+
+it.each([
+  { name: "signed out", user: null, isLoading: false, hasConsent: false },
+  { name: "restoring the account", user: guestUser, isLoading: true, hasConsent: false },
+  { name: "previously accepted", user: guestUser, isLoading: false, hasConsent: true },
+])("does not show consent when $name", async (auth) => {
+  jest.clearAllMocks();
+  jest.mocked(useAuth).mockReturnValue(auth as unknown as ReturnType<typeof useAuth>);
+  await render(withProviders(<ConsentModal />));
+  expect(screen.queryByTestId("consent-modal")).toBeNull();
+  expect(mockGetMeta).not.toHaveBeenCalled();
+});
+
+it("hides saved consent on remount and resets the checkbox for another account", async () => {
+  const acceptConsent = jest.fn().mockResolvedValue(guestUser);
+  const auth = { user: guestUser, isLoading: false, hasConsent: false, acceptConsent };
+  jest.mocked(useAuth).mockReturnValue(auth as unknown as ReturnType<typeof useAuth>);
+  mockGetMeta.mockResolvedValue({ consentVersion: "v1" });
+  const view = await render(withProviders(<ConsentModal />));
+  await waitFor(() => expect(screen.getByTestId("consent-checkbox")).toBeTruthy());
+  await fireEvent.press(screen.getByTestId("consent-checkbox"));
+  await fireEvent.press(screen.getByTestId("consent-accept"));
+  await waitFor(() => expect(acceptConsent).toHaveBeenCalledWith("v1"));
+  jest
+    .mocked(useAuth)
+    .mockReturnValue({ ...auth, hasConsent: true } as unknown as ReturnType<typeof useAuth>);
+  await view.rerender(withProviders(<ConsentModal />));
+  expect(screen.queryByTestId("consent-modal")).toBeNull();
+  await view.unmount();
+  const restored = await render(withProviders(<ConsentModal />));
+  expect(screen.queryByTestId("consent-modal")).toBeNull();
+  jest.mocked(useAuth).mockReturnValue({
+    ...auth,
+    user: { ...guestUser, id: "another-account" },
+  } as unknown as ReturnType<typeof useAuth>);
+  await restored.rerender(withProviders(<ConsentModal />));
+  expect(screen.getByTestId("consent-checkbox").props.accessibilityState.checked).toBe(false);
+});
+
+it("keeps the modal open and allows retry when saving fails", async () => {
+  const acceptConsent = jest
+    .fn()
+    .mockRejectedValueOnce(new Error("Could not save consent"))
+    .mockResolvedValue(guestUser);
+  jest.mocked(useAuth).mockReturnValue({
+    user: guestUser,
+    isLoading: false,
+    hasConsent: false,
+    acceptConsent,
+  } as unknown as ReturnType<typeof useAuth>);
+  mockGetMeta.mockResolvedValue({ consentVersion: "v1" });
+  await render(withProviders(<ConsentModal />));
+  await waitFor(() => expect(screen.getByTestId("consent-checkbox")).toBeTruthy());
+  await fireEvent.press(screen.getByTestId("consent-checkbox"));
+  await fireEvent.press(screen.getByTestId("consent-accept"));
+  await waitFor(() => expect(screen.getByText("Could not save consent")).toBeTruthy());
+  expect(screen.getByTestId("consent-modal")).toBeTruthy();
+  await fireEvent.press(screen.getByTestId("consent-accept"));
+  await waitFor(() => expect(acceptConsent).toHaveBeenCalledTimes(2));
+});
+
+it.each([false, true])("opens home after sign-in when saved consent is %s", async (hasConsent) => {
+  jest.clearAllMocks();
+  jest.mocked(useAuth).mockReturnValue({
+    isAuthenticated: true,
+    isLoading: false,
+    hasConsent,
+  } as unknown as ReturnType<typeof useAuth>);
+  const Index = require("../../app/index").default;
+  await render(<Index />);
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/(tabs)/home"));
+  expect(mockReplace).not.toHaveBeenCalledWith("/(onboarding)/consent");
 });
