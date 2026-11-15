@@ -1,7 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
-import { authService, formatUserResponse } from "./auth.ts";
 import { verifyClerkIdentity } from "./clerk-gateway.ts";
 
 type Identity = Awaited<ReturnType<typeof verifyClerkIdentity>>;
@@ -11,21 +10,14 @@ export class ClerkAuthService {
 
   constructor(private readonly verifyIdentity = verifyClerkIdentity) {}
 
-  async exchange(token: string, authenticatedUserId?: string, userAgent?: string) {
+  async authenticate(token: string) {
     const identity = await this.verifyIdentity(token);
-    const pending = this.accountQueue.then(() => this.resolveUser(identity, authenticatedUserId));
+    const pending = this.accountQueue.then(() => this.resolveUser(identity));
     this.accountQueue = pending.catch(() => {});
-    const user = await pending;
-    const tokens = await authService.generateTokens(
-      user.id,
-      undefined,
-      userAgent,
-      identity.sessionId,
-    );
-    return { user: formatUserResponse(user), tokens };
+    return pending;
   }
 
-  private async resolveUser(identity: Identity, authenticatedUserId?: string) {
+  private async resolveUser(identity: Identity) {
     const db = getDb();
     const [linked] = await db
       .select()
@@ -38,11 +30,11 @@ export class ClerkAuthService {
       identity.externalId && /^[0-9a-f-]{36}$/i.test(identity.externalId)
         ? identity.externalId
         : undefined;
-    const localId = importedId ?? authenticatedUserId;
+    const localId = importedId;
     const [local] = localId
       ? await db.select().from(schema.users).where(eq(schema.users.id, localId))
       : [];
-    if (importedId && (!local || local.isGuest)) throw new AppError("SOCIAL_LOGIN_FAILED");
+    if (importedId && !local) throw new AppError("SOCIAL_LOGIN_FAILED");
     if (local?.clerkUserId) throw new AppError("SOCIAL_EMAIL_CONFLICT");
 
     if (identity.email) {
