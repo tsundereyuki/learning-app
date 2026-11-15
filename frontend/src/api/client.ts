@@ -1,13 +1,11 @@
-import { persistAuthTokens } from "@/auth/session";
-import { tokenStore } from "@/auth/tokenStore";
 import i18n from "@/i18n";
 import { normalizeDisplayNames } from "@/lib/displayNames";
 import { generateUuid } from "@/lib/uuid";
+import { getClerkInstance } from "@clerk/expo";
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
 import Constants from "expo-constants";
 import { resolveApiBaseUrl } from "./baseUrl";
 import { ApiError } from "./errors";
-import type { AuthTokens } from "./types";
 
 const expoHostUri =
   Constants.expoConfig?.hostUri ??
@@ -28,16 +26,18 @@ export function sourceFileUrl(sourceId: string, index: number): string {
 }
 
 /** Headers for endpoints that are loaded outside of the Axios client. */
-export function authHeaders(): Record<string, string> {
-  const token = tokenStore.getAccessToken();
+export async function authHeaders(): Promise<Record<string, string>> {
+  const token = await getClerkInstance().session?.getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
 let onUnauthenticatedHandler: (() => void) | null = null;
-let refreshPromise: Promise<string | null> | null = null;
 
 export function setOnUnauthenticated(handler: () => void) {
   onUnauthenticatedHandler = handler;
+  return () => {
+    if (onUnauthenticatedHandler === handler) onUnauthenticatedHandler = null;
+  };
 }
 
 export const apiClient: AxiosInstance = axios.create({
@@ -48,10 +48,10 @@ export const apiClient: AxiosInstance = axios.create({
   },
 });
 
-apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = tokenStore.getAccessToken();
-  if (token && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${token}`;
+apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+  const headers = await authHeaders();
+  if (headers.Authorization && !config.headers.Authorization) {
+    config.headers.Authorization = headers.Authorization;
   }
 
   const currentLang = i18n.language === "en" ? "en" : "th";
@@ -64,49 +64,12 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
-async function refreshAuthTokens(): Promise<string | null> {
-  if (refreshPromise) {
-    return refreshPromise;
-  }
-
-  refreshPromise = (async () => {
-    try {
-      const refreshToken = await tokenStore.getRefreshToken();
-      if (!refreshToken) {
-        throw new Error("No refresh token");
-      }
-
-      const response = await axios.post<{ tokens: AuthTokens }>(
-        `${API_BASE_URL}/v1/auth/refresh`,
-        { refreshToken },
-        { timeout: 15000 },
-      );
-
-      const tokens = response.data.tokens;
-      await persistAuthTokens(tokens);
-      return tokens.accessToken;
-    } catch (err: any) {
-      await tokenStore.clearTokens();
-      if (onUnauthenticatedHandler) {
-        onUnauthenticatedHandler();
-      }
-      return null;
-    } finally {
-      refreshPromise = null;
-    }
-  })();
-
-  return refreshPromise;
-}
-
 apiClient.interceptors.response.use(
   (response) => {
     response.data = normalizeDisplayNames(response.data);
     return response;
   },
   async (error: AxiosError<any>) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-
     // Network error
     if (!error.response) {
       if (error.code === "ECONNABORTED" || error.message.includes("timeout")) {
@@ -118,27 +81,7 @@ apiClient.interceptors.response.use(
     const status = error.response.status;
     const data = error.response.data;
 
-    // Handle 401 token refresh (TOKEN_EXPIRED)
-    if (status === 401 && !originalRequest._retry && data?.error?.code === "TOKEN_EXPIRED") {
-      originalRequest._retry = true;
-      const newAccessToken = await refreshAuthTokens();
-      if (newAccessToken) {
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-        return apiClient(originalRequest);
-      }
-    }
-
-    if (
-      status === 401 &&
-      (data?.error?.code === "REFRESH_TOKEN_INVALID" ||
-        data?.error?.code === "REFRESH_TOKEN_REUSED" ||
-        data?.error?.code === "UNAUTHENTICATED")
-    ) {
-      await tokenStore.clearTokens();
-      if (onUnauthenticatedHandler) {
-        onUnauthenticatedHandler();
-      }
-    }
+    if (status === 401) onUnauthenticatedHandler?.();
 
     if (data?.error?.code) {
       return Promise.reject(ApiError.fromErrorBody(data.error, status));
