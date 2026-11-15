@@ -24,6 +24,7 @@ export function matches(table: any, row: Row, condition?: any): boolean {
     const column = expression.match(/"[^".]+"\."([^"]+)"/);
     const key = column ? columnKey(table, column[1]) : "";
     const value = row[key];
+    if (/ is null$/i.test(expression)) return value == null;
     const parameter = params[paramIndex++];
     if (/ ilike /i.test(expression)) {
       const needle = String(parameter).replaceAll("%", "").toLowerCase();
