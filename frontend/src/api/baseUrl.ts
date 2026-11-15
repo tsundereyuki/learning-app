@@ -20,11 +20,12 @@ export function expoDevelopmentHost(hostUri: string | null | undefined): string 
 /**
  * A phone cannot use the computer's loopback interface. During Expo
  * development, rewrite only loopback API URLs to the machine serving Metro.
+ * With useExpoProxy, the standard local API uses Metro's port and API proxy.
  * Explicit LAN and production URLs are always preserved.
  */
 export function resolveApiBaseUrl(
   configuredUrl: string,
-  options: { isDevelopment: boolean; expoHostUri?: string | null },
+  options: { isDevelopment: boolean; expoHostUri?: string | null; useExpoProxy?: boolean },
 ): string {
   const normalized = configuredUrl.replace(/\/$/, "");
   if (!options.isDevelopment) return normalized;
@@ -35,6 +36,19 @@ export function resolveApiBaseUrl(
 
     const developmentHost = expoDevelopmentHost(options.expoHostUri);
     if (!developmentHost || LOOPBACK_HOSTS.has(developmentHost)) return normalized;
+
+    if (
+      options.useExpoProxy &&
+      apiUrl.protocol === "http:" &&
+      apiUrl.port === "3000" &&
+      apiUrl.pathname === "/"
+    ) {
+      const uri = options.expoHostUri!;
+      const metro = new URL(uri.includes("://") ? uri : `http://${uri}`);
+      const protocol =
+        metro.protocol === "https:" || metro.protocol === "exps:" ? "https:" : "http:";
+      return `${protocol}//${metro.host}/__study_api`;
+    }
 
     apiUrl.hostname = developmentHost;
     return apiUrl.toString().replace(/\/$/, "");
