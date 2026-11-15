@@ -260,6 +260,13 @@ export default function SettingsScreen() {
             </TouchableOpacity>
           </View>
         ) : null}
+        {!isGuest && process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ? (
+          <SecondaryButton
+            label={i18n.t("auth.connectSignIn")}
+            onPress={() => router.push("/auth/sign-in")}
+            style={styles.logoutButton}
+          />
+        ) : null}
         <SecondaryButton
           label={i18n.t("settings.signOut")}
           onPress={handleSignOut}
