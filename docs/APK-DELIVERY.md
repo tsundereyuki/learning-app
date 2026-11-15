@@ -26,6 +26,11 @@ needed for CDN delivery. Configure these repository secrets:
 | `CDN_UPLOAD_KEY` | Authentication for the CDN upload endpoint |
 
 Set repository variable `APK_SYNC_ENABLED` to `true` to enable the workflow.
+For the manual APK build, also set repository variable
+`EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` to the production Clerk publishable key.
+The build checks for a production key before starting. Never use a Clerk secret
+key here. Supply the same publishable key in EAS environments for cloud builds;
+local `.env` files are excluded from build archives.
 Optionally set `CDN_UPLOAD_URL` to override the upload endpoint and
 `CDN_PUBLIC_BASE_URL` to override the public origin (default `https://cdn.rynni.cc`). Uploads always
 use `/apks/`. The uploader rejects APKs larger than 100,000,000 bytes before
