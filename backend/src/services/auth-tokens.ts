@@ -6,6 +6,7 @@ import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { sha256 } from "../lib/hash.ts";
 import { generateId } from "../lib/ids.ts";
+import { assertClerkSession } from "./clerk-gateway.ts";
 
 export interface UserTokenPayload {
   sub: string;
@@ -30,12 +31,16 @@ export class AuthTokenService {
     userId: string,
     familyId?: string,
     userAgent?: string,
+    clerkSessionId?: string,
   ): Promise<AuthTokens> {
     const db = getDb();
     const jti = generateId();
     const accessExp = Math.floor(Date.now() / 1000) + env.ACCESS_TOKEN_TTL_SEC;
 
-    const accessToken = await new SignJWT({ sub: userId })
+    const accessToken = await new SignJWT({
+      sub: userId,
+      ...(clerkSessionId ? { clerkSessionId } : {}),
+    })
       .setProtectedHeader({ alg: "HS256" })
       .setJti(jti)
       .setIssuedAt()
@@ -53,6 +58,7 @@ export class AuthTokenService {
       tokenHash: refreshHash,
       expiresAt: refreshExpDate,
       userAgent: userAgent || null,
+      clerkSessionId: clerkSessionId ?? null,
     });
 
     return {
@@ -72,6 +78,9 @@ export class AuthTokenService {
       if (!payload.sub || !payload.jti) {
         throw new AppError("UNAUTHENTICATED", { message: "Invalid token payload" });
       }
+
+      if (typeof payload.clerkSessionId === "string")
+        await assertClerkSession(payload.clerkSessionId);
 
       return {
         sub: payload.sub,
@@ -121,13 +130,20 @@ export class AuthTokenService {
       throw new AppError("REFRESH_TOKEN_INVALID", { message: "Refresh token has expired" });
     }
 
+    if (record.clerkSessionId) await assertClerkSession(record.clerkSessionId);
+
     // Revoke old token and rotate
     await db
       .update(schema.refreshTokens)
       .set({ revokedAt: new Date() })
       .where(eq(schema.refreshTokens.id, record.id));
 
-    const tokens = await this.generateTokens(record.userId, record.familyId, userAgent);
+    const tokens = await this.generateTokens(
+      record.userId,
+      record.familyId,
+      userAgent,
+      record.clerkSessionId ?? undefined,
+    );
     return { tokens };
   }
 
