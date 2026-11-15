@@ -10,16 +10,9 @@ export const EnvSchema = Type.Object({
   PUBLIC_BASE_URL: Type.String({ default: "http://localhost:3000" }),
   DATABASE_URL: Type.Optional(Type.String()),
   JSON_DB_PATH: Type.String({ default: "./data/db.json" }),
-  JWT_SECRET: Type.String({ minLength: 32 }),
   CLERK_SECRET_KEY: Type.Optional(Type.String()),
   CLERK_ISSUER: Type.Optional(Type.String()),
   CLERK_AUTHORIZED_PARTIES: Type.String({ default: "" }),
-  ACCESS_TOKEN_TTL_SEC: Type.Number({ default: 900 }),
-  REFRESH_TOKEN_TTL_DAYS: Type.Number({ default: 30 }),
-  GOOGLE_CLIENT_ID: Type.Optional(Type.String()),
-  GOOGLE_CLIENT_SECRET: Type.Optional(Type.String()),
-  LINE_CHANNEL_ID: Type.Optional(Type.String()),
-  LINE_CHANNEL_SECRET: Type.Optional(Type.String()),
   STORAGE_DIR: Type.String({ default: "/data/storage" }),
   DOCS_ENABLED: Type.Boolean({ default: true }),
   CORS_ORIGINS: Type.String({ default: "" }),
@@ -79,9 +72,6 @@ export function loadEnv(rawEnv: Record<string, string | undefined> = process.env
     ]),
   );
   // Runtime-dependent defaults cannot live in the static schema.
-  parsed.JWT_SECRET =
-    rawEnv.JWT_SECRET ||
-    (rawEnv.NODE_ENV === "test" ? "test-secret-at-least-32-characters-long!!" : "");
   parsed.STORAGE_DIR =
     rawEnv.STORAGE_DIR ||
     (rawEnv.NODE_ENV === "test" ? "/tmp/thaistudy-storage" : "./data/storage");
