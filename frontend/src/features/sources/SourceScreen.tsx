@@ -62,6 +62,7 @@ export default function SourceScreen() {
   const qualityColors = createQualityColors(theme);
   const { isAuthenticated, user } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const [fileHeaders, setFileHeaders] = useState<Record<string, string>>({});
   const [source, setSource] = useState<Source | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -75,7 +76,8 @@ export default function SourceScreen() {
 
   const fetchSource = useCallback(async () => {
     try {
-      const res = await getSource(id);
+      const [res, headers] = await Promise.all([getSource(id), authHeaders()]);
+      setFileHeaders(headers);
       setSource(res);
       setJobId(res.jobId);
       setError(null);
@@ -396,7 +398,7 @@ export default function SourceScreen() {
                       <Image
                         source={{
                           uri: sourceFileUrl(source.id, pageNumber),
-                          headers: authHeaders(),
+                          headers: fileHeaders,
                         }}
                         style={styles.previewImage}
                         contentFit="contain"
