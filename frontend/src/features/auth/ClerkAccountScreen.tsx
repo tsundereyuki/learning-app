@@ -8,6 +8,7 @@ import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useClerk } from "@clerk/expo";
 import { useHostedAuth } from "@clerk/expo/hosted-auth";
 import { useQueryClient } from "@tanstack/react-query";
+import { makeRedirectUri } from "expo-auth-session";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -37,13 +38,14 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
       if (!clerk.session) {
         const result = await startHostedAuth({
           mode: mode === "register" ? "sign-up" : "sign-in",
-          redirectUrl: "thaistudy://auth/callback",
+          redirectUrl: makeRedirectUri({
+            native: "thaistudy://auth/callback",
+            path: "auth/callback",
+          }),
         });
         if (!result.createdSessionId) return;
       }
-      const token = await clerk.session?.getToken({ skipCache: true });
-      if (!token) throw new Error(i18n.t("errors.SOCIAL_LOGIN_FAILED"));
-      await signInClerk(token);
+      await signInClerk();
       await queryClient.cancelQueries();
       queryClient.clear();
       router.replace("/");
@@ -88,12 +90,6 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
           disabled={!clerk.loaded}
           onPress={authenticate}
           style={styles.submitButton}
-        />
-        <SecondaryButton
-          label={i18n.t("auth.legacyAccount")}
-          disabled={busy}
-          onPress={() => router.push("/auth/legacy-sign-in")}
-          style={styles.switchButton}
         />
         {clerk.session ? (
           <SecondaryButton
