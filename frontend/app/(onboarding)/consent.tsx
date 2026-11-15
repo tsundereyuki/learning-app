@@ -1,1 +1,5 @@
-export { default } from "@/features/onboarding/ConsentScreen";
+import { Redirect } from "expo-router";
+
+export default function ConsentRoute() {
+  return <Redirect href="/" />;
+}
