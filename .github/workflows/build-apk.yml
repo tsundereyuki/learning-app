@@ -19,8 +19,15 @@ jobs:
       EAS_PROJECT_ROOT: ${{ github.workspace }}/frontend
       EAS_SKIP_AUTO_FINGERPRINT: '1'
       EXPO_PUBLIC_API_URL: https://learning-app-api.rynni.cc
+      EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check production Clerk configuration
+        run: |
+          case "$EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY" in
+            pk_live_*) ;;
+            *) echo "Set repository variable EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY to the production publishable key." >&2; exit 1 ;;
+          esac
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
