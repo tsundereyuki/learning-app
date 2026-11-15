@@ -1,5 +1,6 @@
 import { createQueryClient, setupFocusManager } from "@/api/queryClient";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
+import { ConsentModal } from "@/features/onboarding/ConsentModal";
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 
@@ -53,13 +54,10 @@ export default function RootLayout() {
     </QueryClientProvider>
   );
 
-  // Allow existing deployments to run during the staged Clerk migration.
-  return publishableKey ? (
+  return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       {app}
     </ClerkProvider>
-  ) : (
-    app
   );
 }
 
@@ -152,6 +150,7 @@ function AppShell() {
             <Stack.Screen name="auth/sign-in" options={{ animation: "fade" }} />
             <Stack.Screen name="auth/register" options={{ animation: "fade" }} />
           </Stack>
+          <ConsentModal />
         </ThemeProvider>
       </SafeAreaProvider>
     </PaperProvider>
