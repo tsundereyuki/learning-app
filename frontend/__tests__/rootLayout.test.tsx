@@ -36,14 +36,6 @@ jest.mock("@expo-google-fonts/noto-sans-thai", () => ({
   NotoSansThai_700Bold: {},
 }));
 
-jest.mock("@/api/endpoints/auth", () => ({
-  createGuestSession: jest.fn(),
-  loginAccount: jest.fn(),
-  logoutAccount: jest.fn(),
-  refreshTokens: jest.fn(),
-  registerAccount: jest.fn(),
-}));
-
 jest.mock("@/api/endpoints/me", () => ({
   getMe: jest.fn(),
   updateConsent: jest.fn(),
