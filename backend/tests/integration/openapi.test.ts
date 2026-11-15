@@ -13,6 +13,8 @@ describe("OpenAPI Spec and Route Coverage", () => {
     { method: "post", path: "/v1/auth/login", isPublic: true },
     { method: "post", path: "/v1/auth/refresh", isPublic: true },
     { method: "post", path: "/v1/auth/logout", isPublic: true },
+    { method: "get", path: "/v1/auth/clerk/config", isPublic: true },
+    { method: "post", path: "/v1/auth/clerk/exchange", isPublic: true },
     { method: "get", path: "/v1/me" },
     { method: "patch", path: "/v1/me" },
     { method: "put", path: "/v1/me/consent" },
