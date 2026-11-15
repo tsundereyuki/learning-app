@@ -1,4 +1,14 @@
 // Mock expo modules
+jest.mock("@clerk/expo", () => ({
+  ClerkProvider: ({ children }) => children,
+  useClerk: jest.fn(() => ({ loaded: true, session: null })),
+  getClerkInstance: jest.fn(() => ({ signOut: jest.fn().mockResolvedValue(undefined) })),
+}));
+jest.mock("@clerk/expo/token-cache", () => ({ tokenCache: {} }));
+jest.mock("@clerk/expo/hosted-auth", () => ({
+  useHostedAuth: jest.fn(() => ({ startHostedAuth: jest.fn() })),
+}));
+
 jest.mock("expo-constants", () => ({
   expoConfig: {
     extra: {
