@@ -4,16 +4,16 @@
 
 ### Root layout and AuthProvider
 - `app/_layout.tsx` splits into `RootLayout` (wraps the app in `<AuthProvider>`) and `AppShell` (consumes `useAuth()`). This fixes the `useAuth must be used within an AuthProvider` crash while keeping the navigation tree declarative.
-- `src/auth/AuthProvider` remains the single source of truth for `user`, `isAuthenticated`, `isGuest`, `hasConsent`, tokens and guest session lifecycle.
+- `src/auth/AuthProvider` remains the local profile context for `user`, `isAuthenticated` and `hasConsent`. Clerk owns authentication, session persistence, token renewal and sign-out.
 
 ### Navigation / routing
-- Onboarding order: welcome (3-slide pager, Next/Skip) → language → guest session → consent → `/(tabs)`. Navigation uses `expo-router` with `router.replace`.
-- Consent is a blocking step before accessing the app; the backend requires authentication for `PUT /v1/me/consent`, so a guest session is created on the language screen.
+- Onboarding order: welcome (3-slide pager, Next/Skip) → language → Clerk sign-in → `/(tabs)` with a consent modal when needed. Navigation uses `expo-router` with `router.replace`.
+- After sign-in, the root layout shows `ConsentModal` only while the account has not accepted AI processing. Acceptance is saved through `PUT /v1/me/consent`; restored profiles skip the modal once accepted. Failed saves remain visible for retry. The old consent URL redirects to the app.
 - `src/features/materials/GenerateScreen.tsx` navigates to `/material/${materialId}` on a successful generation job.
-- Source image previews use `expo-image` with `sourceFileUrl()` + `authHeaders()`.
+- Source image previews use `expo-image` with `sourceFileUrl()` + asynchronous Clerk `authHeaders()`.
 
 ### API and networking
-- `src/api/client.ts` normalises every failure into `ApiError` (status/code/message/retryable/requestId/details). Network/timeout errors become `NETWORK_ERROR` / `CLIENT_TIMEOUT`. The 401 path performs a single-flight refresh and retries once; auth errors trigger `onUnauthenticated` and token clearing.
+- `src/api/client.ts` normalises every failure into `ApiError` (status/code/message/retryable/requestId/details). Network/timeout errors become `NETWORK_ERROR` / `CLIENT_TIMEOUT`. Requests obtain session tokens from Clerk; there is no local refresh-token endpoint. A 401 triggers `onUnauthenticated`.
 - `src/api/errors.ts` provides `localizeError`, `localizeErrorBody` and `ApiError.getLocalizedMessage()`. **User-visible errors are never raw server messages unless the error code is unmapped** — all mapped codes use `errors.*` translations.
 - `src/api/queryClient.ts` sets `shouldRetry` to avoid retrying non-retryable `4xx` (except 408/429). `src/api/endpoints/*` map to the contract paths.
 - Multipart uploads (images/documents): `src/api/endpoints/sources.ts` constructs `FormData` parts from `file://` URIs and **does not** set `Content-Type` manually (the runtime sets the correct boundary).
