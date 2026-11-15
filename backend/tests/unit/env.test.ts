@@ -8,16 +8,12 @@ describe("Environment Validation", () => {
     expect(test.DOCS_ENABLED).toBe(true);
     const production = loadEnv({
       NODE_ENV: "production",
-      JWT_SECRET: "x".repeat(32),
-      GOOGLE_CLIENT_ID: "google-client",
-      GOOGLE_CLIENT_SECRET: "google-secret",
-      LINE_CHANNEL_ID: "line-channel",
-      LINE_CHANNEL_SECRET: "line-secret",
+      CLERK_SECRET_KEY: "sk_live_placeholder",
+      CLERK_ISSUER: "https://clerk.mapleji.xyz",
     });
     expect(production.DOCS_ENABLED).toBe(false);
     expect(production.STORAGE_DIR).toBe("./data/storage");
-    expect(production.GOOGLE_CLIENT_ID).toBe("google-client");
-    expect(production.LINE_CHANNEL_SECRET).toBe("line-secret");
+    expect(production.CLERK_ISSUER).toBe("https://clerk.mapleji.xyz");
   });
 
   it("preserves numeric coercion, boolean overrides and invalid-number validation", () => {
@@ -37,7 +33,6 @@ describe("Environment Validation", () => {
   it("loads valid env with defaults", () => {
     const valid = {
       DATABASE_URL: "postgres://user:pass@localhost:5432/db",
-      JWT_SECRET: "a-very-long-and-secure-jwt-secret-string-at-least-32-chars",
     };
     const env = loadEnv(valid);
     expect(env.PORT).toBe(3000);
@@ -45,13 +40,8 @@ describe("Environment Validation", () => {
     expect(env.CHUNK_TARGET_CHARS).toBe(3500);
   });
 
-  it("throws clear error when required variable is missing", () => {
-    expect(() => {
-      loadEnv({
-        DATABASE_URL: "",
-        JWT_SECRET: "",
-      });
-    }).toThrow(/Environment configuration invalid/);
+  it("no longer requires a local JWT signing secret", () => {
+    expect(loadEnv({ NODE_ENV: "development", JWT_SECRET: "" }).NODE_ENV).toBe("development");
   });
 
   it("rejects fixture mode in production", () => {
@@ -59,7 +49,6 @@ describe("Environment Validation", () => {
       loadEnv({
         NODE_ENV: "production",
         DATABASE_URL: "postgres://user:pass@localhost:5432/db",
-        JWT_SECRET: "a-very-long-and-secure-jwt-secret-string-at-least-32-chars",
         AI_MODE: "fixture",
       });
     }).toThrow(/AI_MODE=fixture is forbidden when NODE_ENV=production/);
