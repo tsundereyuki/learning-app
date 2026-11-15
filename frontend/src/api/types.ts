@@ -29,13 +29,6 @@ export interface ErrorBody {
   details?: Record<string, unknown> | null;
 }
 
-export interface AuthTokens {
-  accessToken: string;
-  accessTokenExpiresAt: string;
-  refreshToken: string;
-  refreshTokenExpiresAt: string;
-}
-
 export interface Preferences {
   uiLanguage: Language;
   contentLanguage: ContentLanguage;
@@ -57,11 +50,6 @@ export interface User {
   preferences: Preferences;
   consent: UserConsent;
   createdAt: string;
-}
-
-export interface AuthResponse {
-  user: User;
-  tokens: AuthTokens;
 }
 
 export interface ExtractionWarning {
