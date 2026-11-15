@@ -50,6 +50,6 @@ export async function verifyClerkIdentity(token: string) {
     };
   } catch (error) {
     if (error instanceof AppError) throw error;
-    throw new AppError("SOCIAL_LOGIN_FAILED");
+    throw new AppError("UNAUTHENTICATED");
   }
 }
