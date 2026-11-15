@@ -16,7 +16,7 @@ const expoHostUri =
 
 export const API_BASE_URL = resolveApiBaseUrl(
   process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:3000",
-  { isDevelopment: __DEV__, expoHostUri },
+  { isDevelopment: __DEV__, expoHostUri, useExpoProxy: true },
 );
 
 /**
