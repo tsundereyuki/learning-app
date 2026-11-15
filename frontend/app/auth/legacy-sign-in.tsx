@@ -1,5 +1,5 @@
-import { LegacyAccountScreen } from "@/features/auth/AccountScreen";
+import { Redirect } from "expo-router";
 
-export default function LegacySignInScreen() {
-  return <LegacyAccountScreen mode="sign-in" />;
+export default function LegacySignIn() {
+  return <Redirect href="/auth/sign-in" />;
 }
