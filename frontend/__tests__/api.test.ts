@@ -2,7 +2,7 @@
  * API client tests (contract Section 13):
  *  - request header attachment
  *  - error normalization to ApiError (contract 3.2 shapes + network/timeout)
- *  - single-flight refresh + exactly one retry
+ *  - Clerk session credentials and unauthorized responses
  *  - multipart FormData construction for POST /v1/sources
  */
 
@@ -34,15 +34,8 @@ jest.mock("axios", () => {
   };
 });
 
-jest.mock("@/auth/tokenStore", () => ({
-  tokenStore: {
-    getAccessToken: jest.fn(() => "access-token-123"),
-    getAccessTokenExpiresAt: jest.fn(() => null),
-    setAccessToken: jest.fn(),
-    getRefreshToken: jest.fn(async () => "refresh-token-123"),
-    setRefreshToken: jest.fn(async () => undefined),
-    clearTokens: jest.fn(async () => undefined),
-  },
+jest.mock("@clerk/expo", () => ({
+  getClerkInstance: jest.fn(),
 }));
 
 jest.mock("@/i18n", () => ({
@@ -54,9 +47,9 @@ jest.mock("@/i18n", () => ({
   },
 }));
 
-import { apiClient } from "@/api/client";
+import { apiClient, authHeaders, setOnUnauthenticated } from "@/api/client";
 import { ApiError } from "@/api/errors";
-import { tokenStore } from "@/auth/tokenStore";
+import { getClerkInstance } from "@clerk/expo";
 
 const axiosModule = require("axios");
 const mockInstance = axiosModule.__instance;
@@ -76,17 +69,9 @@ function axiosError(status: number, body: unknown, config: any = { headers: {} }
 describe("apiClient", () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (tokenStore.getAccessToken as jest.Mock).mockReturnValue("access-token-123");
-    (tokenStore.getRefreshToken as jest.Mock).mockResolvedValue("refresh-token-123");
-    mockPost.mockResolvedValue({
-      data: {
-        tokens: {
-          accessToken: "refreshed-access",
-          refreshToken: "refreshed-refresh",
-          accessTokenExpiresAt: "2030-01-01T00:00:00.000Z",
-        },
-      },
-    });
+    jest.mocked(getClerkInstance).mockReturnValue({
+      session: { getToken: jest.fn().mockResolvedValue("clerk-session-token") },
+    } as unknown as ReturnType<typeof getClerkInstance>);
   });
 
   describe("configuration", () => {
@@ -98,25 +83,25 @@ describe("apiClient", () => {
   });
 
   describe("request interceptor", () => {
-    it("attaches the bearer token, Accept-Language and X-Request-Id", () => {
-      const config = mockRequestHandler({ headers: {} });
+    it("attaches the bearer token, Accept-Language and X-Request-Id", async () => {
+      const config = await mockRequestHandler({ headers: {} });
 
-      expect(config.headers.Authorization).toBe("Bearer access-token-123");
+      expect(config.headers.Authorization).toBe("Bearer clerk-session-token");
       expect(config.headers["Accept-Language"]).toBe("th");
       expect(config.headers["X-Request-Id"]).toMatch(
         /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
       );
     });
 
-    it("does not overwrite an explicit Authorization header", () => {
-      const config = mockRequestHandler({ headers: { Authorization: "Bearer explicit" } });
+    it("does not overwrite an explicit Authorization header", async () => {
+      const config = await mockRequestHandler({ headers: { Authorization: "Bearer explicit" } });
       expect(config.headers.Authorization).toBe("Bearer explicit");
     });
 
-    it("sends Accept-Language: en when the UI language is English", () => {
+    it("sends Accept-Language: en when the UI language is English", async () => {
       const i18n = require("@/i18n").default;
       i18n.language = "en";
-      const config = mockRequestHandler({ headers: {} });
+      const config = await mockRequestHandler({ headers: {} });
       expect(config.headers["Accept-Language"]).toBe("en");
       i18n.language = "th";
     });
@@ -193,70 +178,32 @@ describe("apiClient", () => {
     });
   });
 
-  describe("token refresh", () => {
-    it("refreshes once and retries the original request exactly once", async () => {
-      const config: any = { headers: {} };
-      const original = axiosError(
-        401,
-        { error: { code: "TOKEN_EXPIRED", message: "expired", retryable: true } },
-        config,
-      );
-
-      await mockResponseErrorHandler(original);
-
-      expect(mockPost).toHaveBeenCalledTimes(1);
-      expect(mockPost).toHaveBeenCalledWith(
-        expect.stringContaining("/v1/auth/refresh"),
-        { refreshToken: "refresh-token-123" },
-        expect.anything(),
-      );
-      expect(tokenStore.setAccessToken).toHaveBeenCalledWith(
-        "refreshed-access",
-        "2030-01-01T00:00:00.000Z",
-      );
-      expect(config.headers.Authorization).toBe("Bearer refreshed-access");
-      // The original request is replayed through the client.
-      expect(mockInstance).toHaveBeenCalledTimes(1);
+  describe("Clerk sessions", () => {
+    it("uses Clerk for file request headers too", async () => {
+      expect(await authHeaders()).toEqual({ Authorization: "Bearer clerk-session-token" });
     });
 
-    it("does not loop: a retried request that fails again is not refreshed twice", async () => {
-      const config: any = { headers: {}, _retry: true };
-      const original = axiosError(
-        401,
-        { error: { code: "TOKEN_EXPIRED", message: "expired", retryable: true } },
-        config,
-      );
+    it("returns no credentials without a Clerk session", async () => {
+      jest
+        .mocked(getClerkInstance)
+        .mockReturnValue({ session: null } as unknown as ReturnType<typeof getClerkInstance>);
+      expect(await authHeaders()).toEqual({});
+    });
 
-      await mockResponseErrorHandler(original).catch(() => undefined);
+    it("rejects unauthorized responses without issuing or replaying app tokens", async () => {
+      const unauthenticated = jest.fn();
+      const cleanup = setOnUnauthenticated(unauthenticated);
+      await expect(
+        mockResponseErrorHandler(
+          axiosError(401, {
+            error: { code: "UNAUTHENTICATED", message: "Revoked", retryable: false },
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "UNAUTHENTICATED" });
+      expect(unauthenticated).toHaveBeenCalledTimes(1);
       expect(mockPost).not.toHaveBeenCalled();
-    });
-
-    it("runs a single-flight refresh when two requests expire at once", async () => {
-      const makeExpired = () =>
-        axiosError(
-          401,
-          { error: { code: "TOKEN_EXPIRED", message: "expired", retryable: true } },
-          { headers: {} },
-        );
-
-      await Promise.all([
-        mockResponseErrorHandler(makeExpired()).catch(() => undefined),
-        mockResponseErrorHandler(makeExpired()).catch(() => undefined),
-      ]);
-
-      expect(mockPost).toHaveBeenCalledTimes(1);
-    });
-
-    it("clears the session when the refresh token is rejected", async () => {
-      mockPost.mockRejectedValue(new Error("nope"));
-
-      await mockResponseErrorHandler(
-        axiosError(401, {
-          error: { code: "TOKEN_EXPIRED", message: "expired", retryable: true },
-        }),
-      ).catch(() => undefined);
-
-      expect(tokenStore.clearTokens).toHaveBeenCalled();
+      expect(mockInstance).not.toHaveBeenCalled();
+      cleanup();
     });
   });
 
@@ -319,11 +266,7 @@ describe("apiClient", () => {
       const chat = require("@/api/endpoints/chat");
       const jobs = require("@/api/endpoints/jobs");
 
-      expect(typeof auth.createGuestSession).toBe("function");
-      expect(typeof auth.registerAccount).toBe("function");
-      expect(typeof auth.loginAccount).toBe("function");
-      expect(typeof auth.refreshTokens).toBe("function");
-      expect(typeof auth.logoutAccount).toBe("function");
+      expect(typeof auth.getClerkAvailability).toBe("function");
 
       expect(typeof sources.createSource).toBe("function");
       expect(typeof sources.getSources).toBe("function");
