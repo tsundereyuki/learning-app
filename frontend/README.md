@@ -33,6 +33,9 @@ bun x expo export --platform ios --platform android --max-workers 2 --output-dir
 Set `EXPO_PUBLIC_API_URL` to point at the backend (defaults to `http://127.0.0.1:3000`). In an
 Expo development build, a loopback host is automatically replaced with Metro's LAN host so a
 physical phone can reach the backend. Explicit LAN and production URLs are never rewritten.
+For the local backend on port 3000, development requests go through Metro's
+`/__study_api` proxy so the phone only needs to reach the Expo port. The backend
+must run on the same computer as Metro. `bun run test:dev` checks this proxy.
 
 ## Architecture highlights
 - **Organization**: `app/` owns routes and layouts. Screens and styles live together under `src/features/<feature>/`. Start with the [code map](../docs/ARCHITECTURE.md).
