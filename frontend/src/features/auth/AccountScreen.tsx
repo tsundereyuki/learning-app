@@ -10,6 +10,7 @@ import { router } from "expo-router";
 import { useRef, useState } from "react";
 import { Keyboard, ScrollView, Text, TextInput, type TextInputProps, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ClerkAccountScreen } from "./ClerkAccountScreen";
 import { createStyles } from "./styles";
 
 type Field = "name" | "email" | "password";
@@ -17,6 +18,11 @@ type FormValues = Record<Field, string>;
 const emptyValues: FormValues = { name: "", email: "", password: "" };
 
 export function AccountScreen({ mode }: { mode: "sign-in" | "register" }) {
+  if (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY) return <ClerkAccountScreen mode={mode} />;
+  return <LegacyAccountScreen mode={mode} />;
+}
+
+export function LegacyAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
   const isRegister = mode === "register";
   const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
