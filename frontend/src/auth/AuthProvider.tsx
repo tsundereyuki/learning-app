@@ -25,6 +25,7 @@ interface AuthContextType {
   startGuestSession: () => Promise<User>;
   signIn: (params: { email: string; password: string }) => Promise<User>;
   signInSocial: (provider: SocialProvider) => Promise<User | null>;
+  signInClerk: (token: string) => Promise<User>;
   register: (params: { email: string; password: string; displayName?: string }) => Promise<User>;
   signOut: () => Promise<void>;
   acceptConsent: (version: string) => Promise<User>;
@@ -98,6 +99,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return acceptSession(res, true);
   };
 
+  const signInClerk = async (token: string): Promise<User> => {
+    const { exchangeClerkSession } = await import("@/api/endpoints/auth");
+    return acceptSession(await exchangeClerkSession(token), true);
+  };
+
   const register = async (params: {
     email: string;
     password: string;
@@ -117,6 +123,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       await tokenStore.clearTokens();
       setUser(null);
+      if (process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+        const { getClerkInstance } = await import("@clerk/expo");
+        await getClerkInstance().signOut();
+      }
     }
   };
 
@@ -157,6 +167,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         startGuestSession,
         signIn,
         signInSocial,
+        signInClerk,
         register,
         signOut,
         acceptConsent,
