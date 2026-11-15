@@ -13,7 +13,8 @@
       },
       "env": {
         "EXPO_PUBLIC_API_URL": "https://learning-app-api.rynni.cc"
-      }
+      },
+      "environment": "production"
     },
     "universal": {
       "extends": "preview",
