@@ -162,14 +162,16 @@ export default function SettingsScreen() {
   const handleDeleteAll = useCallback(async () => {
     setDeleting(true);
     try {
+      await queryClient.cancelQueries();
       await deleteMe();
       await signOut();
+      queryClient.clear();
       router.replace("/auth/sign-in");
     } catch (deleteError) {
       setError(deleteError);
       setDeleting(false);
     }
-  }, [signOut]);
+  }, [signOut, queryClient]);
 
   if (!user) return null;
 
@@ -238,35 +240,6 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {isGuest ? (
-          <View style={styles.accountActions}>
-            <TouchableOpacity
-              style={[styles.accountButton, { backgroundColor: theme.colors.primary }]}
-              onPress={() => router.push("/auth/register")}
-            >
-              <Text style={[styles.accountButtonText, { color: theme.colors.onPrimary }]}>
-                {i18n.t("settings.upgradeAccount")}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.accountButton, { backgroundColor: theme.colors.secondaryContainer }]}
-              onPress={() => router.push("/auth/sign-in")}
-            >
-              <Text
-                style={[styles.accountButtonText, { color: theme.colors.onSecondaryContainer }]}
-              >
-                {i18n.t("settings.signIn")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        ) : null}
-        {!isGuest && process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ? (
-          <SecondaryButton
-            label={i18n.t("auth.connectSignIn")}
-            onPress={() => router.push("/auth/sign-in")}
-            style={styles.logoutButton}
-          />
-        ) : null}
         <SecondaryButton
           label={i18n.t("settings.signOut")}
           onPress={handleSignOut}
