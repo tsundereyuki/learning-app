@@ -1,80 +1,105 @@
-# Clerk setup and rollout
+# Clerk authentication
 
-The local app is linked to `app_3M5XiIhy9acyCOAaTaYEaS530JC`, Honey's Study App.
-The installed SDK is `@clerk/expo` 4.16.1, compatible with Expo SDK 58.
-Native API, Google, LINE, password, and email-code login were confirmed enabled
-on its development instance during setup.
+Clerk is the sole authentication provider. The app uses Clerk's hosted browser
+flow for Google, LINE, email, verification, password recovery and account switching.
+Clerk manages sessions and token renewal; the backend does not issue application
+access or refresh tokens. Password, guest, direct social OAuth and token-exchange
+routes have been removed. Existing legacy sign-in links redirect to Clerk.
+
+Application: `app_3M5XiIhy9acyCOAaTaYEaS530JC` (Honey's Study App).
+Production instance: `ins_3M8LAmdqMk8uqI3AHY6iZUiQRHJ`.
+Production issuer: `https://clerk.mapleji.xyz`.
+The installed SDK is `@clerk/expo` 4.16.1 with Expo SDK 58.
 
 ## Environment
 
-Use the Clerk CLI to populate private development files after authenticating.
-Run from `frontend/` and target the selected application explicitly.
+Frontend requires `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` and
+`EXPO_PUBLIC_API_URL=https://learning-app-api.rynni.cc`. Backend requires
+`CLERK_SECRET_KEY` and `CLERK_ISSUER` from the same Clerk instance.
+`CLERK_AUTHORIZED_PARTIES` optionally restricts the token origin (`azp`). Leave it
+empty for native sessions without an origin claim. Never put a secret key in
+an `EXPO_PUBLIC_` variable. Keep environment files private and ignored by Git.
 
-```powershell
-bunx clerk@latest env pull --app app_3M5XiIhy9acyCOAaTaYEaS530JC --instance dev --file .env
-bunx clerk@latest env pull --app app_3M5XiIhy9acyCOAaTaYEaS530JC --instance dev --file ../backend/.env
-```
+Clerk CLI development keys can be restored with `bunx clerk@latest env pull`
+using explicit `--app` and `--instance dev` arguments. Keep production keys
+separate; retrieve them with `--instance prod --print` in your own terminal,
+never a plain pull that would overwrite development configuration.
 
-Frontend application code uses `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`. Backend code
-uses `CLERK_SECRET_KEY` and `CLERK_ISSUER`. The development issuer is
-`https://relaxed-alien-3290.clerk.accounts.dev`. Set it explicitly in the backend
-environment. `CLERK_AUTHORIZED_PARTIES` optionally supplies comma-separated
-allowed token origins. Leave this empty for native sessions without an origin
-claim. When configured, the verifier requires a matching origin claim.
+Restart Expo and the backend after changing environments. Local env files are
+excluded from EAS archives. Supply the production publishable key in the EAS
+build environment and the GitHub repository variable
+`EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` for the manual GitHub APK build.
 
-Restart both servers after environment changes. The SDK's token cache uses
-SecureStore. Secrets stay in private environment files. Frontend client code
-must only reference the publishable key.
+## Request flow and data ownership
 
-## Backend integration
+`ClerkProvider` is always mounted with Clerk's SecureStore-backed token cache.
+The API client obtains a Clerk session token for each request; image requests use
+the same credentials. There is no application refresh-token store or refresh
+endpoint. Sign-out ends the Clerk session and clears account query caches.
 
-- `GET /v1/auth/clerk/config` reports `{ "enabled": true }` when backend settings exist.
-- `POST /v1/auth/clerk/exchange` accepts `{ "token": "Clerk session JWT" }` and returns
-  the existing `{ user, tokens }` contract.
-- An existing application bearer token proves ownership for guest upgrades or
-  explicit account linking. An imported Clerk `externalId` identifies its original
-  local UUID. An email match alone returns `SOCIAL_EMAIL_CONFLICT`.
-- Application tokens issued through Clerk carry the Clerk session ID. Access
-  verification and refresh rotation check that session through Clerk's Backend API.
-  Clerk availability is therefore required for those operations.
+The backend verifies the Clerk token signature and issuer, active session,
+subject/session ownership, and banned/locked status. It then resolves the Clerk
+user to a local UUID through `users.clerk_user_id`. First sign-in provisions the
+local profile, while subsequent requests retain that UUID and its study records.
+`GET /v1/me` returns that profile. `GET /v1/auth/clerk/config` reports availability.
 
-The schema change is `backend/drizzle/0002_noisy_turbo.sql`. Apply it once with the
-deployed PostgreSQL migration runner before enabling Clerk there. The local JSON
-adapter discovers the new fields automatically. Retain the deployed PostgreSQL
-adapter when merging these changes.
+Email equality alone never links accounts. A conflict returns
+`SOCIAL_EMAIL_CONFLICT`; resolve it through the migration/import procedure.
+A trusted Clerk `externalId` set through the Backend API can bind an existing
+local account, including an explicitly migrated guest, without changing its UUID.
+New anonymous guest sessions are no longer created.
 
-## Existing accounts
+## Production rollout
 
-The import script defaults to a dry run and prints aggregate counts. It imports
-registered email/password accounts with Argon2id digests, preserves UUIDs through
-`externalId`, and reserves imported email addresses for verification. Review a
-backup and target instance before applying imports on the production server.
+Clerk DNS, SSL, mail, and Google/LINE production credentials were verified complete.
+Enable Native API and register `cc.rynni.studyapp` under Native applications for
+installed builds. Both providers use the callback
+`https://clerk.mapleji.xyz/v1/oauth_callback`.
 
-```powershell
-# From backend/
-bun run scripts/import-clerk-users.ts
-bun run scripts/import-clerk-users.ts --apply
-```
+The app uses Expo's redirect helper: Expo Go uses an `exp://` callback; installed
+builds use `thaistudy://auth/callback`. Both development and production currently
+allow `exp://192.168.1.39:8081/--/auth/callback` for the requested Expo Go testing.
+Update the exact allowlist entry when the Metro host/port changes. Production also
+allows `thaistudy://auth/callback`. Browser cancellation does not sign in a user.
 
-Accounts already imported by external ID are skipped, so an interrupted run can
-resume. Existing social-only accounts can sign in through the legacy option, then
-open Settings and choose Connect Google, LINE, or email. Linking requires both
-their current account session and a verified Clerk session.
+Production was deployed with Docker Compose on 2026-11-15. The API runs with
+`NODE_ENV=production` and `PUBLIC_BASE_URL=https://learning-app-api.rynni.cc`.
+The additive migration
+and import of one registered account completed successfully, preserving its local
+UUID. API health, PostgreSQL schema/history, Clerk availability, missing-token
+rejection, and removal of legacy routes were verified. Private backups and a
+schema-compatible rollback image are retained on the server.
 
-## Mobile validation and production
+Deploy this backend before distributing the Clerk-only app. It replaces the old
+HS256 token contract, so older APKs and existing application-token sessions must
+sign in with the new app. The old login/refresh endpoints return 404.
 
-The sign-in screen uses Clerk's hosted browser session and returns through the
-existing `thaistudy://auth/callback` scheme. Browser cancellation preserves the
-current application session. Installed APKs must include the native modules and
-config plugin. Check session persistence after restarting the app.
+This checkout uses JSON storage. The deployed PostgreSQL adapter and migration
+runner must be retained. Apply `backend/drizzle/0002_noisy_turbo.sql` through that
+runner if it has not already been applied. The deployed PostgreSQL checkout uses
+its own `0001_social_login` and `0002_clerk_auth` migration history; do not replace
+that journal with this checkout’s history. Its Clerk migration is already applied.
+No storage adapter change or schema column drop is needed for this cutover.
 
-Configure a production Clerk instance before production rollout. Register
-`cc.rynni.studyapp` under Native applications, configure production Google and LINE
-credentials with the callback URLs provided by Clerk, set the production issuer
-and secret on the API server, and supply the production publishable key to the
-Expo build environment. Local development keys are excluded from EAS archives.
+## Existing accounts and deletion
 
-Real provider round-trips and PostgreSQL imports require separate live validation.
-Backend tests use simulated Clerk identities and sessions. The app's account-data
-deletion currently removes its local backend account and data. Clerk identity
-deletion must be handled in Clerk until a coordinated deletion workflow is added.
+Back up production data and import existing registered accounts into the intended
+Clerk instance before cutover. `backend/scripts/import-clerk-users.ts` defaults to
+a dry run; `--apply` imports supported Argon2id hashes and sets `externalId` to the
+local UUID. It reserves email identifiers for verification and supports resuming.
+It does not import guests or resolve pre-existing Clerk email conflicts. Those
+require an administrator to establish ownership and assign the trusted mapping.
+No live imports are performed by tests.
+
+Account deletion requires `confirm: "DELETE"`, removes owned data/storage,
+deletes the Clerk identity, then removes the local user. A cleanup failure before
+identity deletion can be retried while signed in. Clerk and the database cannot
+share a transaction: an interruption after identity deletion can leave a local
+account record requiring administrator cleanup. The JSON adapter also lacks
+multi-statement atomicity, so interrupted data deletion can be partial. Do not
+re-import a deleted identity to recover from cleanup failures.
+
+Tests simulate Clerk sessions, imports, revocation, conflicts and deletion. Actual
+Google/LINE round trips and restart persistence still require device validation.
+The deployed PostgreSQL migration, dump restore rehearsal, compatible rollback
+image, and 73-test isolated PostgreSQL suite have passed.
