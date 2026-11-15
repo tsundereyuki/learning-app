@@ -1,3 +1,6 @@
+> Historical reference: these direct OAuth routes have been removed. All current
+> authentication uses Clerk; see [Clerk setup](CLERK-SETUP.md).
+
 # Google and LINE sign-in
 
 The mobile app uses the system authentication browser. OAuth client secrets live
