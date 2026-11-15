@@ -6,17 +6,20 @@ import { useClerk } from "@clerk/expo";
 import { useHostedAuth } from "@clerk/expo/hosted-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { makeRedirectUri } from "expo-auth-session";
 import { router } from "expo-router";
 
 jest.mock("@/api/endpoints/auth", () => ({ getClerkAvailability: jest.fn() }));
 jest.mock("@/auth/AuthProvider", () => ({ useAuth: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
+jest.mock("expo-auth-session", () => ({ makeRedirectUri: jest.fn() }));
 const exchange = jest.fn();
 const start = jest.fn();
 const getToken = jest.fn();
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  jest.mocked(makeRedirectUri).mockReturnValue("exp://192.168.1.39:8081/--/auth/callback");
   await i18n.changeLanguage("en");
   jest.mocked(getClerkAvailability).mockResolvedValue({ enabled: true });
   jest
@@ -45,7 +48,7 @@ async function showScreen() {
 it("exchanges a verified session and navigates after accepting the local account", async () => {
   await showScreen();
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
-  expect(exchange).toHaveBeenCalledWith("session-proof");
+  expect(exchange).toHaveBeenCalledWith();
 });
 
 it("keeps existing sign-in available when the backend has not been upgraded", async () => {
@@ -68,6 +71,23 @@ it("leaves the current account alone after browser cancellation", async () => {
   expect(exchange).not.toHaveBeenCalled();
   expect(router.replace).not.toHaveBeenCalled();
 });
+
+it.each(["exp://192.168.1.39:8081/--/auth/callback", "thaistudy://auth/callback"])(
+  "uses the runtime callback %s for hosted authentication",
+  async (redirectUrl) => {
+    jest.mocked(makeRedirectUri).mockReturnValue(redirectUrl);
+    jest
+      .mocked(useClerk)
+      .mockReturnValue({ loaded: true, session: null } as unknown as ReturnType<typeof useClerk>);
+    start.mockResolvedValue({ createdSessionId: null });
+    await showScreen();
+    await waitFor(() => expect(start).toHaveBeenCalledWith({ mode: "sign-in", redirectUrl }));
+    expect(makeRedirectUri).toHaveBeenCalledWith({
+      native: "thaistudy://auth/callback",
+      path: "auth/callback",
+    });
+  },
+);
 
 it("switches the browser identity without replacing the current app account", async () => {
   const signOut = jest.fn().mockResolvedValue(undefined);
