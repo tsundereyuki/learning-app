@@ -16,6 +16,7 @@
     "verify:providers": "bun run scripts/verify-providers.ts"
   },
   "dependencies": {
+    "@clerk/backend": "^3.29.0",
     "@elysiajs/cors": "^1.4.0",
     "@elysiajs/swagger": "^1.3.0",
     "@google/genai": "^2.30.0",
