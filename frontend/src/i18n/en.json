@@ -277,7 +277,12 @@
     "switchToRegister": "Don't have an account? Sign Up",
     "switchToSignIn": "Already have an account? Sign In",
     "upgradeTitle": "Upgrade Account",
-    "guestWarning": "Signing into a different account replaces current guest data on this device."
+    "guestWarning": "Signing into a different account replaces current guest data on this device.",
+    "clerkMethods": "Sign in with Google, LINE, or email",
+    "clerkBackendUnavailable": "Clerk sign-in is not enabled on this server yet. Please use your existing account.",
+    "legacyAccount": "Use my existing account",
+    "connectSignIn": "Connect Google, LINE, or email",
+    "useAnotherAccount": "Use another sign-in account"
   },
   "enums": {
     "levels": {
