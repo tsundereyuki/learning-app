@@ -1,8 +1,7 @@
-import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
-import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
-import { authService, formatUserResponse } from "../services/auth.ts";
+import { formatUserResponse } from "../services/auth.ts";
+import { clerkAuthService } from "../services/clerk-auth.ts";
 
 export const authPlugin = new Elysia({ name: "auth" }).derive(
   { as: "scoped" },
@@ -13,14 +12,7 @@ export const authPlugin = new Elysia({ name: "auth" }).derive(
     }
 
     const token = authHeader.substring(7).trim();
-    const payload = await authService.verifyAccessToken(token);
-
-    const db = getDb();
-    const [user] = await db.select().from(schema.users).where(eq(schema.users.id, payload.sub));
-
-    if (!user) {
-      throw new AppError("UNAUTHENTICATED", { message: "User account not found" });
-    }
+    const user = await clerkAuthService.authenticate(token);
 
     return {
       user: formatUserResponse(user),
