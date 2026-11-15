@@ -7,6 +7,7 @@ import { rateLimitPlugin } from "./plugins/rate-limit.ts";
 import { requestIdPlugin } from "./plugins/request-id.ts";
 import { securityHeadersPlugin } from "./plugins/security-headers.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { clerkAuthRoutes } from "./routes/clerk-auth.ts";
 import { conversationRoutes } from "./routes/conversations.ts";
 import { healthRoutes } from "./routes/health.ts";
 import { homeRoutes } from "./routes/home.ts";
@@ -44,6 +45,7 @@ export function createServerApp() {
   app.use(healthRoutes);
   app.use(metaRoutes);
   app.use(authRoutes);
+  app.use(clerkAuthRoutes);
   app.use(socialAuthRoutes);
   app.use(meRoutes);
   app.use(homeRoutes);
