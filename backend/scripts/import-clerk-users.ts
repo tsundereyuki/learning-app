@@ -23,6 +23,7 @@ async function bindUser(userId: string, clerkUserId: string) {
 let imported = 0;
 let skipped = 0;
 for (const user of users) {
+  if (!user.email || !user.passwordHash) continue;
   if (!user.passwordHash.startsWith("$argon2id$"))
     throw new Error(`Unsupported password digest for user ${user.id}`);
   const matches = await client.users.getUserList({ externalId: [user.id] });
