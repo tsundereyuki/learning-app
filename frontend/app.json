@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Thai AI Study",
+    "name": "NoteSpark",
     "slug": "thai-ai-study",
     "version": "1.0.5",
     "orientation": "portrait",
@@ -36,7 +36,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash.png",
+          "image": "./assets/study-icon.png",
+          "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#F8FAFC"
         }

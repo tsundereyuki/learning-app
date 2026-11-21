@@ -7,18 +7,25 @@ import { useHostedAuth } from "@clerk/expo/hosted-auth";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { makeRedirectUri } from "expo-auth-session";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import { router } from "expo-router";
 
 jest.mock("@/api/endpoints/auth", () => ({ getClerkAvailability: jest.fn() }));
 jest.mock("@/auth/AuthProvider", () => ({ useAuth: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
 jest.mock("expo-auth-session", () => ({ makeRedirectUri: jest.fn() }));
+jest.mock("expo-constants", () => ({
+  __esModule: true,
+  default: { executionEnvironment: "standalone" },
+  ExecutionEnvironment: { Standalone: "standalone", StoreClient: "storeClient", Bare: "bare" },
+}));
 const exchange = jest.fn();
 const start = jest.fn();
 const getToken = jest.fn();
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  Constants.executionEnvironment = ExecutionEnvironment.Standalone;
   jest.mocked(makeRedirectUri).mockReturnValue("exp://192.168.1.39:8081/--/auth/callback");
   await i18n.changeLanguage("en");
   jest.mocked(getClerkAvailability).mockResolvedValue({ enabled: true });
@@ -72,22 +79,34 @@ it("leaves the current account alone after browser cancellation", async () => {
   expect(router.replace).not.toHaveBeenCalled();
 });
 
-it.each(["exp://192.168.1.39:8081/--/auth/callback", "thaistudy://auth/callback"])(
-  "uses the runtime callback %s for hosted authentication",
-  async (redirectUrl) => {
-    jest.mocked(makeRedirectUri).mockReturnValue(redirectUrl);
+it.each([ExecutionEnvironment.Standalone, ExecutionEnvironment.Bare])(
+  "uses Clerk's registered native callback in %s builds",
+  async (environment) => {
+    Constants.executionEnvironment = environment;
     jest
       .mocked(useClerk)
       .mockReturnValue({ loaded: true, session: null } as unknown as ReturnType<typeof useClerk>);
     start.mockResolvedValue({ createdSessionId: null });
     await showScreen();
-    await waitFor(() => expect(start).toHaveBeenCalledWith({ mode: "sign-in", redirectUrl }));
-    expect(makeRedirectUri).toHaveBeenCalledWith({
-      native: "thaistudy://auth/callback",
-      path: "auth/callback",
-    });
+    await waitFor(() =>
+      expect(start).toHaveBeenCalledWith({ mode: "sign-in", redirectUrl: undefined }),
+    );
+    expect(makeRedirectUri).not.toHaveBeenCalled();
   },
 );
+
+it("uses the runtime Expo Go callback only inside Expo Go", async () => {
+  Constants.executionEnvironment = ExecutionEnvironment.StoreClient;
+  const redirectUrl = "exp://192.168.1.39:8081/--/auth/callback";
+  jest.mocked(makeRedirectUri).mockReturnValue(redirectUrl);
+  jest
+    .mocked(useClerk)
+    .mockReturnValue({ loaded: true, session: null } as unknown as ReturnType<typeof useClerk>);
+  start.mockResolvedValue({ createdSessionId: null });
+  await showScreen();
+  await waitFor(() => expect(start).toHaveBeenCalledWith({ mode: "sign-in", redirectUrl }));
+  expect(makeRedirectUri).toHaveBeenCalledWith({ path: "auth/callback" });
+});
 
 it("switches the browser identity without replacing the current app account", async () => {
   const signOut = jest.fn().mockResolvedValue(undefined);

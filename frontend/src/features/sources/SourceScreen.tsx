@@ -1,5 +1,6 @@
 import { authHeaders, sourceFileUrl } from "@/api/client";
 import { deleteSource, getSource, retrySource } from "@/api/endpoints/sources";
+import { Text } from "@/components/ui/Typography";
 
 import { localizeErrorBody } from "@/api/errors";
 import type { ExtractionWarning, Source } from "@/api/types";
@@ -20,7 +21,7 @@ import { useThemedStyles } from "@/theme/useThemedStyles";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Modal, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Modal, RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createStyles } from "./SourceScreen.styles";
 

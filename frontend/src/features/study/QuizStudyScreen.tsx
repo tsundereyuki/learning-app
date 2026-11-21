@@ -2,6 +2,7 @@ import { getMaterial } from "@/api/endpoints/materials";
 import { completeStudySession, createStudySession, submitQuizAnswer } from "@/api/endpoints/study";
 import type { AnswerResult, Material, QuizQuestion } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { Text, TextInput } from "@/components/ui/Typography";
 
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -14,7 +15,7 @@ import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Modal, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createStyles } from "./QuizStudyScreen.styles";
 

@@ -56,11 +56,19 @@ Enable Native API and register `cc.rynni.studyapp` under Native applications for
 installed builds. Both providers use the callback
 `https://clerk.mapleji.xyz/v1/oauth_callback`.
 
-The app uses Expo's redirect helper: Expo Go uses an `exp://` callback; installed
-builds use `thaistudy://auth/callback`. Both development and production currently
-allow `exp://192.168.1.39:8081/--/auth/callback` for the requested Expo Go testing.
-Update the exact allowlist entry when the Metro host/port changes. Production also
-allows `thaistudy://auth/callback`. Browser cancellation does not sign in a user.
+Installed builds use `useHostedAuth`'s native defaults: Android returns to
+`clerk://cc.rynni.studyapp.hosted-callback`, and iOS to
+`cc.rynni.studyapp://callback`. The Clerk Expo plugin registers the Android intent
+filter; Expo registers the iOS bundle identifier scheme. Rebuild and reinstall the
+APK after changing native callback configuration. Expo Router maps these links to
+`/auth/callback`; the Clerk SDK still receives the original URL and validates
+PKCE/state before activating a session.
+
+Only Expo Go uses Expo's redirect helper for an `exp://` callback. Development
+and production currently allow `exp://192.168.1.39:8081/--/auth/callback` for Expo Go
+testing. Update that exact allowlist entry when Metro's host/port changes. The old
+`thaistudy://auth/callback` entry can remain for previously installed APKs. Browser
+cancellation does not sign in a user.
 
 Production was deployed with Docker Compose on 2026-11-15. The API runs with
 `NODE_ENV=production` and `PUBLIC_BASE_URL=https://learning-app-api.rynni.cc`.

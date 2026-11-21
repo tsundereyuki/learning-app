@@ -1,7 +1,8 @@
+import { Text } from "@/components/ui/Typography";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import type React from "react";
-import { StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { StyleSheet, View, type ViewStyle } from "react-native";
 import { PrimaryButton } from "./Buttons";
 
 interface EmptyStateProps {

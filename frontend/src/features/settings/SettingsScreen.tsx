@@ -4,6 +4,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { SecondaryButton } from "@/components/ui/Buttons";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
@@ -13,7 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createStyles } from "./SettingsScreen.styles";
 

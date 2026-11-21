@@ -1,6 +1,7 @@
 import { getMeta } from "@/api/endpoints/home";
 import { createSource } from "@/api/endpoints/sources";
 import { localizeError } from "@/api/errors";
+import { Text } from "@/components/ui/Typography";
 
 import { PrimaryButton } from "@/components/ui/Buttons";
 import i18n from "@/i18n";
@@ -15,7 +16,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, Platform, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Image, Platform, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createStyles } from "./ImportScreen.styles";
 

@@ -10,6 +10,7 @@ import type {
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton } from "@/components/ui/Buttons";
+import { Text } from "@/components/ui/Typography";
 
 import { ErrorState } from "@/components/ui/ErrorState";
 import { SourceRefChip } from "@/components/ui/SourceRefChip";
@@ -21,7 +22,7 @@ import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Modal, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Modal, RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createStyles } from "./MaterialScreen.styles";
 

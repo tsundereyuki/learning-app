@@ -1,11 +1,12 @@
 import type { FlashcardItem } from "@/api/types";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, TouchableOpacity, View, type ViewStyle } from "react-native";
 import { SourceRefChip } from "./SourceRefChip";
 
 interface FlashCardProps {

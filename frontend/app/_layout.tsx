@@ -1,22 +1,17 @@
 import { createQueryClient, setupFocusManager } from "@/api/queryClient";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
+import { Text } from "@/components/ui/Typography";
 import { ConsentModal } from "@/features/onboarding/ConsentModal";
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 
 import { setupNetworkManager } from "@/lib/network";
+import { useAppFonts } from "@/theme/fonts";
 import { darkPaperTheme, lightPaperTheme } from "@/theme/paperTheme";
-import {
-  NotoSansThai_400Regular,
-  NotoSansThai_500Medium,
-  NotoSansThai_600SemiBold,
-  NotoSansThai_700Bold,
-  useFonts,
-} from "@expo-google-fonts/noto-sans-thai";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Appearance, StatusBar, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Appearance, StatusBar, StyleSheet, View } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -62,12 +57,7 @@ export default function RootLayout() {
 }
 
 function AppShell() {
-  const [fontsLoaded, fontError] = useFonts({
-    NotoSansThai_400Regular,
-    NotoSansThai_500Medium,
-    NotoSansThai_600SemiBold,
-    NotoSansThai_700Bold,
-  });
+  const { fontsLoaded, fontError } = useAppFonts();
   const { isLoading: authLoading, user } = useAuth();
   const [systemScheme, setSystemScheme] = useState(Appearance.getColorScheme());
   const preference = user?.preferences?.theme ?? "system";

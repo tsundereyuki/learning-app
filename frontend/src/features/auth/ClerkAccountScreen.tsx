@@ -2,6 +2,7 @@ import { getClerkAvailability } from "@/api/endpoints/auth";
 import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
@@ -9,9 +10,10 @@ import { useClerk } from "@clerk/expo";
 import { useHostedAuth } from "@clerk/expo/hosted-auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { makeRedirectUri } from "expo-auth-session";
+import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createStyles } from "./styles";
 
@@ -38,10 +40,11 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
       if (!clerk.session) {
         const result = await startHostedAuth({
           mode: mode === "register" ? "sign-up" : "sign-in",
-          redirectUrl: makeRedirectUri({
-            native: "thaistudy://auth/callback",
-            path: "auth/callback",
-          }),
+          // Installed builds use the callback registered by the Clerk Expo plugin.
+          redirectUrl:
+            Constants.executionEnvironment === "storeClient"
+              ? makeRedirectUri({ path: "auth/callback" })
+              : undefined,
         });
         if (!result.createdSessionId) return;
       }
@@ -76,6 +79,7 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
+          <Text style={[styles.brand, { color: theme.colors.primary }]}>NoteSpark</Text>
           <Text style={[styles.title, { color: theme.colors.onSurface }]}>
             {i18n.t(mode === "register" ? "auth.registerTitle" : "auth.signInTitle")}
           </Text>

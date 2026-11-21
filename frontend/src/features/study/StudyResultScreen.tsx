@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Text } from "@/components/ui/Typography";
 
 import i18n from "@/i18n";
 import { createStyles } from "./StudyResultScreen.styles";
@@ -13,7 +14,7 @@ import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const createVERDICT_COLORS = (theme: AppTheme): Record<Verdict, { bg: string; text: string }> => ({

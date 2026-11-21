@@ -1,6 +1,7 @@
 import { deleteMaterial, deleteSource, getMaterials, getSources } from "@/api/endpoints/library";
 import type { MaterialSummary, Source } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { Text, TextInput } from "@/components/ui/Typography";
 
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -14,7 +15,7 @@ import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { RefreshControl, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type TabType = "sources" | "materials" | "saved";

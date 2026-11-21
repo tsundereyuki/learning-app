@@ -18,6 +18,12 @@ export const createStyles = (theme: AppTheme) =>
       alignItems: "center",
       marginBottom: 32,
     },
+    brand: {
+      fontSize: 36,
+      lineHeight: 40,
+      fontWeight: "700",
+      marginBottom: 24,
+    },
     title: {
       fontSize: 28,
       fontWeight: "800",

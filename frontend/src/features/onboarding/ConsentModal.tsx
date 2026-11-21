@@ -2,13 +2,14 @@ import { getMeta } from "@/api/endpoints/meta";
 import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { createStyles } from "./ConsentModal.styles";
 
 import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useCallback, useEffect, useState } from "react";
-import { Modal, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Modal, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export function ConsentModal() {

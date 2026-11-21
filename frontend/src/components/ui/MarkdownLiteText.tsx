@@ -1,7 +1,8 @@
+import { Text } from "@/components/ui/Typography";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 
-import { StyleSheet, Text, type TextStyle } from "react-native";
+import { StyleSheet, type TextStyle } from "react-native";
 
 interface MarkdownLiteTextProps {
   content: string;

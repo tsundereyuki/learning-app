@@ -2,6 +2,7 @@ import { getHome } from "@/api/endpoints/home";
 import type { Job, MaterialSummary, Source } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
+import { Text } from "@/components/ui/Typography";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -17,7 +18,7 @@ import { useThemedStyles } from "@/theme/useThemedStyles";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createStyles } from "./HomeScreen.styles";
 

@@ -1,4 +1,4 @@
-# Multi-stage Dockerfile for Thai AI Study backend
+# Multi-stage Dockerfile for NoteSpark backend
 FROM oven/bun:1.4.4-slim AS deps
 WORKDIR /app
 

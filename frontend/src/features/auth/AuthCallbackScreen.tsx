@@ -1,13 +1,22 @@
+import { useAuth } from "@/auth/AuthProvider";
 import { SecondaryButton } from "@/components/ui/Buttons";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { router } from "expo-router";
-import { Text, View } from "react-native";
+import { useEffect } from "react";
+import { View } from "react-native";
 
 // The active browser session redeems the code using its in-memory PKCE verifier.
 // Opening an old link or cold-starting must never establish a session on its own.
 export default function AuthCallbackScreen() {
   const theme = useAppTheme();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  useEffect(() => {
+    if (isAuthenticated && !isLoading) router.replace("/");
+  }, [isAuthenticated, isLoading]);
+
   return (
     <View
       style={{

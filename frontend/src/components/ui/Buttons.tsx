@@ -1,3 +1,4 @@
+import { Text } from "@/components/ui/Typography";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
@@ -5,7 +6,6 @@ import type React from "react";
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
   type TextStyle,
   TouchableOpacity,
   type ViewStyle,

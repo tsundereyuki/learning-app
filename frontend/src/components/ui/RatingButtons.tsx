@@ -1,10 +1,11 @@
 import type { CardRating } from "@/api/types";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 
-import { StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from "react-native";
+import { StyleSheet, TouchableOpacity, View, type ViewStyle } from "react-native";
 
 const RATINGS: CardRating[] = ["again", "hard", "good", "easy"];
 

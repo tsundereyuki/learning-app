@@ -1,4 +1,5 @@
 import type { Grounding, Message } from "@/api/types";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
@@ -7,7 +8,6 @@ import { useThemedStyles } from "@/theme/useThemedStyles";
 import {
   ActivityIndicator,
   StyleSheet,
-  Text,
   TouchableOpacity,
   View,
   type ViewStyle,

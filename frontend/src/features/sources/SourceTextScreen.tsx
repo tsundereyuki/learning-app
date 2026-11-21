@@ -1,6 +1,7 @@
 import { getSourceText } from "@/api/endpoints/sources";
 import type { SourceChunk } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { Text } from "@/components/ui/Typography";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -14,7 +15,7 @@ import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FlatList, RefreshControl, Text, TouchableOpacity, View } from "react-native";
+import { FlatList, RefreshControl, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function SourceTextScreen() {

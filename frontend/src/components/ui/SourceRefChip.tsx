@@ -1,11 +1,12 @@
 import type { SourceRef } from "@/api/types";
+import { Text } from "@/components/ui/Typography";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useRouter } from "expo-router";
 
-import { StyleSheet, Text, TouchableOpacity, type ViewStyle } from "react-native";
+import { StyleSheet, TouchableOpacity, type ViewStyle } from "react-native";
 
 interface SourceRefChipProps {
   sourceRef: SourceRef;

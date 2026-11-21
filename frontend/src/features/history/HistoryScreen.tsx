@@ -2,6 +2,7 @@ import { getHome } from "@/api/endpoints/home";
 import { getStudySessions } from "@/api/endpoints/study";
 import type { Job, StudySession } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { Text } from "@/components/ui/Typography";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -14,7 +15,7 @@ import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const JOB_TYPE_ICONS: Record<string, string> = {

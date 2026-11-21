@@ -6,7 +6,7 @@ export const createOpenApiPlugin = () =>
     path: "/docs",
     documentation: {
       info: {
-        title: "Thai AI Study API",
+        title: "NoteSpark API",
         description: "Production API for Thai-First AI Learning Application",
         version: "1.0.0",
       },

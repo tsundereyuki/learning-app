@@ -1,6 +1,7 @@
 import { createSource } from "@/api/endpoints/sources";
 import { localizeError } from "@/api/errors";
 import { PrimaryButton } from "@/components/ui/Buttons";
+import { Text, TextInput } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { prepareImagesForUpload } from "@/lib/imageUtils";
@@ -11,7 +12,7 @@ import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, Image, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type Photo = {

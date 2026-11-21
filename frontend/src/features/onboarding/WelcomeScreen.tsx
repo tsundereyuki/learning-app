@@ -1,4 +1,5 @@
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { createStyles } from "./WelcomeScreen.styles";
 
@@ -6,7 +7,7 @@ import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 /** Contract 9.1: the intro has at most three slides. */

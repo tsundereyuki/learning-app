@@ -9,6 +9,7 @@ import type { Conversation, Message } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { ChatBubble } from "@/components/ui/ChatBubble";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Text, TextInput } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { generateUuid } from "@/lib/uuid";
@@ -26,8 +27,6 @@ import {
   Platform,
   ScrollView,
   type ScrollViewInstance,
-  Text,
-  TextInput,
   type TextInputInstance,
   TouchableOpacity,
   View,

@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ProgressSteps } from "@/components/ui/ProgressSteps";
+import { Text, TextInput } from "@/components/ui/Typography";
 import { useJob } from "@/features/sources/useJob";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
@@ -15,7 +16,7 @@ import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 type GenerateType = "summary" | "flashcards" | "quiz";

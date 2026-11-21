@@ -24,7 +24,7 @@ async function runHousekeeping() {
 }
 
 async function bootstrap() {
-  logger.info("Booting Thai AI Study API server...", {
+  logger.info("Booting NoteSpark API server...", {
     nodeEnv: env.NODE_ENV,
     port: env.PORT,
     aiMode: env.AI_MODE,
