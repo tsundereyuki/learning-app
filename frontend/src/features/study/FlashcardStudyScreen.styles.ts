@@ -56,42 +56,6 @@ export const createStyles = (theme: AppTheme) =>
       paddingVertical: 16,
       justifyContent: "center",
     },
-    ratingRow: {
-      flexDirection: "row",
-      gap: 8,
-      paddingHorizontal: 20,
-      paddingBottom: 30,
-      justifyContent: "center",
-    },
-    ratingButton: {
-      flex: 1,
-      maxWidth: 80,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.lg,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 2,
-    },
-    ratingButtonAgain: {
-      backgroundColor: theme.colors.errorContainer,
-      borderColor: theme.colors.error,
-    },
-    ratingButtonHard: {
-      backgroundColor: theme.colors.warningContainer,
-      borderColor: theme.colors.warning,
-    },
-    ratingButtonGood: {
-      backgroundColor: theme.colors.infoContainer,
-      borderColor: theme.colors.info,
-    },
-    ratingButtonEasy: {
-      backgroundColor: theme.colors.successContainer,
-      borderColor: theme.colors.success,
-    },
-    ratingText: {
-      fontSize: 13,
-      fontWeight: "700",
-    },
     ratingTextAgain: { color: theme.colors.error },
     ratingTextHard: { color: theme.colors.warning },
     ratingTextGood: { color: theme.colors.info },
@@ -133,12 +97,6 @@ export const createStyles = (theme: AppTheme) =>
       gap: 12,
       width: "100%",
     },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
     modalButtonCancel: {
       backgroundColor: theme.colors.surfaceVariant,
       borderWidth: 1,
@@ -146,10 +104,6 @@ export const createStyles = (theme: AppTheme) =>
     },
     modalButtonConfirm: {
       backgroundColor: theme.colors.primary,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
     },
     modalButtonTextCancel: { color: theme.colors.onSurfaceVariant },
     modalButtonTextConfirm: { color: theme.colors.onPrimary },

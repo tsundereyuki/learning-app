@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import { env } from "../config/env.ts";
 import type { StorageProvider } from "./types.ts";
 
@@ -15,9 +15,13 @@ export class LocalDiskStorage implements StorageProvider {
   }
 
   public getFilePath(key: string): string {
-    // Prevent path traversal
-    const safeKey = key.replace(/\.\./g, "").replace(/^\/+/, "");
-    return join(this.baseDir, safeKey);
+    // Resolve inside the storage root and reject anything that escapes it.
+    const root = resolve(this.baseDir);
+    const fullPath = resolve(root, key.replace(/^\/+/, ""));
+    if (fullPath !== root && !fullPath.startsWith(`${root}${sep}`)) {
+      throw new Error("Storage key resolves outside the storage directory");
+    }
+    return fullPath;
   }
 
   public async saveFile(key: string, data: Uint8Array): Promise<void> {
@@ -48,6 +52,7 @@ export class LocalDiskStorage implements StorageProvider {
 
   public async deletePrefix(prefix: string): Promise<void> {
     const fullPath = this.getFilePath(prefix);
+    if (fullPath === resolve(this.baseDir)) throw new Error("Refusing to delete the storage root");
     if (existsSync(fullPath)) {
       await rm(fullPath, { recursive: true, force: true });
     }

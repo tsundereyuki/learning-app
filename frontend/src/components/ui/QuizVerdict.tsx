@@ -51,16 +51,14 @@ export function QuizVerdict({ verdict, explanation, questionExplanation }: QuizV
 
   return (
     <View style={[styles.feedbackContainer, containerStyle]} testID="quiz-verdict">
-      <Text style={[{ color: theme.colors.onSurface }, styles.feedbackTitle, titleStyle]}>
+      <Text style={[styles.feedbackTitle, titleStyle]}>
         {`${VERDICT_ICONS[verdict]} ${i18n.t(`enums.verdicts.${verdict}`)}`}
       </Text>
       {explanation ? (
-        <Text style={[{ color: theme.colors.onSurface }, styles.feedbackExplanation, bodyStyle]}>
-          {explanation}
-        </Text>
+        <Text style={[styles.feedbackExplanation, bodyStyle]}>{explanation}</Text>
       ) : null}
       {questionExplanation ? (
-        <Text style={[{ color: theme.colors.onSurface }, styles.feedbackExplanation, bodyStyle]}>
+        <Text style={[styles.feedbackExplanation, bodyStyle]}>
           {`${i18n.t("study.explanation")}: ${questionExplanation}`}
         </Text>
       ) : null}

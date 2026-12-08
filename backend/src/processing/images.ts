@@ -28,27 +28,24 @@ export async function normalizeImage(
       });
     }
 
-    let pipeline = image.rotate(); // Auto-orient based on EXIF
-
-    if (metadata.width > maxLongEdge || metadata.height > maxLongEdge) {
-      pipeline = pipeline.resize({
-        width: metadata.width >= metadata.height ? maxLongEdge : undefined,
-        height: metadata.height > metadata.width ? maxLongEdge : undefined,
+    // Auto-orient from EXIF, bound both edges (orientation-independent), and re-encode as JPEG,
+    // which also strips the metadata.
+    const { data, info } = await image
+      .rotate()
+      .resize({
+        width: maxLongEdge,
+        height: maxLongEdge,
         fit: "inside",
         withoutEnlargement: true,
-      });
-    }
-
-    // Strip EXIF metadata, convert to JPEG quality 85
-    const outputBuffer = await pipeline.jpeg({ quality, mozjpeg: true }).toBuffer();
-
-    const outputMeta = await sharp(outputBuffer).metadata();
+      })
+      .jpeg({ quality, mozjpeg: true })
+      .toBuffer({ resolveWithObject: true });
 
     return {
-      buffer: new Uint8Array(outputBuffer),
+      buffer: new Uint8Array(data),
       mime: "image/jpeg",
-      width: outputMeta.width || metadata.width,
-      height: outputMeta.height || metadata.height,
+      width: info.width,
+      height: info.height,
     };
   } catch (err: any) {
     if (err instanceof AppError) {

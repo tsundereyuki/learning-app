@@ -1,66 +1,37 @@
+type Locale = "th" | "en";
+
+const INTL_LOCALES: Record<Locale, string> = { th: "th-TH", en: "en-US" };
+
+/** Localized date (Thai uses the Buddhist era). Returns "" for an invalid date. */
 export function formatDate(
   dateInput: string | number | Date,
-  locale: "th" | "en" = "th",
+  locale: Locale = "th",
   options?: Intl.DateTimeFormatOptions,
 ): string {
-  try {
-    const date = new Date(dateInput);
-    if (Number.isNaN(date.getTime())) return "";
+  const date = new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return "";
 
-    const defaultOpts: Intl.DateTimeFormatOptions = {
+  try {
+    return new Intl.DateTimeFormat(INTL_LOCALES[locale], {
       year: "numeric",
       month: "short",
       day: "numeric",
       ...options,
-    };
-
-    const targetLocale = locale === "th" ? "th-TH" : "en-US";
-    return new Intl.DateTimeFormat(targetLocale, defaultOpts).format(date);
+    }).format(date);
   } catch {
-    const d = new Date(dateInput);
-    return d.toISOString().split("T")[0] || "";
+    return date.toISOString().split("T")[0] ?? "";
   }
 }
 
-export function formatDateTime(
-  dateInput: string | number | Date,
-  locale: "th" | "en" = "th",
-): string {
-  return formatDate(dateInput, locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 
-export function formatNumber(value: number, locale: "th" | "en" = "th"): string {
-  try {
-    const targetLocale = locale === "th" ? "th-TH" : "en-US";
-    return new Intl.NumberFormat(targetLocale).format(value);
-  } catch {
-    return String(value);
-  }
-}
-
-export function formatPercent(value: number, locale: "th" | "en" = "th"): string {
-  try {
-    const targetLocale = locale === "th" ? "th-TH" : "en-US";
-    return new Intl.NumberFormat(targetLocale, {
-      style: "percent",
-      maximumFractionDigits: 0,
-    }).format(value);
-  } catch {
-    return `${Math.round(value * 100)}%`;
-  }
-}
-
+/** Human readable size with binary units, e.g. `1.5 KB`. */
 export function formatBytes(bytes: number): string {
-  if (bytes === 0) return "0 B";
-  const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  const val = bytes / k ** i;
-  return `${val.toFixed(i === 0 ? 0 : 1)} ${sizes[i]}`;
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const exponent = Math.min(
+    Math.max(Math.floor(Math.log(bytes) / Math.log(1024)), 0),
+    BYTE_UNITS.length - 1,
+  );
+  const value = bytes / 1024 ** exponent;
+  return `${value.toFixed(exponent === 0 ? 0 : 1)} ${BYTE_UNITS[exponent]}`;
 }

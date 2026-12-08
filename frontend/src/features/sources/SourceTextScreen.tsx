@@ -1,83 +1,69 @@
 import { getSourceText } from "@/api/endpoints/sources";
+import { queryKeys } from "@/api/queryKeys";
 import type { SourceChunk } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { Text } from "@/components/ui/Typography";
-
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { MarkdownLiteText } from "@/components/ui/MarkdownLiteText";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
-import { createStyles } from "./SourceTextScreen.styles";
-
 import { haptics } from "@/lib/haptics";
-
 import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { createStyles } from "./SourceTextScreen.styles";
+
+const PAGE_SIZE = 50;
 
 export default function SourceTextScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated } = useAuth();
   const { id, chunk } = useLocalSearchParams<{ id: string; chunk?: string }>();
-  const [chunks, setChunks] = useState<SourceChunk[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [highlightChunkId, setHighlightChunkId] = useState<string | null>(chunk ?? null);
   const [refreshing, setRefreshing] = useState(false);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
-  const [error, setError] = useState<unknown>(null);
-  const [highlightChunkId, setHighlightChunkId] = useState<string | null>(null);
-  const flatListRef = useRef<FlatList<SourceChunk>>(null);
-
-  const fetchChunks = useCallback(
-    async (reset = false) => {
-      try {
-        const res = await getSourceText(id, {
-          limit: 50,
-          cursor: reset ? undefined : (cursor ?? undefined),
-        });
-        if (reset) {
-          setChunks(res.items);
-        } else {
-          setChunks((prev) => [...prev, ...res.items]);
-        }
-        setCursor(res.nextCursor);
-        setHasMore(!!res.nextCursor);
-        setError(null);
-      } catch (err: any) {
-        setError(err);
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [id, cursor],
-  );
-
-  const onRefresh = useCallback(() => {
-    haptics.light();
-    fetchChunks(true);
-  }, [fetchChunks]);
-
-  const onEndReached = useCallback(() => {
-    if (hasMore && !loading) {
-      fetchChunks(false);
-    }
-  }, [hasMore, loading, fetchChunks]);
 
   useEffect(() => {
     if (chunk) setHighlightChunkId(chunk);
-    fetchChunks(true);
-  }, [fetchChunks, chunk]);
+  }, [chunk]);
 
-  const renderChunk = ({ item, index }: { item: SourceChunk; index: number }) => {
+  // The cursor lives in the query cache, so loading the next page no longer
+  // re-triggers the initial load (which used to reset the list to page one).
+  const query = useInfiniteQuery({
+    queryKey: queryKeys.sourceText(id),
+    queryFn: ({ pageParam }) =>
+      getSourceText(id, { limit: PAGE_SIZE, cursor: pageParam ?? undefined }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: Boolean(id) && isAuthenticated,
+  });
+
+  const chunks = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
+
+  const { refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+
+  const onRefresh = useCallback(async () => {
+    haptics.light();
+    setRefreshing(true);
+    try {
+      await refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetch]);
+
+  const onEndReached = useCallback(() => {
+    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const renderChunk = ({ item }: { item: SourceChunk }) => {
     const isHighlighted = item.id === highlightChunkId;
     return (
       <TouchableOpacity
-        key={item.id}
         style={styles.chunkItem}
         onPress={() => setHighlightChunkId(item.id)}
         activeOpacity={0.8}
@@ -90,21 +76,17 @@ export default function SourceTextScreen() {
         </View>
         <MarkdownLiteText
           content={item.text}
-          style={
-            [
-              styles.chunkText,
-              { color: theme.colors.onSurface },
-              isHighlighted
-                ? {
-                    backgroundColor: theme.colors.warningContainer,
-                    color: theme.colors.onWarningContainer,
-                    borderRadius: 4,
-                    padding: 4,
-                  }
-                : null,
-            ].filter(Boolean) as any
-          }
-          selectable={true}
+          style={{
+            ...styles.chunkText,
+            color: theme.colors.onSurface,
+            ...(isHighlighted && {
+              backgroundColor: theme.colors.warningContainer,
+              color: theme.colors.onWarningContainer,
+              borderRadius: 4,
+              padding: 4,
+            }),
+          }}
+          selectable
         />
       </TouchableOpacity>
     );
@@ -128,13 +110,14 @@ export default function SourceTextScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      {loading && chunks.length === 0 ? (
+      {query.isPending ? (
         <View style={styles.loadingContainer}>
           <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
         </View>
+      ) : query.isError && chunks.length === 0 ? (
+        <ErrorState error={query.error} onRetry={() => void refetch()} />
       ) : (
         <FlatList
-          ref={flatListRef}
           data={chunks}
           renderItem={renderChunk}
           keyExtractor={(item) => item.id}
@@ -152,10 +135,6 @@ export default function SourceTextScreen() {
           }
         />
       )}
-
-      {error && chunks.length === 0 ? (
-        <ErrorState error={error} onRetry={() => fetchChunks(true)} />
-      ) : null}
     </SafeAreaView>
   );
 }

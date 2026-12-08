@@ -6,6 +6,7 @@
  */
 import { ApiError } from "@/api/errors";
 import { shouldRetry } from "@/api/queryClient";
+import { queryKeys } from "@/api/queryKeys";
 
 const errorBody = (code: string, retryable: boolean, details?: Record<string, unknown>) => ({
   code,
@@ -96,5 +97,18 @@ describe("shouldRetry (contract Section 7)", () => {
     const err = ApiError.fromErrorBody(errorBody("INTERNAL_ERROR", true), 500);
     expect(shouldRetry(0, err)).toBe(true);
     expect(shouldRetry(2, err)).toBe(false);
+  });
+
+  it("never retries a request the caller aborted", () => {
+    expect(shouldRetry(0, ApiError.canceledError())).toBe(false);
+  });
+});
+
+describe("queryKeys", () => {
+  it("uses the unfiltered list key as a prefix of every filtered list", () => {
+    expect(queryKeys.sources()).toEqual(["sources"]);
+    expect(queryKeys.sources({ q: "x" })).toEqual(["sources", { q: "x" }]);
+    expect(queryKeys.materials()).toEqual(["materials"]);
+    expect(queryKeys.materials({ saved: true })).toEqual(["materials", { saved: true }]);
   });
 });

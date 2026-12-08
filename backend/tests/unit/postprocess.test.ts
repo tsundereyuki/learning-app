@@ -102,4 +102,38 @@ describe("Post-Processing & Validation", () => {
     expect(processed.questions.length).toBe(1);
     expect(processed.questions[0].id).toBe("q-1");
   });
+
+  it("drops quotes that are empty after trimming", () => {
+    const [ref] = resolveSourceRefs([{ chunkId: "c0", page: null, quote: "   " }], chunksMap);
+    expect(ref.quote).toBeNull();
+  });
+
+  it("drops true/false questions without a valid answer key and empty short answers", () => {
+    const base = {
+      choices: null,
+      acceptedAnswers: null,
+      modelAnswer: null,
+      explanation: "",
+      difficulty: "easy" as const,
+      sourceRefs: [],
+    };
+    const raw = {
+      questions: [
+        { ...base, id: "a", type: "true_false" as const, prompt: "ข้อ 1", correctChoiceId: "yes" },
+        { ...base, id: "b", type: "true_false" as const, prompt: "ข้อ 2", correctChoiceId: "false" },
+        {
+          ...base,
+          id: "c",
+          type: "short_answer" as const,
+          prompt: "ข้อ 3",
+          correctChoiceId: null,
+          modelAnswer: "  ",
+        },
+      ],
+    };
+    const processed = postprocessQuiz(raw, chunksMap, 1);
+    expect(processed.questions).toHaveLength(1);
+    expect(processed.questions[0].prompt).toBe("ข้อ 2");
+    expect(processed.questions[0].correctChoiceId).toBe("false");
+  });
 });

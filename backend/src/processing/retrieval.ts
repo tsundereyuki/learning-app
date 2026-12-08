@@ -53,9 +53,10 @@ const ENGLISH_STOPWORDS = new Set([
   "by",
 ]);
 
+const wordSegmenter = new Intl.Segmenter("th", { granularity: "word" });
+
 export function tokenizeText(text: string): string[] {
-  const segmenter = new Intl.Segmenter("th", { granularity: "word" });
-  const rawSegments = Array.from(segmenter.segment(text))
+  const rawSegments = Array.from(wordSegmenter.segment(text))
     .filter((s) => s.isWordLike)
     .map((s) => s.segment.toLowerCase().trim());
 
@@ -128,7 +129,7 @@ export function rankChunksBM25(query: string, chunks: ChunkItem[], topK = 6): Ch
 
   const selected = scores.slice(0, topK).map((s) => s.chunk);
 
-  // If c0 is not in selected and total source is short, add c0 for context
+  // Always include the opening chunk for document context.
   const hasC0 = selected.some((c) => c.index === 0);
   if (!hasC0 && chunks.length > 0) {
     selected.unshift(chunks[0]);

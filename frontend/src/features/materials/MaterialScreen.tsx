@@ -25,12 +25,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Modal, RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createStyles } from "./MaterialScreen.styles";
-
-const TYPE_ICONS: Record<MaterialType, string> = {
-  summary: "📄",
-  flashcards: "🃏",
-  quiz: "❓",
-};
+import { materialTypeIcon } from "./materialDisplay";
 
 const createTypeColors = (theme: AppTheme): Record<MaterialType, { bg: string; text: string }> => ({
   summary: { bg: theme.colors.infoContainer, text: theme.colors.onInfoContainer },
@@ -49,13 +44,15 @@ export default function MaterialScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [savingToggle, setSavingToggle] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const fetchMaterial = useCallback(async () => {
     try {
       const res = await getMaterial(id);
       setMaterial(res);
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
@@ -69,31 +66,39 @@ export default function MaterialScreen() {
 
   const onRefresh = useCallback(() => {
     haptics.light();
-    fetchMaterial();
+    setRefreshing(true);
+    void fetchMaterial();
   }, [fetchMaterial]);
 
   const handleSaveToggle = useCallback(async () => {
-    if (!material) return;
+    if (!material || savingToggle) return;
+    setSavingToggle(true);
     try {
       const updated = await updateMaterial(material.id, { isSaved: !material.isSaved });
       setMaterial(updated);
       haptics.light();
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
+    } finally {
+      setSavingToggle(false);
     }
-  }, [material]);
+  }, [material, savingToggle]);
 
   const handleDelete = useCallback(async () => {
-    if (!material) return;
+    if (!material || deleting) return;
+    setDeleting(true);
     try {
       await deleteMaterial(material.id);
       haptics.success();
+      setShowDeleteConfirm(false);
       router.back();
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
+      setShowDeleteConfirm(false);
+    } finally {
+      setDeleting(false);
     }
-    setShowDeleteConfirm(false);
-  }, [material]);
+  }, [material, deleting]);
 
   if (!isAuthenticated) return null;
 
@@ -129,7 +134,7 @@ export default function MaterialScreen() {
   }
 
   const typeColors = colorsByMaterialType[material.type];
-  const typeIcon = TYPE_ICONS[material.type];
+  const typeIcon = materialTypeIcon(material.type);
   const content = material.content as SummaryContent | FlashcardsContent | QuizContent;
   const generatedBy = material.generatedBy as GeneratedBy;
   const itemCount =
@@ -165,7 +170,9 @@ export default function MaterialScreen() {
             },
           ]}
           onPress={handleSaveToggle}
-          accessibilityLabel={material.isSaved ? i18n.t("common.save") : i18n.t("common.save")}
+          disabled={savingToggle}
+          accessibilityLabel={i18n.t("common.save")}
+          accessibilityState={{ selected: material.isSaved, busy: savingToggle }}
         >
           <Text
             style={[
@@ -235,7 +242,6 @@ export default function MaterialScreen() {
                   </Text>
                 </View>
                 <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                  {itemCount}{" "}
                   {material.type === "flashcards"
                     ? i18n.t("material.cardsCount", { count: itemCount })
                     : i18n.t("material.questionsCount", { count: itemCount })}
@@ -373,7 +379,7 @@ export default function MaterialScreen() {
                   count: (content as FlashcardsContent).cards.length,
                 })}
               </Text>
-              {(content as FlashcardsContent).cards.map((card, idx) => (
+              {(content as FlashcardsContent).cards.map((card) => (
                 <View
                   key={card.id}
                   style={[
@@ -520,7 +526,7 @@ export default function MaterialScreen() {
                 accessibilityLabel={i18n.t("material.startQuiz")}
               />
             )}
-            {material.type === "summary" && (
+            {material.type === "summary" && material.sourceId && (
               <PrimaryButton
                 label={i18n.t("material.generateFlashcardsFromThis")}
                 style={styles.actionButton}
@@ -554,7 +560,14 @@ export default function MaterialScreen() {
       </ScrollView>
 
       {showDeleteConfirm && (
-        <Modal visible={showDeleteConfirm} animationType="slide" transparent>
+        <Modal
+          visible={showDeleteConfirm}
+          animationType="slide"
+          transparent
+          onRequestClose={() => {
+            if (!deleting) setShowDeleteConfirm(false);
+          }}
+        >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
@@ -577,6 +590,7 @@ export default function MaterialScreen() {
                   style={styles.modalButtonConfirm}
                   onPress={handleDelete}
                   activeOpacity={0.9}
+                  disabled={deleting}
                 >
                   <Text style={[{ color: theme.colors.onSurface }, styles.modalButtonTextConfirm]}>
                     {i18n.t("common.delete")}

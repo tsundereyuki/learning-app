@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/AuthProvider";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Text } from "@/components/ui/Typography";
+import { isSourceUsable, sourceKindIcon } from "@/features/sources/sourceDisplay";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
@@ -35,7 +36,7 @@ export default function ChatScreen() {
       const res = await getConversations();
       setConversations(res.items);
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
@@ -45,9 +46,9 @@ export default function ChatScreen() {
   const fetchSources = useCallback(async () => {
     try {
       const res = await getSources({ limit: 50 });
-      setAvailableSources(res.items.filter((s) => s.status === "ready" || s.status === "partial"));
+      setAvailableSources(res.items.filter((s) => isSourceUsable(s.status)));
     } catch {
-      // Ignore
+      // The general chat option still works without the source list.
     }
   }, []);
 
@@ -75,7 +76,7 @@ export default function ChatScreen() {
       });
       router.push(`/chat/${res.id}`);
       setShowNewChatModal(false);
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     } finally {
       creatingRef.current = false;
@@ -238,13 +239,7 @@ export default function ChatScreen() {
                   <View style={styles.sourceItemContent}>
                     <View style={styles.sourceIcon}>
                       <Text style={[{ color: theme.colors.onSurface }, { fontSize: 18 }]}>
-                        {source.kind === "images"
-                          ? "📷"
-                          : source.kind === "pdf"
-                            ? "📄"
-                            : source.kind === "docx"
-                              ? "📝"
-                              : "📄"}
+                        {sourceKindIcon(source.kind)}
                       </Text>
                     </View>
                     <View style={styles.sourceInfo}>

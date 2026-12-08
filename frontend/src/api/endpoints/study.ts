@@ -1,16 +1,21 @@
 import { apiClient } from "../client";
-import type {
-  AnswerResult,
-  CardRating,
-  FlashcardProgressItem,
-  PaginatedResult,
-  StudySession,
-  Verdict,
-} from "../types";
+import type { AnswerResult, CardRating, PaginatedResult, StudySession, Verdict } from "../types";
+
+export interface StudySessionAnswer {
+  itemId: string;
+  verdict: Verdict | null;
+  rating: CardRating | null;
+  answeredAt: string;
+}
+
+export interface StudySessionDetail {
+  session: StudySession;
+  answers: StudySessionAnswer[];
+}
 
 export async function createStudySession(params: {
   materialId: string;
-  mode: "flashcards" | "quiz";
+  mode: StudySession["mode"];
 }): Promise<StudySession> {
   const response = await apiClient.post<StudySession>("/study-sessions", params);
   return response.data;
@@ -27,24 +32,8 @@ export async function getStudySessions(params?: {
   return response.data;
 }
 
-export async function getStudySession(id: string): Promise<{
-  session: StudySession;
-  answers: Array<{
-    itemId: string;
-    verdict: Verdict | null;
-    rating: CardRating | null;
-    answeredAt: string;
-  }>;
-}> {
-  const response = await apiClient.get<{
-    session: StudySession;
-    answers: Array<{
-      itemId: string;
-      verdict: Verdict | null;
-      rating: CardRating | null;
-      answeredAt: string;
-    }>;
-  }>(`/study-sessions/${id}`);
+export async function getStudySession(id: string): Promise<StudySessionDetail> {
+  const response = await apiClient.get<StudySessionDetail>(`/study-sessions/${id}`);
   return response.data;
 }
 
@@ -66,21 +55,12 @@ export async function submitQuizAnswer(
   const response = await apiClient.post<AnswerResult>(
     `/study-sessions/${sessionId}/answers`,
     params,
-    {
-      timeout: 35000, // short_answer grading up to 35s
-    },
+    { timeout: 35000 }, // short_answer grading can take up to 35 s
   );
   return response.data;
 }
 
 export async function completeStudySession(sessionId: string): Promise<StudySession> {
   const response = await apiClient.post<StudySession>(`/study-sessions/${sessionId}/complete`, {});
-  return response.data;
-}
-
-export async function getFlashcardProgress(materialId: string): Promise<FlashcardProgressItem[]> {
-  const response = await apiClient.get<FlashcardProgressItem[]>(
-    `/materials/${materialId}/flashcard-progress`,
-  );
   return response.data;
 }

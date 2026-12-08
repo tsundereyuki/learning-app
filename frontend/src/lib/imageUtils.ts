@@ -1,5 +1,5 @@
 import { File } from "expo-file-system";
-import { SaveFormat, manipulateAsync } from "expo-image-manipulator";
+import { type ImageResult, SaveFormat, manipulateAsync } from "expo-image-manipulator";
 
 export interface PreparedFile {
   filename: string;
@@ -10,8 +10,10 @@ export interface PreparedFile {
 }
 
 /** Contract 3.6 / Section 9.3: long edge <= 2048 px, JPEG quality ~0.85 */
-export const MAX_LONG_EDGE = 2048;
-export const JPEG_QUALITY = 0.85;
+const MAX_LONG_EDGE = 2048;
+const JPEG_QUALITY = 0.85;
+/** Lower qualities tried, in order, when the image is still over `maxBytes`. */
+const FALLBACK_QUALITIES = [0.6, 0.4, 0.25];
 
 function fileSize(uri: string): number {
   try {
@@ -19,6 +21,14 @@ function fileSize(uri: string): number {
   } catch {
     return 0;
   }
+}
+
+function encodeJpeg(
+  uri: string,
+  quality: number,
+  actions: Parameters<typeof manipulateAsync>[1] = [],
+) {
+  return manipulateAsync(uri, actions, { compress: quality, format: SaveFormat.JPEG });
 }
 
 /**
@@ -29,46 +39,36 @@ function fileSize(uri: string): number {
  * FormData as `{ uri, name, type }`, which is what React Native's FormData
  * expects. Nothing is stripped manually (the backend removes EXIF).
  *
- * When `maxBytes` is given and the result is still too large, the image is
- * re-encoded at a lower quality before giving up.
+ * When `maxBytes` is given and the result is still too large, the resized image
+ * is re-encoded at lower qualities before giving up.
  */
 export async function prepareImageForUpload(uri: string, maxBytes?: number): Promise<PreparedFile> {
   const filename = `photo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
 
   try {
-    let result = await manipulateAsync(uri, [], {
-      compress: JPEG_QUALITY,
-      format: SaveFormat.JPEG,
-    });
+    let base: ImageResult = await encodeJpeg(uri, JPEG_QUALITY);
 
-    if (result.width > MAX_LONG_EDGE || result.height > MAX_LONG_EDGE) {
-      const scale = MAX_LONG_EDGE / Math.max(result.width, result.height);
-      result = await manipulateAsync(
-        result.uri,
-        [
-          {
-            resize: {
-              width: Math.round(result.width * scale),
-              height: Math.round(result.height * scale),
-            },
-          },
-        ],
+    const longEdge = Math.max(base.width, base.height);
+    if (longEdge > MAX_LONG_EDGE) {
+      const scale = MAX_LONG_EDGE / longEdge;
+      base = await encodeJpeg(base.uri, JPEG_QUALITY, [
         {
-          compress: JPEG_QUALITY,
-          format: SaveFormat.JPEG,
+          resize: {
+            width: Math.round(base.width * scale),
+            height: Math.round(base.height * scale),
+          },
         },
-      );
+      ]);
     }
 
+    let result = base;
     let sizeBytes = fileSize(result.uri);
 
-    // Still too large: try a lower quality before reporting a local error.
+    // Still too large: re-encode the resized image (not the previous attempt,
+    // which would compound JPEG artifacts) at a lower quality.
     if (maxBytes && sizeBytes > maxBytes) {
-      for (const quality of [0.6, 0.4, 0.25]) {
-        result = await manipulateAsync(result.uri, [], {
-          compress: quality,
-          format: SaveFormat.JPEG,
-        });
+      for (const quality of FALLBACK_QUALITIES) {
+        result = await encodeJpeg(base.uri, quality);
         sizeBytes = fileSize(result.uri);
         if (sizeBytes <= maxBytes) break;
       }
@@ -86,44 +86,4 @@ export async function prepareImagesForUpload(
   maxBytes?: number,
 ): Promise<PreparedFile[]> {
   return Promise.all(uris.map((uri) => prepareImageForUpload(uri, maxBytes)));
-}
-
-/**
- * Convert image to base64 string (used for local previews only).
- */
-export async function imageToBase64(uri: string): Promise<string> {
-  try {
-    const result = await manipulateAsync(uri, [], {
-      compress: JPEG_QUALITY,
-      format: SaveFormat.JPEG,
-      base64: true,
-    });
-    return result.base64 || "";
-  } catch (err) {
-    console.error("Failed to convert image to base64:", err);
-    throw new Error("Failed to convert image to base64");
-  }
-}
-
-/**
- * Validate file size against limits
- */
-export function validateFileSize(sizeBytes: number, maxBytes: number): boolean {
-  return sizeBytes <= maxBytes;
-}
-
-/**
- * Get image dimensions without loading full image
- */
-export async function getImageDimensions(
-  uri: string,
-): Promise<{ width: number; height: number } | null> {
-  try {
-    const result = await manipulateAsync(uri, [], {
-      format: SaveFormat.JPEG,
-    });
-    return { width: result.width, height: result.height };
-  } catch {
-    return null;
-  }
 }

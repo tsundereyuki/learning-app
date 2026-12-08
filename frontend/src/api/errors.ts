@@ -1,6 +1,25 @@
 import i18n from "@/i18n";
 import type { ErrorBody } from "./types";
 
+interface ApiErrorParams {
+  status: number;
+  code: string;
+  message: string;
+  retryable: boolean;
+  requestId?: string;
+  details?: Record<string, unknown> | null;
+}
+
+/**
+ * Message for an error code: the `errors.<code>` translation when it exists,
+ * otherwise the raw message, otherwise the generic fallback.
+ */
+function localizeCode(code: string, message: string | undefined): string {
+  const key = `errors.${code}`;
+  if (i18n.exists(key)) return i18n.t(key);
+  return message || i18n.t("errors.GENERIC_FALLBACK");
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -8,14 +27,7 @@ export class ApiError extends Error {
   readonly requestId?: string;
   readonly details?: Record<string, unknown> | null;
 
-  constructor(params: {
-    status: number;
-    code: string;
-    message: string;
-    retryable: boolean;
-    requestId?: string;
-    details?: Record<string, unknown> | null;
-  }) {
+  constructor(params: ApiErrorParams) {
     super(params.message);
     this.name = "ApiError";
     this.status = params.status;
@@ -54,13 +66,18 @@ export class ApiError extends Error {
     });
   }
 
+  /** The caller aborted the request (AbortSignal); never retried. */
+  static canceledError(): ApiError {
+    return new ApiError({
+      status: 0,
+      code: "REQUEST_CANCELED",
+      message: "Request was canceled",
+      retryable: false,
+    });
+  }
+
   getLocalizedMessage(): string {
-    const key = `errors.${this.code}`;
-    const exists = i18n.exists(key);
-    if (exists) {
-      return i18n.t(key);
-    }
-    return this.message || i18n.t("errors.GENERIC_FALLBACK");
+    return localizeCode(this.code, this.message);
   }
 }
 
@@ -70,11 +87,7 @@ export class ApiError extends Error {
  */
 export function localizeErrorBody(errorBody: ErrorBody | null | undefined): string {
   if (!errorBody) return i18n.t("errors.GENERIC_FALLBACK");
-  const key = `errors.${errorBody.code}`;
-  if (i18n.exists(key)) {
-    return i18n.t(key);
-  }
-  return errorBody.message || i18n.t("errors.GENERIC_FALLBACK");
+  return localizeCode(errorBody.code, errorBody.message);
 }
 
 /**
@@ -83,24 +96,13 @@ export function localizeErrorBody(errorBody: ErrorBody | null | undefined): stri
  * - `ApiError`  -> the message of the `errors.<code>` namespace, the raw
  *                  server message is only used for an unmapped code.
  * - `Error`     -> its message (e.g. a local validation error).
- * - `string`    -> an i18n key (`errors.X`) is translated, any other string
- *                  is treated as an already localized message.
+ * - `string`    -> an i18n key (`errors.X`) is translated; any other string
+ *                  falls back to the generic message.
  * - anything else -> the generic fallback.
  */
 export function localizeError(error: unknown): string {
-  if (error instanceof ApiError) {
-    return error.getLocalizedMessage();
-  }
-  if (error instanceof Error) {
-    return error.message || i18n.t("errors.GENERIC_FALLBACK");
-  }
-  if (typeof error === "string" && error.length > 0) {
-    if (i18n.exists(error)) {
-      return i18n.t(error);
-    }
-    // An arbitrary string that is not an i18n key falls back to the generic
-    // message (contract: never show raw server message unless the code is unmapped).
-    return i18n.t("errors.GENERIC_FALLBACK");
-  }
+  if (error instanceof ApiError) return error.getLocalizedMessage();
+  if (error instanceof Error) return error.message || i18n.t("errors.GENERIC_FALLBACK");
+  if (typeof error === "string" && error.length > 0 && i18n.exists(error)) return i18n.t(error);
   return i18n.t("errors.GENERIC_FALLBACK");
 }

@@ -1,10 +1,16 @@
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
+import { useAppTheme } from "@/theme/useAppTheme";
 import { BlurView } from "expo-blur";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, Platform, StyleSheet, View, type ViewStyle } from "react-native";
+import {
+  AccessibilityInfo,
+  Platform,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { detectLiquidGlass } from "./glassEffect";
 
 /**
@@ -41,7 +47,7 @@ export function selectGlassSurfaceVariant({
 
 interface GlassSurfaceProps {
   children?: React.ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   intensity?: number;
   borderRadius?: number;
 }
@@ -52,9 +58,7 @@ export function GlassSurface({
   intensity = 50,
   borderRadius = tokens.radii.xl,
 }: GlassSurfaceProps) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
-  const paperTheme = useTheme();
+  const isDark = useAppTheme().dark;
   const [reduceTransparency, setReduceTransparency] = useState(false);
   const liquidGlass = useMemo(() => detectLiquidGlass(), []);
 
@@ -69,7 +73,6 @@ export function GlassSurface({
     return () => sub.remove();
   }, []);
 
-  const isDark = paperTheme.dark;
   const glassTokens = isDark ? tokens.colors.dark : tokens.colors.light;
 
   const variant = selectGlassSurfaceVariant({
@@ -106,7 +109,7 @@ export function GlassSurface({
     const GlassViewComponent = liquidGlass.GlassView;
     return (
       <GlassViewComponent
-        colorScheme={paperTheme.dark ? "dark" : "light"}
+        colorScheme={isDark ? "dark" : "light"}
         testID="glass-surface-liquid"
         style={[
           styles.base,
@@ -148,15 +151,14 @@ export function GlassSurface({
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    base: {
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
-      shadowRadius: 10,
-      elevation: 3,
-    },
-    overflowHidden: {
-      overflow: "hidden",
-    },
-  });
+const styles = StyleSheet.create({
+  base: {
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 10,
+    elevation: 3,
+  },
+  overflowHidden: {
+    overflow: "hidden",
+  },
+});

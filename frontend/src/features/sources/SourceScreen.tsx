@@ -11,7 +11,7 @@ import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ProgressSteps } from "@/components/ui/ProgressSteps";
 
-import { useJob } from "@/features/sources/useJob";
+import { isTerminalJobStatus, useJob } from "@/features/sources/useJob";
 import i18n from "@/i18n";
 import { formatBytes, formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
@@ -24,44 +24,32 @@ import { useCallback, useEffect, useState } from "react";
 import { Modal, RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { createStyles } from "./SourceScreen.styles";
+import { type BadgeColors, sourceKindIcon, sourceStatusColors } from "./sourceDisplay";
 
-const createStatusColors = (theme: AppTheme): Record<string, { bg: string; text: string }> => ({
-  ready: { bg: theme.colors.successContainer, text: theme.colors.onSuccessContainer },
-  partial: { bg: theme.colors.warningContainer, text: theme.colors.onWarningContainer },
-  failed: { bg: theme.colors.errorContainer, text: theme.colors.onErrorContainer },
-  processing: { bg: theme.colors.infoContainer, text: theme.colors.onInfoContainer },
-  queued: { bg: theme.colors.surfaceVariant, text: theme.colors.onSurfaceVariant },
-});
+function qualityColors(theme: AppTheme, quality: string): BadgeColors {
+  const { colors } = theme;
+  switch (quality) {
+    case "good":
+      return { bg: colors.successContainer, text: colors.onSuccessContainer };
+    case "fair":
+      return { bg: colors.warningContainer, text: colors.onWarningContainer };
+    case "poor":
+      return { bg: colors.errorContainer, text: colors.onErrorContainer };
+    default:
+      return { bg: colors.surfaceVariant, text: colors.onSurfaceVariant };
+  }
+}
 
-const createQualityColors = (theme: AppTheme): Record<string, { bg: string; text: string }> => ({
-  good: { bg: theme.colors.successContainer, text: theme.colors.onSuccessContainer },
-  fair: { bg: theme.colors.warningContainer, text: theme.colors.onWarningContainer },
-  poor: { bg: theme.colors.errorContainer, text: theme.colors.onErrorContainer },
-  unreadable: { bg: theme.colors.surfaceVariant, text: theme.colors.onSurfaceVariant },
-});
-
-const KIND_ICONS: Record<string, string> = {
-  images: "📷",
-  pdf: "📄",
-  docx: "📝",
-  txt: "📄",
-};
-
-const WARNING_MESSAGES: Record<string, string> = {
-  OCR_PAGE_CAP: i18n.t("enums.warnings.OCR_PAGE_CAP"),
-  EMBEDDED_IMAGES_NOT_ANALYZED: i18n.t("enums.warnings.EMBEDDED_IMAGES_NOT_ANALYZED"),
-  UNSUPPORTED_IMAGE_FORMAT: i18n.t("enums.warnings.UNSUPPORTED_IMAGE_FORMAT"),
-  LOW_CONTRAST: i18n.t("enums.warnings.LOW_CONTRAST"),
-  PARTIAL_PAGE_READ: i18n.t("enums.warnings.PARTIAL_PAGE_READ"),
-  TABLE_STRUCTURE_SIMPLIFIED: i18n.t("enums.warnings.TABLE_STRUCTURE_SIMPLIFIED"),
-};
+/** Translated at render time so a language switch is picked up. */
+function warningMessage(warning: ExtractionWarning): string {
+  const key = `enums.warnings.${warning.code}`;
+  return i18n.exists(key) ? i18n.t(key) : warning.message;
+}
 
 export default function SourceScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
-  const statusColors = createStatusColors(theme);
-  const qualityColors = createQualityColors(theme);
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const [fileHeaders, setFileHeaders] = useState<Record<string, string>>({});
   const [source, setSource] = useState<Source | null>(null);
@@ -71,6 +59,8 @@ export default function SourceScreen() {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [keepMaterials, setKeepMaterials] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Poll the processing job so the extraction progress is live (contract 3.7).
   const { job } = useJob(jobId);
@@ -82,7 +72,7 @@ export default function SourceScreen() {
       setSource(res);
       setJobId(res.jobId);
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
@@ -96,51 +86,48 @@ export default function SourceScreen() {
 
   // When processing ends, pull the source again so the extraction status,
   // page counts and warnings are current (contract 9.4).
+  const jobIsTerminal = isTerminalJobStatus(job?.status);
   useEffect(() => {
-    if (job?.status === "succeeded" || job?.status === "failed" || job?.status === "canceled") {
-      fetchSource();
-    }
-  }, [job?.status, fetchSource]);
+    if (jobIsTerminal) void fetchSource();
+  }, [jobIsTerminal, fetchSource]);
 
   const onRefresh = useCallback(() => {
     haptics.light();
-    fetchSource();
+    setRefreshing(true);
+    void fetchSource();
   }, [fetchSource]);
 
   const handleRetry = useCallback(async () => {
-    if (!source) return;
+    if (!source || retrying) return;
     haptics.medium();
+    setRetrying(true);
     try {
       const res = await retrySource(source.id);
       setSource(res.source);
       setJobId(res.job.id);
-    } catch (err: any) {
+      setError(null);
+    } catch (err) {
       setError(err);
+    } finally {
+      setRetrying(false);
     }
-  }, [source]);
+  }, [source, retrying]);
 
   const handleDelete = useCallback(async () => {
-    if (!source) return;
+    if (!source || deleting) return;
+    setDeleting(true);
     try {
       await deleteSource(source.id, keepMaterials);
       haptics.success();
+      setShowDeleteConfirm(false);
       router.back();
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
+      setShowDeleteConfirm(false);
+    } finally {
+      setDeleting(false);
     }
-    setShowDeleteConfirm(false);
-  }, [source, keepMaterials]);
-
-  const getStatusColors = (status: string) =>
-    statusColors[status] || {
-      bg: theme.colors.surfaceVariant,
-      text: theme.colors.onSurfaceVariant,
-    };
-  const getQualityColors = (quality: string) =>
-    qualityColors[quality] || {
-      bg: theme.colors.surfaceVariant,
-      text: theme.colors.onSurfaceVariant,
-    };
+  }, [source, keepMaterials, deleting]);
 
   if (!isAuthenticated) return null;
 
@@ -178,6 +165,27 @@ export default function SourceScreen() {
   const isProcessing = source.status === "queued" || source.status === "processing";
   const isReady = source.status === "ready" || source.status === "partial";
   const isFailed = source.status === "failed";
+  const statusColors = sourceStatusColors(theme, source.status);
+  const fullTextButton = (
+    <TouchableOpacity
+      style={[
+        styles.actionButton,
+        {
+          backgroundColor: theme.colors.surface,
+          borderWidth: 1,
+          borderColor: theme.colors.outline,
+          borderRadius: tokens.radii.lg,
+          paddingVertical: 12,
+        },
+      ]}
+      onPress={() => router.push(`/source/${source.id}/text`)}
+      activeOpacity={0.9}
+    >
+      <Text style={[{ color: theme.colors.primary, fontWeight: "600", fontSize: 15 }]}>
+        {i18n.t("source.fullTextAction")}
+      </Text>
+    </TouchableOpacity>
+  );
 
   return (
     <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
@@ -223,7 +231,7 @@ export default function SourceScreen() {
           <View style={styles.sourceHeader}>
             <View style={[styles.sourceIcon, { backgroundColor: theme.colors.primaryContainer }]}>
               <Text style={[{ color: theme.colors.onSurface }, { fontSize: 28 }]}>
-                {KIND_ICONS[source.kind] || "📄"}
+                {sourceKindIcon(source.kind)}
               </Text>
             </View>
             <View style={styles.sourceInfo}>
@@ -241,22 +249,15 @@ export default function SourceScreen() {
                   {formatBytes(source.sizeBytes)}
                 </Text>
                 <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                  {source.pageCount} {i18n.t("source.pagesCount", { count: source.pageCount })}
+                  {i18n.t("source.pagesCount", { count: source.pageCount })}
                 </Text>
                 <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
                   {formatDate(source.createdAt, i18n.language as "th" | "en")}
                 </Text>
               </View>
             </View>
-            <View
-              style={[styles.statusBadge, { backgroundColor: getStatusColors(source.status).bg }]}
-            >
-              <Text
-                style={[
-                  { color: theme.colors.onSurface },
-                  { color: getStatusColors(source.status).text },
-                ]}
-              >
+            <View style={[styles.statusBadge, { backgroundColor: statusColors.bg }]}>
+              <Text style={{ color: statusColors.text }}>
                 {i18n.t(`enums.sourceStatuses.${source.status}`)}
               </Text>
             </View>
@@ -303,15 +304,10 @@ export default function SourceScreen() {
                   <View
                     style={[
                       styles.qualityBadge,
-                      { backgroundColor: getQualityColors(source.extraction.quality).bg },
+                      { backgroundColor: qualityColors(theme, source.extraction.quality).bg },
                     ]}
                   >
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        { color: getQualityColors(source.extraction.quality).text },
-                      ]}
-                    >
+                    <Text style={{ color: qualityColors(theme, source.extraction.quality).text }}>
                       {i18n.t(`enums.extractionQuality.${source.extraction.quality}`)}
                     </Text>
                   </View>
@@ -331,7 +327,7 @@ export default function SourceScreen() {
                     <View key={`warning-${idx}-${w.code}-${w.page}`} style={styles.warningItem}>
                       <Text style={[{ color: theme.colors.onSurface }, styles.warningIcon]}>⚠️</Text>
                       <Text style={[{ color: theme.colors.onSurface }, styles.warningText]}>
-                        {WARNING_MESSAGES[w.code] || w.message}
+                        {warningMessage(w)}
                         {w.page ? ` (p${w.page})` : ""}
                       </Text>
                     </View>
@@ -369,6 +365,8 @@ export default function SourceScreen() {
               <PrimaryButton
                 label={i18n.t("source.retryProcessing")}
                 onPress={handleRetry}
+                loading={retrying}
+                disabled={retrying}
                 style={{ marginTop: 8 }}
                 accessibilityLabel={i18n.t("source.retryProcessing")}
               />
@@ -409,24 +407,7 @@ export default function SourceScreen() {
                   ))}
                 </ScrollView>
               </View>
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderWidth: 1,
-                    borderColor: theme.colors.outline,
-                    borderRadius: tokens.radii.lg,
-                    paddingVertical: 12,
-                  },
-                ]}
-                onPress={() => router.push(`/source/${source.id}/text`)}
-                activeOpacity={0.9}
-              >
-                <Text style={[{ color: theme.colors.primary, fontWeight: "600", fontSize: 15 }]}>
-                  {i18n.t("source.fullTextAction")}
-                </Text>
-              </TouchableOpacity>
+              {fullTextButton}
             </View>
           )}
 
@@ -448,24 +429,7 @@ export default function SourceScreen() {
                   {i18n.t("source.fullTextAction")}
                 </Text>
               </View>
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderWidth: 1,
-                    borderColor: theme.colors.outline,
-                    borderRadius: tokens.radii.lg,
-                    paddingVertical: 12,
-                  },
-                ]}
-                onPress={() => router.push(`/source/${source.id}/text`)}
-                activeOpacity={0.9}
-              >
-                <Text style={[{ color: theme.colors.primary, fontWeight: "600", fontSize: 15 }]}>
-                  {i18n.t("source.fullTextAction")}
-                </Text>
-              </TouchableOpacity>
+              {fullTextButton}
             </View>
           )}
 
@@ -536,7 +500,14 @@ export default function SourceScreen() {
       </ScrollView>
 
       {showDeleteConfirm && (
-        <Modal visible={showDeleteConfirm} animationType="slide" transparent>
+        <Modal
+          visible={showDeleteConfirm}
+          animationType="slide"
+          transparent
+          onRequestClose={() => {
+            if (!deleting) setShowDeleteConfirm(false);
+          }}
+        >
           <View style={styles.modalOverlay}>
             <View style={styles.modalContent}>
               <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
@@ -559,7 +530,9 @@ export default function SourceScreen() {
                     alignItems: "center",
                     justifyContent: "center",
                   }}
-                  onPress={() => setKeepMaterials(!keepMaterials)}
+                  onPress={() => setKeepMaterials((keep) => !keep)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: keepMaterials }}
                 >
                   {keepMaterials && (
                     <Text
@@ -578,6 +551,7 @@ export default function SourceScreen() {
                   style={styles.modalButtonCancel}
                   onPress={() => setShowDeleteConfirm(false)}
                   activeOpacity={0.9}
+                  disabled={deleting}
                 >
                   <Text style={[{ color: theme.colors.onSurface }, styles.modalButtonTextCancel]}>
                     {i18n.t("common.cancel")}
@@ -587,7 +561,7 @@ export default function SourceScreen() {
                   style={styles.modalButtonConfirm}
                   onPress={handleDelete}
                   activeOpacity={0.9}
-                  disabled={false}
+                  disabled={deleting}
                 >
                   <Text style={[{ color: theme.colors.onSurface }, styles.modalButtonTextConfirm]}>
                     {i18n.t("common.delete")}

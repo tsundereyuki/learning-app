@@ -78,24 +78,6 @@ export const createStyles = (theme: AppTheme) =>
       fontWeight: "700",
       textAlign: "center",
     },
-    accountActions: {
-      marginTop: 16,
-      gap: 10,
-    },
-    accountButton: {
-      minHeight: 48,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.full,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    accountButtonText: {
-      fontSize: 14,
-      lineHeight: 20,
-      fontWeight: "700",
-      textAlign: "center",
-    },
     logoutButton: {
       marginTop: 16,
     },

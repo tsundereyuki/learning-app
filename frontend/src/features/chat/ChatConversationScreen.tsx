@@ -100,7 +100,7 @@ export default function ChatConversationScreen() {
       setConversation(conv);
       setMessages([...res.items].reverse());
       setLoadError(null);
-    } catch (err: any) {
+    } catch (err) {
       if (mountedRef.current && requestId === loadRequestRef.current) setLoadError(err);
     } finally {
       if (mountedRef.current && requestId === loadRequestRef.current) setLoading(false);
@@ -172,7 +172,7 @@ export default function ChatConversationScreen() {
 
       try {
         const { userMessage, assistantMessage } = await sendMessage({
-          conversationId: conversation!.id,
+          conversationId: conversation.id,
           content,
           clientMessageId,
           idempotencyKey,
@@ -256,7 +256,7 @@ export default function ChatConversationScreen() {
       setShowDeleteConfirm(false);
       haptics.success();
       router.back();
-    } catch (err: any) {
+    } catch (err) {
       if (mountedRef.current) setDeleteError(err);
     } finally {
       deletingRef.current = false;
@@ -266,22 +266,26 @@ export default function ChatConversationScreen() {
 
   if (!isAuthenticated) return null;
 
+  const placeholderHeader = (
+    <View style={styles.header}>
+      <TouchableOpacity
+        style={styles.closeButton}
+        onPress={handleExit}
+        accessibilityLabel={i18n.t("common.close")}
+      >
+        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
+      </TouchableOpacity>
+      <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
+        {i18n.t("navigation.chat")}
+      </Text>
+      <View style={{ width: 40 }} />
+    </View>
+  );
+
   if (loading) {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={handleExit}
-            accessibilityLabel={i18n.t("common.close")}
-          >
-            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-          </TouchableOpacity>
-          <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-            {i18n.t("navigation.chat")}
-          </Text>
-          <View style={{ width: 40 }} />
-        </View>
+        {placeholderHeader}
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <ActivityIndicator color={theme.colors.primary} size="large" />
         </View>
@@ -292,19 +296,7 @@ export default function ChatConversationScreen() {
   if (loadError) {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={handleExit}
-            accessibilityLabel={i18n.t("common.close")}
-          >
-            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-          </TouchableOpacity>
-          <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-            {i18n.t("navigation.chat")}
-          </Text>
-          <View style={{ width: 40 }} />
-        </View>
+        {placeholderHeader}
         <ErrorState error={loadError} onRetry={fetchConversation} />
       </SafeAreaView>
     );
@@ -313,19 +305,7 @@ export default function ChatConversationScreen() {
   if (!conversation) {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={handleExit}
-            accessibilityLabel={i18n.t("common.close")}
-          >
-            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-          </TouchableOpacity>
-          <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-            {i18n.t("navigation.chat")}
-          </Text>
-          <View style={{ width: 40 }} />
-        </View>
+        {placeholderHeader}
         <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
           <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
         </View>

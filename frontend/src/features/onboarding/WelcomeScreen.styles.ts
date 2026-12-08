@@ -9,12 +9,6 @@ export const createStyles = (theme: AppTheme) =>
       paddingVertical: 40,
       justifyContent: "center",
     },
-    illustration: {
-      width: 180,
-      height: 180,
-      alignSelf: "center",
-      marginBottom: 32,
-    },
     title: {
       fontSize: 28,
       fontWeight: "700",

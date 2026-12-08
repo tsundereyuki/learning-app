@@ -24,12 +24,3 @@ export function useAppFonts() {
 
   return { fontsLoaded, fontError };
 }
-
-export const typography = {
-  regular: "NotoSansThai_400Regular",
-  medium: "NotoSansThai_500Medium",
-  semiBold: "NotoSansThai_600SemiBold",
-  bold: "NotoSansThai_700Bold",
-  english: "PlusJakartaSans_400Regular",
-  mono: "JetBrainsMono_400Regular",
-};

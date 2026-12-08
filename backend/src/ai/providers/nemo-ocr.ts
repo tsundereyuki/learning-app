@@ -2,14 +2,15 @@ import { env } from "../../config/env.ts";
 import { AppError } from "../../lib/errors.ts";
 import { detectLanguage } from "../../processing/language.ts";
 import type { ExtractionOutput } from "../schemas/extraction.ts";
-import type { ExtractionProvider } from "./types.ts";
+import { sleepWithSignal } from "./shared.ts";
+import type { ExtractionInput, ExtractionProvider } from "./types.ts";
 
 // The NEMOTRON_* settings are retained for compatibility with existing deployments.
 export class NemoRetrieverOcrProvider implements ExtractionProvider {
   constructor(private options: { baseUrl?: string; apiKey?: string; timeoutMs?: number } = {}) {}
 
   async extractPage(
-    input: Parameters<ExtractionProvider["extractPage"]>[0],
+    input: ExtractionInput,
     opts: { signal: AbortSignal },
   ): Promise<ExtractionOutput> {
     const url = this.options.baseUrl ?? env.NEMOTRON_BASE_URL;
@@ -50,21 +51,7 @@ export class NemoRetrieverOcrProvider implements ExtractionProvider {
         if (!response.ok) {
           if ((response.status === 429 || response.status >= 500) && attempt < 2) {
             await response.body?.cancel();
-            await new Promise<void>((resolve, reject) => {
-              const onAbort = () => {
-                clearTimeout(timer);
-                reject(signal.reason);
-              };
-              const timer = setTimeout(
-                () => {
-                  signal.removeEventListener("abort", onAbort);
-                  resolve();
-                },
-                1000 * 2 ** attempt,
-              );
-              signal.addEventListener("abort", onAbort, { once: true });
-              if (signal.aborted) onAbort();
-            });
+            await sleepWithSignal(1000 * 2 ** attempt, signal);
             continue;
           }
           throw new AppError("AI_PROVIDER_UNAVAILABLE", {

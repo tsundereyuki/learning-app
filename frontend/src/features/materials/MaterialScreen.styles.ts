@@ -240,12 +240,6 @@ export const createStyles = (theme: AppTheme) =>
       flexDirection: "row",
       gap: 12,
     },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
     modalButtonCancel: {
       backgroundColor: theme.colors.surfaceVariant,
       borderWidth: 1,
@@ -253,10 +247,6 @@ export const createStyles = (theme: AppTheme) =>
     },
     modalButtonConfirm: {
       backgroundColor: theme.colors.error,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
     },
     modalButtonTextCancel: {
       color: theme.colors.onSurfaceVariant,

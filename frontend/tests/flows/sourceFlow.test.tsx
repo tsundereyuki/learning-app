@@ -44,6 +44,7 @@ jest.mock("@/api/endpoints/sources", () => ({
 }));
 
 jest.mock("@/features/sources/useJob", () => ({
+  ...jest.requireActual("@/features/sources/useJob"),
   useJob: (...args: unknown[]) => mockUseJob(...args),
 }));
 

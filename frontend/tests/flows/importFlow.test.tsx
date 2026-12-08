@@ -9,7 +9,7 @@ const mockPickDocument = jest.fn();
 const mockPush = jest.fn();
 let mockParams: Record<string, string> = {};
 
-jest.mock("@/api/endpoints/home", () => ({ getMeta: jest.fn().mockResolvedValue({ limits: {} }) }));
+jest.mock("@/api/endpoints/meta", () => ({ getMeta: jest.fn().mockResolvedValue({ limits: {} }) }));
 jest.mock("@/api/endpoints/sources", () => ({
   createSource: (...args: unknown[]) => mockCreateSource(...args),
 }));

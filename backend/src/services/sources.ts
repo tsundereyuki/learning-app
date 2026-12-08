@@ -7,6 +7,7 @@ import { sha256 } from "../lib/hash.ts";
 import { generateId } from "../lib/ids.ts";
 import { sniffBytes } from "../processing/sniff.ts";
 import { storage } from "../storage/local.ts";
+import { pageLimit, parseDateCursor } from "./serializers.ts";
 
 export interface CreateSourceFileInput {
   filename: string;
@@ -37,15 +38,14 @@ export class SourceService {
       return { file: f, sniff: result };
     });
 
-    const isAllImages = sniffed.every((s) => s.sniff.sourceKind === "images");
-    const hasDocuments = sniffed.some(
-      (s) =>
-        s.sniff.sourceKind === "pdf" ||
-        s.sniff.sourceKind === "docx" ||
-        s.sniff.sourceKind === "txt",
-    );
+    if (sniffed.some((s) => s.sniff.sourceKind === "unsupported")) {
+      throw new AppError("UNSUPPORTED_MEDIA_TYPE", {
+        message: "Unsupported file type or content does not match extension",
+      });
+    }
 
-    if (isAllImages && hasDocuments) {
+    const imageCount = sniffed.filter((s) => s.sniff.sourceKind === "images").length;
+    if (imageCount > 0 && imageCount < sniffed.length) {
       throw new AppError("VALIDATION_ERROR", {
         message: "Cannot mix image files with document files in a single source",
       });
@@ -53,7 +53,7 @@ export class SourceService {
 
     let sourceKind: "images" | "txt" | "pdf" | "docx";
 
-    if (isAllImages) {
+    if (imageCount > 0) {
       sourceKind = "images";
       if (files.length > env.MAX_IMAGES_PER_SOURCE) {
         throw new AppError("TOO_MANY_FILES", {
@@ -61,10 +61,10 @@ export class SourceService {
           details: { maxFiles: env.MAX_IMAGES_PER_SOURCE },
         });
       }
-      for (const item of sniffed) {
-        if (item.file.bytes.length > env.MAX_IMAGE_BYTES) {
+      for (const { file } of sniffed) {
+        if (file.bytes.length > env.MAX_IMAGE_BYTES) {
           throw new AppError("FILE_TOO_LARGE", {
-            message: `Image ${item.file.filename} exceeds maximum size of ${env.MAX_IMAGE_BYTES} bytes`,
+            message: `Image ${file.filename} exceeds maximum size of ${env.MAX_IMAGE_BYTES} bytes`,
             details: { maxBytes: env.MAX_IMAGE_BYTES },
           });
         }
@@ -76,11 +76,6 @@ export class SourceService {
         });
       }
       const doc = sniffed[0];
-      if (doc.sniff.sourceKind === "unsupported") {
-        throw new AppError("UNSUPPORTED_MEDIA_TYPE", {
-          message: "Unsupported file type or content does not match extension",
-        });
-      }
       sourceKind = doc.sniff.sourceKind as "txt" | "pdf" | "docx";
 
       if (doc.file.bytes.length > env.MAX_DOCUMENT_BYTES) {
@@ -93,7 +88,6 @@ export class SourceService {
 
     const sourceId = generateId();
     const jobId = generateId();
-    const db = getDb();
 
     // Compute total size and combined content hash
     let totalSize = 0;
@@ -108,49 +102,73 @@ export class SourceService {
 
     const finalTitle = title?.trim() || files[0].filename.replace(/\.[^/.]+$/, "");
 
-    // Save files to storage
     const fileRecords: { idx: number; key: string; mime: string; size: number }[] = [];
-    for (let i = 0; i < files.length; i++) {
-      const f = files[i];
-      const s = sniffed[i];
-      const ext = s.sniff.kind === "jpeg" ? "jpg" : s.sniff.kind;
-      const fileId = generateId();
-      const storageKey = `users/${userId}/sources/${sourceId}/${fileId}.${ext}`;
+    try {
+      for (const [idx, { file, sniff }] of sniffed.entries()) {
+        const ext = sniff.kind === "jpeg" ? "jpg" : sniff.kind;
+        const key = `users/${userId}/sources/${sourceId}/${generateId()}.${ext}`;
+        await storage.saveFile(key, file.bytes);
+        fileRecords.push({ idx, key, mime: sniff.mime, size: file.bytes.length });
+      }
 
-      await storage.saveFile(storageKey, f.bytes);
-      fileRecords.push({
-        idx: i,
-        key: storageKey,
-        mime: s.sniff.mime,
-        size: f.bytes.length,
+      return await this.insertSourceRecords({
+        userId,
+        sourceId,
+        jobId,
+        title: finalTitle,
+        kind: sourceKind,
+        filenames: files.map((f) => f.filename),
+        totalSize,
+        contentHash,
+        language,
+        fileRecords,
       });
+    } catch (error) {
+      // Don't leave orphaned uploads behind when storage or the database write fails.
+      await storage.deletePrefix(`users/${userId}/sources/${sourceId}`).catch(() => {});
+      throw error;
     }
+  }
 
-    const sourceRecord = await db.transaction(async (tx) => {
+  private async insertSourceRecords(params: {
+    userId: string;
+    sourceId: string;
+    jobId: string;
+    title: string;
+    kind: "images" | "txt" | "pdf" | "docx";
+    filenames: string[];
+    totalSize: number;
+    contentHash: string;
+    language?: "th" | "en";
+    fileRecords: { idx: number; key: string; mime: string; size: number }[];
+  }) {
+    const { userId, sourceId, jobId, kind: sourceKind, fileRecords, language } = params;
+    const fileCount = params.filenames.length;
+    return getDb().transaction(async (tx) => {
       const [src] = await tx
         .insert(schema.sources)
         .values({
           id: sourceId,
           userId,
-          title: finalTitle,
+          title: params.title,
           kind: sourceKind,
-          originalFilenames: files.map((f) => f.filename),
-          sizeBytes: totalSize,
-          pageCount: sourceKind === "images" ? files.length : 1,
-          fileCount: files.length,
+          originalFilenames: params.filenames,
+          sizeBytes: params.totalSize,
+          pageCount: sourceKind === "images" ? fileCount : 1,
+          fileCount,
           language: language || "unknown",
           charCount: 0,
           status: "queued",
           extraction: {
             method: null,
             quality: null,
-            pagesTotal: sourceKind === "images" ? files.length : 1,
+            pagesTotal: sourceKind === "images" ? fileCount : 1,
             pagesExtracted: 0,
             pagesFailed: [],
             warnings: [],
           },
           error: null,
-          contentHash,
+          contentHash: params.contentHash,
           createdAt: new Date(),
           updatedAt: new Date(),
         })
@@ -184,8 +202,6 @@ export class SourceService {
 
       return { source: src, job };
     });
-
-    return sourceRecord;
   }
 
   public async getSource(userId: string, sourceId: string) {
@@ -241,7 +257,7 @@ export class SourceService {
     cursor?: string;
   }) {
     const db = getDb();
-    const limit = Math.min(Math.max(params.limit || 20, 1), 50);
+    const limit = pageLimit(params.limit);
 
     const conditions = [eq(schema.sources.userId, params.userId)];
 
@@ -255,8 +271,7 @@ export class SourceService {
       conditions.push(ilike(schema.sources.title, `%${params.q.trim()}%`));
     }
     if (params.cursor) {
-      const cursorDate = new Date(params.cursor);
-      conditions.push(lt(schema.sources.createdAt, cursorDate));
+      conditions.push(lt(schema.sources.createdAt, parseDateCursor(params.cursor)));
     }
 
     const items = await db
@@ -268,8 +283,8 @@ export class SourceService {
 
     let nextCursor: string | null = null;
     if (items.length > limit) {
-      const nextItem = items.pop()!;
-      nextCursor = nextItem.createdAt.toISOString();
+      items.pop();
+      nextCursor = items[items.length - 1].createdAt.toISOString();
     }
 
     return { items, nextCursor };
@@ -310,11 +325,14 @@ export class SourceService {
     }
 
     const db = getDb();
-    const limit = Math.min(Math.max(params.limit || 20, 1), 50);
+    const limit = pageLimit(params.limit);
     const conditions = [eq(schema.sourceChunks.sourceId, sourceId)];
 
     if (params.cursor) {
       const cursorIdx = Number.parseInt(params.cursor, 10);
+      if (Number.isNaN(cursorIdx)) {
+        throw new AppError("VALIDATION_ERROR", { message: "Invalid pagination cursor" });
+      }
       conditions.push(gt(schema.sourceChunks.idx, cursorIdx));
     }
 
@@ -327,8 +345,8 @@ export class SourceService {
 
     let nextCursor: string | null = null;
     if (chunks.length > limit) {
-      const nextItem = chunks.pop()!;
-      nextCursor = nextItem.idx.toString();
+      chunks.pop();
+      nextCursor = chunks[chunks.length - 1].idx.toString();
     }
 
     const items = chunks.map((c) => ({
@@ -382,49 +400,31 @@ export class SourceService {
   }
 
   public async deleteSource(userId: string, sourceId: string, keepMaterials = false) {
-    const source = await this.getSource(userId, sourceId);
+    await this.getSource(userId, sourceId); // Verify ownership
     const db = getDb();
 
-    // 1. Delete stored files from disk
-    const fileRecords = await db
-      .select()
-      .from(schema.sourceFiles)
-      .where(eq(schema.sourceFiles.sourceId, sourceId));
-
-    for (const rec of fileRecords) {
-      await storage.deleteFile(rec.storageKey);
-    }
+    await storage.deletePrefix(`users/${userId}/sources/${sourceId}`);
 
     if (keepMaterials) {
-      // Set sourceId=null on derived materials and strip sourceRefs quotes
+      // Kept materials lose their source link and the quoted source text in their refs.
       const derived = await db
         .select()
         .from(schema.materials)
         .where(eq(schema.materials.sourceId, sourceId));
 
       for (const mat of derived) {
-        const content = mat.content as any;
-        if (content && typeof content === "object") {
-          stripQuotesFromRefs(content);
-        }
+        const content = mat.content;
+        if (content && typeof content === "object") stripQuotesFromRefs(content);
         await db
           .update(schema.materials)
-          .set({
-            sourceId: null,
-            content,
-            updatedAt: new Date(),
-          })
+          .set({ sourceId: null, content, updatedAt: new Date() })
           .where(eq(schema.materials.id, mat.id));
       }
     } else {
-      // Delete derived materials
       await db.delete(schema.materials).where(eq(schema.materials.sourceId, sourceId));
     }
 
-    // Delete conversations with this source
-    await db.delete(schema.conversations).where(eq(schema.conversations.sourceId, sourceId));
-
-    // Finally delete source row
+    // Files, chunks and source-linked conversations cascade with the source row.
     await db.delete(schema.sources).where(eq(schema.sources.id, sourceId));
   }
 }

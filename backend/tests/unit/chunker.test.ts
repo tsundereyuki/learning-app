@@ -33,4 +33,30 @@ describe("Document Chunker", () => {
     expect(chunks.length).toBe(1);
     expect(chunks[0].page).toBe(1);
   });
+
+  it("never emits empty or oversized chunks, even for huge unbroken tokens", () => {
+    const pages = [
+      { page: 1, text: "ก".repeat(200) },
+      { page: 2, text: `${"x".repeat(1200)}\n\nสั้น` },
+    ];
+    const chunks = chunkPages(pages, 500, 50);
+    expect(chunks.length).toBeGreaterThan(2);
+    for (const chunk of chunks) {
+      expect(chunk.text.length).toBeGreaterThan(0);
+      expect(chunk.text.length).toBeLessThanOrEqual(500);
+    }
+  });
+
+  it("splits a large paragraph that follows a nearly full chunk", () => {
+    const pages = [
+      { page: 1, text: "a ".repeat(230).trim() },
+      { page: 2, text: "word ".repeat(300).trim() },
+    ];
+    const chunks = chunkPages(pages, 500, 50);
+    for (const chunk of chunks) {
+      expect(chunk.text.length).toBeLessThanOrEqual(500);
+    }
+    expect(chunks[0].page).toBe(1);
+    expect(chunks.at(-1)?.page).toBe(2);
+  });
 });

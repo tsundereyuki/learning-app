@@ -5,18 +5,18 @@ import { getDb, schema } from "./db/client.ts";
 import { logger } from "./lib/logger.ts";
 import { worker } from "./worker/loop.ts";
 
+const HOUR_MS = 60 * 60 * 1000;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
 async function runHousekeeping() {
   try {
     const db = getDb();
-    const now = new Date();
-
-    // 1. Delete expired idempotency keys (older than 24h)
-    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    await db.delete(schema.idempotencyKeys).where(lt(schema.idempotencyKeys.createdAt, oneDayAgo));
-
-    // 2. Delete expired refresh tokens
-    await db.delete(schema.refreshTokens).where(lte(schema.refreshTokens.expiresAt, now));
-
+    // Idempotency keys only need to outlive client retries (24h).
+    await db
+      .delete(schema.idempotencyKeys)
+      .where(lt(schema.idempotencyKeys.createdAt, new Date(Date.now() - 24 * HOUR_MS)));
+    // Legacy refresh tokens from the pre-Clerk auth flow.
+    await db.delete(schema.refreshTokens).where(lte(schema.refreshTokens.expiresAt, new Date()));
     logger.info("Housekeeping cycle completed");
   } catch (err: any) {
     logger.warn("Housekeeping failed", { error: err.message });
@@ -30,13 +30,9 @@ async function bootstrap() {
     aiMode: env.AI_MODE,
   });
 
-  // Run initial housekeeping
   await runHousekeeping();
+  const housekeeping = setInterval(runHousekeeping, HOUR_MS);
 
-  // Hourly housekeeping interval
-  setInterval(runHousekeeping, 60 * 60 * 1000);
-
-  // Start background worker if enabled
   if (env.WORKER_ENABLED) {
     worker.start();
   }
@@ -49,10 +45,17 @@ async function bootstrap() {
     }
   });
 
-  // Graceful shutdown
-  const shutdown = () => {
+  let shuttingDown = false;
+  const shutdown = async () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     logger.info("Shutting down server...");
-    worker.stop();
+    clearInterval(housekeeping);
+    // Let in-flight jobs return to the queue, but never let a hung job block exit.
+    await Promise.race([
+      worker.stop().catch((err: any) => logger.warn("Worker stop failed", { error: err?.message })),
+      Bun.sleep(SHUTDOWN_TIMEOUT_MS).then(() => logger.warn("Worker stop timed out")),
+    ]);
     process.exit(0);
   };
   process.on("SIGINT", shutdown);

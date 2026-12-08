@@ -65,10 +65,6 @@ export const createStyles = (theme: AppTheme) =>
       lineHeight: 24,
       color: theme.colors.onSurface,
     },
-    highlight: {
-      backgroundColor: theme.colors.warning,
-      borderRadius: 2,
-    },
     emptyState: {
       paddingVertical: 60,
       alignItems: "center",

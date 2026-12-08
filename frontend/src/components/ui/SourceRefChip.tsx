@@ -1,22 +1,22 @@
 import type { SourceRef } from "@/api/types";
 import { Text } from "@/components/ui/Typography";
+import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
+import { useAppTheme } from "@/theme/useAppTheme";
 import { useRouter } from "expo-router";
-
-import { StyleSheet, TouchableOpacity, type ViewStyle } from "react-native";
+import { type StyleProp, StyleSheet, TouchableOpacity, type ViewStyle } from "react-native";
 
 interface SourceRefChipProps {
   sourceRef: SourceRef;
+  /** The cited source. Without it there is nothing to open, so no chip is shown. */
   sourceId?: string | null;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
+/** A citation chip that opens the cited chunk of the source text. */
 export function SourceRefChip({ sourceRef, sourceId, style }: SourceRefChipProps) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
+  const { colors } = useAppTheme();
   const router = useRouter();
 
   if (!sourceId) return null;
@@ -29,41 +29,38 @@ export function SourceRefChip({ sourceRef, sourceId, style }: SourceRefChipProps
     });
   };
 
-  const label = sourceRef.page !== null ? `หน้า ${sourceRef.page}` : sourceRef.chunkId;
+  const label =
+    sourceRef.page != null ? i18n.t("study.pageRef", { page: sourceRef.page }) : sourceRef.chunkId;
 
   return (
     <TouchableOpacity
       accessibilityRole="link"
-      accessibilityLabel={`อ้างอิง ${label}`}
+      accessibilityLabel={i18n.t("study.sourceRefLabel", { label })}
       activeOpacity={0.7}
       onPress={handlePress}
       style={[
         styles.chip,
-        {
-          backgroundColor: theme.colors.surfaceVariant,
-          borderColor: theme.colors.outlineVariant,
-        },
+        { backgroundColor: colors.surfaceVariant, borderColor: colors.outlineVariant },
         style,
       ]}
     >
-      <Text style={[styles.text, { color: theme.colors.primary }]}>📎 {label}</Text>
+      <Text style={[styles.text, { color: colors.primary }]}>📎 {label}</Text>
     </TouchableOpacity>
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    chip: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: tokens.radii.full,
-      borderWidth: 1,
-      alignSelf: "flex-start",
-      marginRight: 6,
-      marginBottom: 4,
-    },
-    text: {
-      fontSize: 12,
-      fontWeight: "600",
-    },
-  });
+const styles = StyleSheet.create({
+  chip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: tokens.radii.full,
+    borderWidth: 1,
+    alignSelf: "flex-start",
+    marginRight: 6,
+    marginBottom: 4,
+  },
+  text: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+});

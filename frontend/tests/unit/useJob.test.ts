@@ -10,9 +10,7 @@ import {
   JOB_POLL_INTERVAL_SLOW_MS,
   JOB_POLL_SLOW_AFTER_MS,
   getJobRefetchInterval,
-  getTrackedActiveJobs,
-  trackActiveJob,
-  untrackActiveJob,
+  isTerminalJobStatus,
 } from "@/features/sources/useJob";
 
 const job = (status: string) => ({ status }) as { status: never };
@@ -55,22 +53,16 @@ describe("getJobRefetchInterval", () => {
   });
 });
 
-describe("active job tracking", () => {
-  afterEach(() => {
-    for (const id of getTrackedActiveJobs()) untrackActiveJob(id);
+describe("isTerminalJobStatus", () => {
+  it("treats succeeded, failed and canceled as terminal", () => {
+    expect(isTerminalJobStatus("succeeded")).toBe(true);
+    expect(isTerminalJobStatus("failed")).toBe(true);
+    expect(isTerminalJobStatus("canceled")).toBe(true);
   });
 
-  it("tracks a job and stops tracking it again", () => {
-    trackActiveJob("job-1");
-    expect(getTrackedActiveJobs()).toContain("job-1");
-
-    untrackActiveJob("job-1");
-    expect(getTrackedActiveJobs()).not.toContain("job-1");
-  });
-
-  it("does not track the same job twice", () => {
-    trackActiveJob("job-2");
-    trackActiveJob("job-2");
-    expect(getTrackedActiveJobs().filter((id) => id === "job-2")).toHaveLength(1);
+  it("treats queued, running and missing statuses as non-terminal", () => {
+    expect(isTerminalJobStatus("queued")).toBe(false);
+    expect(isTerminalJobStatus("running")).toBe(false);
+    expect(isTerminalJobStatus(undefined)).toBe(false);
   });
 });

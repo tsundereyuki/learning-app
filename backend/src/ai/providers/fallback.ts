@@ -1,5 +1,12 @@
 import { AppError } from "../../lib/errors.ts";
-import type { GenerationProvider, GenerationResult } from "./types.ts";
+import type { GenerationProvider, GenerationRequest, GenerationResult } from "./types.ts";
+
+const FALLBACK_CODES = new Set(["AI_PROVIDER_UNAVAILABLE", "AI_TIMEOUT", "AI_NOT_CONFIGURED"]);
+
+/**
+ * Tries the primary provider under its own deadline and falls back to the backup when the
+ * primary is unavailable, slow, or unconfigured. Caller cancellation is never retried.
+ */
 
 export class FallbackGenerationProvider implements GenerationProvider {
   constructor(
@@ -9,7 +16,7 @@ export class FallbackGenerationProvider implements GenerationProvider {
   ) {}
 
   async generateJson<T = unknown>(
-    req: Parameters<GenerationProvider["generateJson"]>[0],
+    req: GenerationRequest,
     opts: { signal: AbortSignal },
   ): Promise<GenerationResult<T>> {
     if (opts.signal.aborted)
@@ -36,11 +43,7 @@ export class FallbackGenerationProvider implements GenerationProvider {
     } catch (error) {
       if (opts.signal.aborted)
         throw new AppError("AI_TIMEOUT", { message: "Generation was canceled" });
-      if (
-        !(error instanceof AppError) ||
-        !["AI_PROVIDER_UNAVAILABLE", "AI_TIMEOUT", "AI_NOT_CONFIGURED"].includes(error.code)
-      )
-        throw error;
+      if (!(error instanceof AppError) || !FALLBACK_CODES.has(error.code)) throw error;
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", onAbort);

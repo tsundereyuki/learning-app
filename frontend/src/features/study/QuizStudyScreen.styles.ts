@@ -90,16 +90,6 @@ export const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.error,
       backgroundColor: theme.colors.errorContainer,
     },
-    choiceLabel: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      borderWidth: 2,
-      alignItems: "center",
-      justifyContent: "center",
-      fontSize: 14,
-      fontWeight: "700",
-    },
     choiceLabelDefault: {},
     choiceLabelSelected: {},
     choiceLabelCorrect: {
@@ -111,11 +101,6 @@ export const createStyles = (theme: AppTheme) =>
       borderColor: theme.colors.error,
       color: theme.colors.error,
       backgroundColor: theme.colors.errorContainer,
-    },
-    choiceText: {
-      flex: 1,
-      fontSize: 16,
-      lineHeight: 24,
     },
     choiceTextCorrect: { color: theme.colors.onSuccessContainer },
     choiceTextIncorrect: { color: theme.colors.onErrorContainer },
@@ -132,38 +117,9 @@ export const createStyles = (theme: AppTheme) =>
     submitButton: {
       marginTop: 8,
     },
-    feedbackContainer: {
-      marginTop: 16,
-      padding: 16,
-      borderRadius: tokens.radii.lg,
-    },
-    feedbackCorrect: {
-      backgroundColor: theme.colors.successContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.success,
-    },
-    feedbackIncorrect: {
-      backgroundColor: theme.colors.errorContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.error,
-    },
-    feedbackPartial: {
-      backgroundColor: theme.colors.warningContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.warning,
-    },
-    feedbackTitle: {
-      fontSize: 15,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
     feedbackTitleCorrect: { color: theme.colors.onSuccessContainer },
     feedbackTitleIncorrect: { color: theme.colors.onErrorContainer },
     feedbackTitlePartial: { color: theme.colors.onWarningContainer },
-    feedbackExplanation: {
-      fontSize: 14,
-      lineHeight: 22,
-    },
     feedbackExplanationCorrect: { color: theme.colors.onSuccessContainer },
     feedbackExplanationIncorrect: { color: theme.colors.onErrorContainer },
     feedbackExplanationPartial: { color: theme.colors.onWarningContainer },
@@ -198,12 +154,6 @@ export const createStyles = (theme: AppTheme) =>
       gap: 12,
       width: "100%",
     },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
     modalButtonCancel: {
       backgroundColor: theme.colors.surfaceVariant,
       borderWidth: 1,
@@ -211,10 +161,6 @@ export const createStyles = (theme: AppTheme) =>
     },
     modalButtonConfirm: {
       backgroundColor: theme.colors.primary,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
     },
     modalButtonTextCancel: { color: theme.colors.onSurfaceVariant },
     modalButtonTextConfirm: { color: theme.colors.onPrimary },

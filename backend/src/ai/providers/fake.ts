@@ -1,20 +1,20 @@
-import type { TSchema } from "@sinclair/typebox";
 import type { ChatOutput } from "../schemas/chat.ts";
 import type { ExtractionOutput } from "../schemas/extraction.ts";
 import type { FlashcardsContent } from "../schemas/flashcards.ts";
 import type { GradingOutput } from "../schemas/grading.ts";
 import type { QuizContent } from "../schemas/quiz.ts";
 import type { SummaryContent } from "../schemas/summary.ts";
-import type { ExtractionProvider, GenerationProvider } from "./types.ts";
+import type {
+  ExtractionInput,
+  ExtractionProvider,
+  GenerationProvider,
+  GenerationRequest,
+  GenerationResult,
+} from "./types.ts";
 
 export class FakeExtractionProvider implements ExtractionProvider {
   public async extractPage(
-    input: {
-      image: Uint8Array;
-      mime: string;
-      pageHint?: number;
-      languageHint?: "th" | "en";
-    },
+    input: ExtractionInput,
     _opts: { signal: AbortSignal },
   ): Promise<ExtractionOutput> {
     const page = input.pageHint ?? 1;
@@ -38,19 +38,13 @@ export class FakeExtractionProvider implements ExtractionProvider {
 
 export class FakeGenerationProvider implements GenerationProvider {
   public async generateJson<T = unknown>(
-    req: {
-      system: string;
-      user: string;
-      schema: TSchema;
-      schemaName: string;
-      temperature?: number;
-      maxOutputTokens?: number;
-    },
+    req: GenerationRequest,
     _opts: { signal: AbortSignal },
-  ): Promise<{ data: T; raw: string; usage?: Record<string, any> }> {
-    let fixtureData: any;
+  ): Promise<GenerationResult<T>> {
+    const schemaName = req.schemaName.toLowerCase();
+    let fixtureData: unknown;
 
-    if (req.schemaName.toLowerCase().includes("summary")) {
+    if (schemaName.includes("summary")) {
       const summary: SummaryContent = {
         overview: "[ตัวอย่างจำลอง / FIXTURE] ภาพรวมสรุปเนื้อหาสำหรับการทดสอบระบบ",
         keyPoints: [
@@ -79,7 +73,7 @@ export class FakeGenerationProvider implements GenerationProvider {
         limitations: ["[ตัวอย่างจำลอง / FIXTURE] ข้อจำกัดเพื่อการทดสอบ"],
       };
       fixtureData = summary;
-    } else if (req.schemaName.toLowerCase().includes("flashcard")) {
+    } else if (schemaName.includes("flashcard")) {
       const flashcards: FlashcardsContent = {
         cards: [
           {
@@ -101,7 +95,7 @@ export class FakeGenerationProvider implements GenerationProvider {
         ],
       };
       fixtureData = flashcards;
-    } else if (req.schemaName.toLowerCase().includes("quiz")) {
+    } else if (schemaName.includes("quiz")) {
       const quiz: QuizContent = {
         questions: [
           {
@@ -139,7 +133,7 @@ export class FakeGenerationProvider implements GenerationProvider {
         ],
       };
       fixtureData = quiz;
-    } else if (req.schemaName.toLowerCase().includes("chat")) {
+    } else if (schemaName.includes("chat")) {
       const chat: ChatOutput = {
         answer: "[ตัวอย่างจำลอง / FIXTURE] น้องติวยินดีช่วยเหลือครับ นี่คือคำตอบจำลองเพื่อการทดสอบ",
         grounding: "source",
@@ -147,7 +141,7 @@ export class FakeGenerationProvider implements GenerationProvider {
         suggestedFollowUps: ["[ตัวอย่างจำลอง / FIXTURE] ต้องการให้สรุปเพิ่มเติมไหมครับ?"],
       };
       fixtureData = chat;
-    } else if (req.schemaName.toLowerCase().includes("grading")) {
+    } else if (schemaName.includes("grading")) {
       const grading: GradingOutput = {
         verdict: "correct",
         feedback: "[ตัวอย่างจำลอง / FIXTURE] ยอดเยี่ยมมากครับ ตอบได้ถูกต้องและครอบคลุมความหมายสำคัญ",

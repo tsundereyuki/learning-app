@@ -7,6 +7,7 @@ import { useThemedStyles } from "@/theme/useThemedStyles";
 
 import {
   ActivityIndicator,
+  type StyleProp,
   StyleSheet,
   TouchableOpacity,
   View,
@@ -22,23 +23,21 @@ import { SourceRefChip } from "./SourceRefChip";
  */
 export type ChatBubbleStatus = "sent" | "sending" | "failed";
 
-export const createGROUNDING_COLORS = (
-  theme: AppTheme,
-): Record<Grounding, { bg: string; text: string }> => ({
+const groundingColors = (theme: AppTheme): Record<Grounding, { bg: string; text: string }> => ({
   source: { bg: theme.colors.infoContainer, text: theme.colors.onInfoContainer },
   general: { bg: theme.colors.primaryContainer, text: theme.colors.primary },
   mixed: { bg: theme.colors.warningContainer, text: theme.colors.onWarningContainer },
   insufficient_source: { bg: theme.colors.errorContainer, text: theme.colors.onErrorContainer },
 });
 
-export const GROUNDING_LABEL_KEYS: Record<Grounding, string> = {
+const GROUNDING_LABEL_KEYS: Record<Grounding, string> = {
   source: "chat.groundingSource",
   general: "chat.groundingGeneral",
   mixed: "chat.groundingMixed",
   insufficient_source: "chat.groundingInsufficient",
 };
 
-export function groundingLabel(grounding: Grounding): string {
+function groundingLabel(grounding: Grounding): string {
   return i18n.t(GROUNDING_LABEL_KEYS[grounding]);
 }
 
@@ -51,7 +50,7 @@ interface ChatBubbleProps {
   onRetry?: () => void;
   /** Called when a suggested follow-up chip is tapped. */
   onFollowUpPress?: (suggestion: string) => void;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function ChatBubble({
@@ -63,11 +62,17 @@ export function ChatBubble({
   style,
 }: ChatBubbleProps) {
   const theme = useTheme();
-  const GROUNDING_COLORS = createGROUNDING_COLORS(theme);
   const styles = useThemedStyles(createStyles, theme);
   const isUser = message.role === "user";
   const isSending = status === "sending";
   const isFailed = status === "failed";
+  const grounding =
+    !isUser && message.grounding
+      ? {
+          colors: groundingColors(theme)[message.grounding],
+          label: groundingLabel(message.grounding),
+        }
+      : null;
 
   return (
     <View style={[styles.messageWrapper, style]}>
@@ -79,30 +84,21 @@ export function ChatBubble({
         ]}
         accessibilityLabel={message.content}
       >
-        <Text
-          style={[
-            { color: theme.colors.onSurface },
-            isUser ? styles.userMessageText : styles.assistantMessageText,
-          ]}
-        >
+        <Text style={[isUser ? styles.userMessageText : styles.assistantMessageText]}>
           {message.content}
         </Text>
 
-        {isSending && (
+        {isSending ? (
           <View style={styles.statusRow} accessibilityLabel={i18n.t("chat.sending")}>
             <ActivityIndicator size="small" color={theme.colors.onSurfaceVariant} />
-            <Text style={[{ color: theme.colors.onSurface }, styles.statusText]}>
-              {i18n.t("chat.sending")}
-            </Text>
+            <Text style={styles.statusText}>{i18n.t("chat.sending")}</Text>
           </View>
-        )}
+        ) : null}
 
-        {isFailed && (
+        {isFailed ? (
           <View style={styles.statusRow}>
-            <Text style={[{ color: theme.colors.onSurface }, styles.failedText]}>
-              {i18n.t("chat.failedToSend")}
-            </Text>
-            {onRetry && (
+            <Text style={styles.failedText}>{i18n.t("chat.failedToSend")}</Text>
+            {onRetry ? (
               <TouchableOpacity
                 style={styles.retryButton}
                 onPress={onRetry}
@@ -111,33 +107,19 @@ export function ChatBubble({
                 accessibilityLabel={i18n.t("chat.retrySend")}
                 testID="chat-bubble-retry"
               >
-                <Text style={[{ color: theme.colors.onSurface }, styles.retryButtonText]}>
-                  {i18n.t("common.retry")}
-                </Text>
+                <Text style={styles.retryButtonText}>{i18n.t("common.retry")}</Text>
               </TouchableOpacity>
-            )}
+            ) : null}
           </View>
-        )}
+        ) : null}
 
-        {!isUser && message.grounding && (
-          <View
-            style={[
-              styles.groundingBadge,
-              { backgroundColor: GROUNDING_COLORS[message.grounding].bg },
-            ]}
-          >
-            <Text
-              style={[
-                { color: theme.colors.onSurface },
-                { color: GROUNDING_COLORS[message.grounding].text },
-              ]}
-            >
-              {groundingLabel(message.grounding)}
-            </Text>
+        {grounding ? (
+          <View style={[styles.groundingBadge, { backgroundColor: grounding.colors.bg }]}>
+            <Text style={{ color: grounding.colors.text }}>{grounding.label}</Text>
           </View>
-        )}
+        ) : null}
 
-        {!isUser && message.citations && message.citations.length > 0 && (
+        {!isUser && message.citations?.length ? (
           <View style={styles.citationsContainer}>
             {message.citations.map((ref) => (
               <SourceRefChip
@@ -147,9 +129,9 @@ export function ChatBubble({
               />
             ))}
           </View>
-        )}
+        ) : null}
 
-        {!isUser && message.suggestedFollowUps && message.suggestedFollowUps.length > 0 && (
+        {!isUser && message.suggestedFollowUps?.length ? (
           <View style={styles.suggestedChips}>
             {message.suggestedFollowUps.map((suggestion) => (
               <TouchableOpacity
@@ -159,13 +141,11 @@ export function ChatBubble({
                 activeOpacity={0.8}
                 accessibilityRole="button"
               >
-                <Text style={[{ color: theme.colors.onSurface }, styles.suggestedChipText]}>
-                  {suggestion}
-                </Text>
+                <Text style={styles.suggestedChipText}>{suggestion}</Text>
               </TouchableOpacity>
             ))}
           </View>
-        )}
+        ) : null}
       </View>
     </View>
   );

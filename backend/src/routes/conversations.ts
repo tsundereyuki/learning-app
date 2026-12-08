@@ -1,8 +1,21 @@
 import { Elysia, t } from "elysia";
+import type { schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { conversationService } from "../services/conversations.ts";
 import { idempotencyService } from "../services/idempotency.ts";
+
+// Single-conversation responses omit the preview that list items carry.
+function serializeConversation(conv: typeof schema.conversations.$inferSelect) {
+  return {
+    id: conv.id,
+    title: conv.title,
+    sourceId: conv.sourceId,
+    lastMessagePreview: null,
+    createdAt: conv.createdAt.toISOString(),
+    updatedAt: conv.updatedAt.toISOString(),
+  };
+}
 
 export const conversationRoutes = new Elysia({ prefix: "/v1/conversations" })
   .use(authPlugin)
@@ -11,14 +24,7 @@ export const conversationRoutes = new Elysia({ prefix: "/v1/conversations" })
     async ({ user, body, set }) => {
       const conv = await conversationService.createConversation(user.id, body.title, body.sourceId);
       set.status = 201;
-      return {
-        id: conv.id,
-        title: conv.title,
-        sourceId: conv.sourceId,
-        lastMessagePreview: null,
-        createdAt: conv.createdAt.toISOString(),
-        updatedAt: conv.updatedAt.toISOString(),
-      };
+      return serializeConversation(conv);
     },
     {
       body: t.Object({
@@ -57,14 +63,7 @@ export const conversationRoutes = new Elysia({ prefix: "/v1/conversations" })
     "/:id",
     async ({ user, params }) => {
       const conv = await conversationService.getConversation(user.id, params.id);
-      return {
-        id: conv.id,
-        title: conv.title,
-        sourceId: conv.sourceId,
-        lastMessagePreview: null,
-        createdAt: conv.createdAt.toISOString(),
-        updatedAt: conv.updatedAt.toISOString(),
-      };
+      return serializeConversation(conv);
     },
     {
       params: t.Object({ id: t.String() }),
@@ -78,14 +77,7 @@ export const conversationRoutes = new Elysia({ prefix: "/v1/conversations" })
     "/:id",
     async ({ user, params, body }) => {
       const updated = await conversationService.updateConversation(user.id, params.id, body.title);
-      return {
-        id: updated.id,
-        title: updated.title,
-        sourceId: updated.sourceId,
-        lastMessagePreview: null,
-        createdAt: updated.createdAt.toISOString(),
-        updatedAt: updated.updatedAt.toISOString(),
-      };
+      return serializeConversation(updated);
     },
     {
       params: t.Object({ id: t.String() }),

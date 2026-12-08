@@ -6,6 +6,7 @@ import { type GradingOutput, GradingOutputSchema } from "../ai/schemas/grading.t
 import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { type CardRating, computeNextLeitnerState } from "./leitner.ts";
+import { pageLimit, parseDateCursor } from "./serializers.ts";
 
 export class StudyService {
   public async createSession(userId: string, materialId: string, mode: "flashcards" | "quiz") {
@@ -103,14 +104,14 @@ export class StudyService {
     cursor?: string;
   }) {
     const db = getDb();
-    const limit = Math.min(Math.max(params.limit || 20, 1), 50);
+    const limit = pageLimit(params.limit);
 
     const conditions = [eq(schema.studySessions.userId, params.userId)];
     if (params.materialId) {
       conditions.push(eq(schema.studySessions.materialId, params.materialId));
     }
     if (params.cursor) {
-      conditions.push(lt(schema.studySessions.startedAt, new Date(params.cursor)));
+      conditions.push(lt(schema.studySessions.startedAt, parseDateCursor(params.cursor)));
     }
 
     const sessions = await db
@@ -122,8 +123,8 @@ export class StudyService {
 
     let nextCursor: string | null = null;
     if (sessions.length > limit) {
-      const next = sessions.pop()!;
-      nextCursor = next.startedAt.toISOString();
+      sessions.pop();
+      nextCursor = sessions[sessions.length - 1].startedAt.toISOString();
     }
 
     const items = await Promise.all(
@@ -163,7 +164,26 @@ export class StudyService {
 
     const { session } = await this.getSession(userId, sessionId);
 
-    // Check if item already answered in this session (idempotent)
+    const [material] = await db
+      .select()
+      .from(schema.materials)
+      .where(eq(schema.materials.id, session.materialId));
+
+    if (!material) {
+      throw new AppError("NOT_FOUND", { message: "Material not found" });
+    }
+
+    const content = material.content as { cards?: any[]; questions?: any[] } | null;
+    const question =
+      session.mode === "quiz" ? content?.questions?.find((q: any) => q.id === itemId) : undefined;
+    if (session.mode === "quiz" && !question) {
+      throw new AppError("NOT_FOUND", { message: "Question not found in material" });
+    }
+    if (session.mode === "flashcards" && !content?.cards?.some((card: any) => card.id === itemId)) {
+      throw new AppError("NOT_FOUND", { message: "Card not found in material" });
+    }
+
+    // Answering the same item twice in a session replays the stored result.
     const [existingAnswer] = await db
       .select()
       .from(schema.studyAnswers)
@@ -174,21 +194,12 @@ export class StudyService {
     if (existingAnswer) {
       return {
         itemId: existingAnswer.itemId,
-        verdict: existingAnswer.verdict as any,
-        correctChoiceId: existingAnswer.choiceId,
-        explanation: null,
+        verdict: existingAnswer.verdict as "correct" | "partially_correct" | "incorrect" | null,
+        correctChoiceId: question?.correctChoiceId ?? null,
+        explanation: question?.explanation ?? null,
         feedback: existingAnswer.feedback,
         nextDueAt: null,
       };
-    }
-
-    const [material] = await db
-      .select()
-      .from(schema.materials)
-      .where(eq(schema.materials.id, session.materialId));
-
-    if (!material) {
-      throw new AppError("NOT_FOUND", { message: "Material not found" });
     }
 
     if (session.mode === "flashcards") {
@@ -264,20 +275,13 @@ export class StudyService {
       };
     }
 
-    // Quiz answer handling
-    const questions = (material.content as any)?.questions || [];
-    const question = questions.find((q: any) => q.id === itemId);
-
-    if (!question) {
-      throw new AppError("NOT_FOUND", { message: "Question not found in material" });
-    }
-
+    // Quiz answer handling (question existence was checked above)
     let verdict: "correct" | "partially_correct" | "incorrect" = "incorrect";
     let feedback: string | null = null;
     let correctChoiceId: string | null = null;
 
     if (question.type === "multiple_choice" || question.type === "true_false") {
-      correctChoiceId = question.correctChoiceId;
+      correctChoiceId = question.correctChoiceId ?? null;
       verdict = choiceId === question.correctChoiceId ? "correct" : "incorrect";
     } else if (question.type === "short_answer") {
       const studentInput = (text || "").trim();

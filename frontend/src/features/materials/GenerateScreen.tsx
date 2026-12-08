@@ -1,6 +1,13 @@
-import { createMaterial } from "@/api/endpoints/materials";
+import { type CreateMaterialParams, createMaterial } from "@/api/endpoints/materials";
 import { getSource } from "@/api/endpoints/sources";
-import type { Source } from "@/api/types";
+import type {
+  ContentLanguage,
+  Difficulty,
+  Level,
+  MaterialType,
+  QuestionType,
+  Source,
+} from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton } from "@/components/ui/Buttons";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -10,108 +17,167 @@ import { useJob } from "@/features/sources/useJob";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { generateUuid } from "@/lib/uuid";
-import { createStyles } from "./GenerateScreen.styles";
-
 import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { createStyles } from "./GenerateScreen.styles";
 
-type GenerateType = "summary" | "flashcards" | "quiz";
+type SummaryLength = "short" | "medium" | "detailed";
+type GenerateLevel = Level | "auto";
+type MaterialOptions = NonNullable<CreateMaterialParams["options"]>;
+
+const LANGUAGES: ContentLanguage[] = ["auto", "th", "en"];
+const LEVELS: GenerateLevel[] = [
+  "primary",
+  "lower_secondary",
+  "upper_secondary",
+  "university",
+  "general",
+  "auto",
+];
+const SUMMARY_LENGTHS: SummaryLength[] = ["short", "medium", "detailed"];
+const FLASHCARD_COUNTS = [5, 10, 15, 20, 25, 30, 40, 50];
+const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard", "mixed"];
+const QUESTION_TYPES: QuestionType[] = ["multiple_choice", "true_false", "short_answer"];
+
+const SUMMARY_LENGTH_KEYS: Record<SummaryLength, string> = {
+  short: "generate.lengthShort",
+  medium: "generate.lengthMedium",
+  detailed: "generate.lengthDetailed",
+};
+
+interface GenerateOptions {
+  language: ContentLanguage;
+  level: GenerateLevel;
+  pageRange: { from: string; to: string };
+  length: SummaryLength;
+  count: number;
+  quizCount: number;
+  difficulty: Difficulty;
+  questionTypes: QuestionType[];
+}
+
+function isMaterialType(value: string | undefined): value is MaterialType {
+  return value === "summary" || value === "flashcards" || value === "quiz";
+}
+
+/** Returns a page range only when both ends are valid page numbers in order. */
+function parsePageRange(range: GenerateOptions["pageRange"]): { from: number; to: number } | null {
+  const from = Number.parseInt(range.from, 10);
+  const to = Number.parseInt(range.to, 10);
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) return null;
+  return { from, to };
+}
+
+function buildMaterialOptions(type: MaterialType, options: GenerateOptions): MaterialOptions {
+  const common: MaterialOptions = {
+    language: options.language,
+    level: options.level,
+    pageRange: parsePageRange(options.pageRange),
+  };
+  switch (type) {
+    case "summary":
+      return { ...common, length: options.length };
+    case "flashcards":
+      return { ...common, count: options.count };
+    case "quiz":
+      return {
+        ...common,
+        count: options.quizCount,
+        difficulty: options.difficulty,
+        questionTypes: options.questionTypes,
+      };
+  }
+}
+
+function levelLabel(level: GenerateLevel): string {
+  // Only the first word fits in a chip ("Primary School (Grades 1-6)" -> "Primary").
+  return i18n.t(`enums.levels.${level}`).split(" ")[0];
+}
 
 export default function GenerateScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated, user } = useAuth();
-  const { id: sourceId, type = "summary" } = useLocalSearchParams<{
-    id: string;
-    type?: GenerateType;
-  }>();
+  const params = useLocalSearchParams<{ id: string; type?: string }>();
+  const sourceId = params.id;
+  const type: MaterialType = isMaterialType(params.type) ? params.type : "summary";
   const [source, setSource] = useState<Source | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [options, setOptions] = useState<GenerateOptions>(() => ({
+    language: user?.preferences?.contentLanguage ?? "auto",
+    level: user?.preferences?.level ?? "general",
+    pageRange: { from: "", to: "" },
+    length: "medium",
+    count: 15,
+    quizCount: 10,
+    difficulty: "mixed",
+    questionTypes: [...QUESTION_TYPES],
+  }));
 
   // Poll the generation job (1.5 s, backing off to 4 s after 30 s).
   const { job, isError: isJobError, error: jobQueryError, refetch: refetchJob } = useJob(jobId);
 
-  // Options state
-  const [options, setOptions] = useState({
-    language: (user?.preferences?.contentLanguage || "auto") as "auto" | "th" | "en",
-    level: (user?.preferences?.level || "general") as any,
-    pageRange: { from: "", to: "" } as { from: string; to: string },
-    // Summary
-    length: "medium" as "short" | "medium" | "detailed",
-    // Flashcards
-    count: 15,
-    // Quiz
-    quizCount: 10,
-    difficulty: "mixed" as "easy" | "medium" | "hard" | "mixed",
-    questionTypes: ["multiple_choice", "true_false", "short_answer"] as Array<
-      "multiple_choice" | "true_false" | "short_answer"
-    >,
-  });
-
   useEffect(() => {
-    // Fetch source info
+    let cancelled = false;
+    setLoading(true);
     getSource(sourceId)
-      .then(setSource)
+      .then((result) => {
+        if (!cancelled) setSource(result);
+      })
+      // The source card is informational; generation still works without it.
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [sourceId]);
 
   const updateOption = useCallback(
-    <K extends keyof typeof options>(key: K, value: (typeof options)[K]) => {
+    <K extends keyof GenerateOptions>(key: K, value: GenerateOptions[K]) => {
       haptics.light();
       setOptions((prev) => ({ ...prev, [key]: value }));
     },
     [],
   );
 
+  const toggleQuestionType = useCallback((questionType: QuestionType) => {
+    haptics.light();
+    setOptions((prev) => {
+      const selected = prev.questionTypes.includes(questionType);
+      // A quiz needs at least one question type.
+      if (selected && prev.questionTypes.length === 1) return prev;
+      return {
+        ...prev,
+        questionTypes: selected
+          ? prev.questionTypes.filter((t) => t !== questionType)
+          : [...prev.questionTypes, questionType],
+      };
+    });
+  }, []);
+
   const handleGenerate = useCallback(async () => {
     if (generating) return;
     haptics.medium();
     setGenerating(true);
     setError(null);
-
     try {
-      const idempotencyKey = generateUuid();
-      const pageRange =
-        options.pageRange.from && options.pageRange.to
-          ? {
-              from: Number.parseInt(options.pageRange.from, 10),
-              to: Number.parseInt(options.pageRange.to, 10),
-            }
-          : null;
-
-      const materialOptions: any = {
-        language: options.language,
-        level: options.level,
-        pageRange,
-      };
-
-      if (type === "summary") {
-        materialOptions.length = options.length;
-      } else if (type === "flashcards") {
-        materialOptions.count = options.count;
-      } else if (type === "quiz") {
-        materialOptions.count = options.quizCount;
-        materialOptions.difficulty = options.difficulty;
-        materialOptions.questionTypes = options.questionTypes;
-      }
-
       const res = await createMaterial({
         type,
         sourceId,
-        options: materialOptions,
-        idempotencyKey,
+        options: buildMaterialOptions(type, options),
+        idempotencyKey: generateUuid(),
       });
-
       setJobId(res.job.id);
-    } catch (err: any) {
+    } catch (err) {
       setGenerating(false);
       setError(err);
       haptics.error();
@@ -121,7 +187,7 @@ export default function GenerateScreen() {
   // React to the polled job: open the material when it is ready, otherwise
   // surface the failure (the material id only exists once the job succeeded).
   useEffect(() => {
-    if (!job) return;
+    if (!job || job.id !== jobId) return;
 
     if (job.status === "succeeded") {
       const materialId = job.result?.materialId;
@@ -144,7 +210,7 @@ export default function GenerateScreen() {
       );
       haptics.error();
     }
-  }, [job]);
+  }, [job, jobId]);
 
   if (!isAuthenticated) return null;
 
@@ -159,11 +225,51 @@ export default function GenerateScreen() {
     );
   }
 
-  const typeLabels = {
-    summary: i18n.t("material.summaryTitle"),
-    flashcards: i18n.t("material.flashcardsTitle"),
-    quiz: i18n.t("material.quizTitle"),
-  };
+  const renderChip = (key: string, label: string, selected: boolean, onPress: () => void) => (
+    <TouchableOpacity
+      key={key}
+      style={[styles.chip, selected ? styles.chipActive : styles.chipInactive]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+    >
+      <Text
+        style={[
+          styles.chipText,
+          { color: selected ? theme.colors.surface : theme.colors.onSurface },
+        ]}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  const renderCountBar = (value: number, min: number, max: number) => (
+    <View style={styles.sliderContainer}>
+      <View style={styles.sliderLabel}>
+        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>{min}</Text>
+        <Text style={[{ color: theme.colors.onSurface }, styles.sliderValue]}>{value}</Text>
+        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>{max}</Text>
+      </View>
+      <View
+        style={{
+          height: 4,
+          backgroundColor: theme.colors.outlineVariant,
+          borderRadius: 2,
+          marginBottom: 8,
+        }}
+      >
+        <View
+          style={{
+            height: "100%",
+            width: `${((value - min) / (max - min)) * 100}%`,
+            backgroundColor: theme.colors.primary,
+            borderRadius: 2,
+          }}
+        />
+      </View>
+    </View>
+  );
 
   return (
     <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
@@ -195,46 +301,26 @@ export default function GenerateScreen() {
                 {source.title}
               </Text>
               <Text style={[{ color: theme.colors.onSurface }, styles.sourceMeta]}>
-                {source.pageCount} {i18n.t("source.pagesCount", { count: source.pageCount })} •{" "}
+                {i18n.t("source.pagesCount", { count: source.pageCount })} •{" "}
                 {i18n.t(`enums.sourceKinds.${source.kind}`)}
               </Text>
             </View>
           </View>
         )}
 
-        {/* Common Options */}
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
             {i18n.t("generate.language")}
           </Text>
           <View style={styles.chipRow}>
-            {["auto", "th", "en"].map((lang) => (
-              <TouchableOpacity
-                key={lang}
-                style={[
-                  styles.chip,
-                  options.language === lang ? styles.chipActive : styles.chipInactive,
-                ]}
-                onPress={() => updateOption("language", lang as any)}
-              >
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    styles.chipText,
-                    {
-                      color:
-                        options.language === lang ? theme.colors.surface : theme.colors.onSurface,
-                    },
-                  ]}
-                >
-                  {lang === "auto"
-                    ? i18n.t("enums.contentLanguages.auto")
-                    : lang === "th"
-                      ? "Thai"
-                      : "English"}
-                </Text>
-              </TouchableOpacity>
-            ))}
+            {LANGUAGES.map((language) =>
+              renderChip(
+                language,
+                i18n.t(`enums.contentLanguages.${language}`),
+                options.language === language,
+                () => updateOption("language", language),
+              ),
+            )}
           </View>
         </View>
 
@@ -243,29 +329,9 @@ export default function GenerateScreen() {
             {i18n.t("generate.level")}
           </Text>
           <View style={styles.chipRow}>
-            {["primary", "lower_secondary", "upper_secondary", "university", "general", "auto"].map(
-              (level) => (
-                <TouchableOpacity
-                  key={level}
-                  style={[
-                    styles.chip,
-                    options.level === level ? styles.chipActive : styles.chipInactive,
-                  ]}
-                  onPress={() => updateOption("level", level)}
-                >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      styles.chipText,
-                      {
-                        color:
-                          options.level === level ? theme.colors.surface : theme.colors.onSurface,
-                      },
-                    ]}
-                  >
-                    {i18n.t(`enums.levels.${level}`).split(" ")[0]}
-                  </Text>
-                </TouchableOpacity>
+            {LEVELS.map((level) =>
+              renderChip(level, levelLabel(level), options.level === level, () =>
+                updateOption("level", level),
               ),
             )}
           </View>
@@ -281,8 +347,8 @@ export default function GenerateScreen() {
                 style={[{ color: theme.colors.onSurface }, styles.rangeInput]}
                 placeholder={i18n.t("generate.pageFrom")}
                 value={options.pageRange.from}
-                onChangeText={(v: string) =>
-                  updateOption("pageRange", { ...options.pageRange, from: v })
+                onChangeText={(from: string) =>
+                  setOptions((prev) => ({ ...prev, pageRange: { ...prev.pageRange, from } }))
                 }
                 keyboardType="numeric"
                 placeholderTextColor={theme.colors.onSurfaceVariant}
@@ -292,8 +358,8 @@ export default function GenerateScreen() {
                 style={[{ color: theme.colors.onSurface }, styles.rangeInput]}
                 placeholder={i18n.t("generate.pageTo")}
                 value={options.pageRange.to}
-                onChangeText={(v: string) =>
-                  updateOption("pageRange", { ...options.pageRange, to: v })
+                onChangeText={(to: string) =>
+                  setOptions((prev) => ({ ...prev, pageRange: { ...prev.pageRange, to } }))
                 }
                 keyboardType="numeric"
                 placeholderTextColor={theme.colors.onSurfaceVariant}
@@ -302,36 +368,20 @@ export default function GenerateScreen() {
           </View>
         )}
 
-        {/* Type-specific Options */}
         {type === "summary" && (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("generate.summaryLength")}
             </Text>
             <View style={styles.chipRow}>
-              {["short", "medium", "detailed"].map((len) => (
-                <TouchableOpacity
-                  key={len}
-                  style={[
-                    styles.chip,
-                    options.length === len ? styles.chipActive : styles.chipInactive,
-                  ]}
-                  onPress={() => updateOption("length", len as any)}
-                >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      styles.chipText,
-                      {
-                        color:
-                          options.length === len ? theme.colors.surface : theme.colors.onSurface,
-                      },
-                    ]}
-                  >
-                    {i18n.t(`generate.length${len.charAt(0).toUpperCase() + len.slice(1)}`)}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {SUMMARY_LENGTHS.map((length) =>
+                renderChip(
+                  length,
+                  i18n.t(SUMMARY_LENGTH_KEYS[length]),
+                  options.length === length,
+                  () => updateOption("length", length),
+                ),
+              )}
             </View>
           </View>
         )}
@@ -341,55 +391,13 @@ export default function GenerateScreen() {
             <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
               {i18n.t("generate.flashcardCount", { count: options.count })}
             </Text>
-            <View style={styles.sliderContainer}>
-              <View style={styles.sliderLabel}>
-                <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>5</Text>
-                <Text style={[{ color: theme.colors.onSurface }, styles.sliderValue]}>
-                  {options.count}
-                </Text>
-                <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>50</Text>
-              </View>
-              <View
-                style={{
-                  height: 4,
-                  backgroundColor: theme.colors.outlineVariant,
-                  borderRadius: 2,
-                  marginBottom: 8,
-                }}
-              >
-                <View
-                  style={{
-                    height: "100%",
-                    width: `${((options.count - 5) / 45) * 100}%`,
-                    backgroundColor: theme.colors.primary,
-                    borderRadius: 2,
-                  }}
-                />
-              </View>
-            </View>
+            {renderCountBar(options.count, 5, 50)}
             <View style={styles.chipRow}>
-              {[5, 10, 15, 20, 25, 30, 40, 50].map((c) => (
-                <TouchableOpacity
-                  key={c}
-                  style={[
-                    styles.chip,
-                    options.count === c ? styles.chipActive : styles.chipInactive,
-                  ]}
-                  onPress={() => updateOption("count", c)}
-                >
-                  <Text
-                    style={[
-                      { color: theme.colors.onSurface },
-                      styles.chipText,
-                      {
-                        color: options.count === c ? theme.colors.surface : theme.colors.onSurface,
-                      },
-                    ]}
-                  >
-                    {c}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+              {FLASHCARD_COUNTS.map((count) =>
+                renderChip(String(count), String(count), options.count === count, () =>
+                  updateOption("count", count),
+                ),
+              )}
             </View>
           </View>
         )}
@@ -400,32 +408,7 @@ export default function GenerateScreen() {
               <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
                 {i18n.t("generate.quizCount", { count: options.quizCount })}
               </Text>
-              <View style={styles.sliderContainer}>
-                <View style={styles.sliderLabel}>
-                  <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>3</Text>
-                  <Text style={[{ color: theme.colors.onSurface }, styles.sliderValue]}>
-                    {options.quizCount}
-                  </Text>
-                  <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>30</Text>
-                </View>
-                <View
-                  style={{
-                    height: 4,
-                    backgroundColor: theme.colors.outlineVariant,
-                    borderRadius: 2,
-                    marginBottom: 8,
-                  }}
-                >
-                  <View
-                    style={{
-                      height: "100%",
-                      width: `${((options.quizCount - 3) / 27) * 100}%`,
-                      backgroundColor: theme.colors.primary,
-                      borderRadius: 2,
-                    }}
-                  />
-                </View>
-              </View>
+              {renderCountBar(options.quizCount, 3, 30)}
             </View>
 
             <View style={styles.section}>
@@ -433,31 +416,14 @@ export default function GenerateScreen() {
                 {i18n.t("generate.difficulty")}
               </Text>
               <View style={styles.chipRow}>
-                {["easy", "medium", "hard", "mixed"].map((d) => (
-                  <TouchableOpacity
-                    key={d}
-                    style={[
-                      styles.chip,
-                      options.difficulty === d ? styles.chipActive : styles.chipInactive,
-                    ]}
-                    onPress={() => updateOption("difficulty", d as any)}
-                  >
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        styles.chipText,
-                        {
-                          color:
-                            options.difficulty === d
-                              ? theme.colors.surface
-                              : theme.colors.onSurface,
-                        },
-                      ]}
-                    >
-                      {i18n.t(`enums.difficulties.${d}`)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {DIFFICULTIES.map((difficulty) =>
+                  renderChip(
+                    difficulty,
+                    i18n.t(`enums.difficulties.${difficulty}`),
+                    options.difficulty === difficulty,
+                    () => updateOption("difficulty", difficulty),
+                  ),
+                )}
               </View>
             </View>
 
@@ -466,39 +432,14 @@ export default function GenerateScreen() {
                 {i18n.t("generate.questionTypes")}
               </Text>
               <View style={styles.chipRow}>
-                {["multiple_choice", "true_false", "short_answer"].map((qt) => (
-                  <TouchableOpacity
-                    key={qt}
-                    style={[
-                      styles.chip,
-                      options.questionTypes.includes(qt as any)
-                        ? styles.chipActive
-                        : styles.chipInactive,
-                    ]}
-                    onPress={() =>
-                      updateOption(
-                        "questionTypes",
-                        options.questionTypes.includes(qt as any)
-                          ? options.questionTypes.filter((t) => t !== qt)
-                          : [...options.questionTypes, qt as any],
-                      )
-                    }
-                  >
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        styles.chipText,
-                        {
-                          color: options.questionTypes.includes(qt as any)
-                            ? theme.colors.surface
-                            : theme.colors.onSurface,
-                        },
-                      ]}
-                    >
-                      {i18n.t(`enums.questionTypes.${qt}`)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                {QUESTION_TYPES.map((questionType) =>
+                  renderChip(
+                    questionType,
+                    i18n.t(`enums.questionTypes.${questionType}`),
+                    options.questionTypes.includes(questionType),
+                    () => toggleQuestionType(questionType),
+                  ),
+                )}
               </View>
             </View>
           </>
@@ -510,11 +451,7 @@ export default function GenerateScreen() {
 
         <PrimaryButton
           label={generating ? i18n.t("generate.inProgressTitle") : i18n.t("generate.submit")}
-          style={
-            [styles.generateButton, generating ? styles.generateButtonDisabled : null].filter(
-              Boolean,
-            ) as any
-          }
+          style={{ ...styles.generateButton, ...(generating && styles.generateButtonDisabled) }}
           onPress={handleGenerate}
           disabled={generating}
           loading={generating}
@@ -526,15 +463,7 @@ export default function GenerateScreen() {
       {generating && jobId && (
         <View style={styles.generatingOverlay}>
           {isJobError ? (
-            <ErrorState
-              error={jobQueryError}
-              message={
-                (jobQueryError as any)?.getLocalizedMessage?.() ?? i18n.t("errors.GENERIC_FALLBACK")
-              }
-              onRetry={() => {
-                refetchJob();
-              }}
-            />
+            <ErrorState error={jobQueryError} onRetry={() => void refetchJob()} />
           ) : (
             <>
               <ProgressSteps
@@ -544,9 +473,6 @@ export default function GenerateScreen() {
                 type="generate"
               />
               <Text style={[{ color: theme.colors.onSurface }, styles.generatingTitle]}>
-                {i18n.t("generate.inProgressTitle")}
-              </Text>
-              <Text style={[{ color: theme.colors.onSurface }, styles.generatingSubtitle]}>
                 {i18n.t("generate.inProgressTitle")}
               </Text>
             </>

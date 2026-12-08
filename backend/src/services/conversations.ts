@@ -9,6 +9,7 @@ import { AppError } from "../lib/errors.ts";
 import { generateId } from "../lib/ids.ts";
 import { type ChunkItem, rankChunksBM25 } from "../processing/retrieval.ts";
 import { checkAndIncrementChatQuota } from "./quota.ts";
+import { pageLimit, parseDateCursor } from "./serializers.ts";
 
 export class ConversationService {
   public async createConversation(userId: string, title?: string, sourceId?: string | null) {
@@ -78,14 +79,14 @@ export class ConversationService {
     cursor?: string;
   }) {
     const db = getDb();
-    const limit = Math.min(Math.max(params.limit || 20, 1), 50);
+    const limit = pageLimit(params.limit);
 
     const conditions = [eq(schema.conversations.userId, params.userId)];
     if (params.sourceId) {
       conditions.push(eq(schema.conversations.sourceId, params.sourceId));
     }
     if (params.cursor) {
-      conditions.push(lt(schema.conversations.updatedAt, new Date(params.cursor)));
+      conditions.push(lt(schema.conversations.updatedAt, parseDateCursor(params.cursor)));
     }
 
     const convs = await db
@@ -97,8 +98,8 @@ export class ConversationService {
 
     let nextCursor: string | null = null;
     if (convs.length > limit) {
-      const nextItem = convs.pop()!;
-      nextCursor = nextItem.updatedAt.toISOString();
+      convs.pop();
+      nextCursor = convs[convs.length - 1].updatedAt.toISOString();
     }
 
     // Attach lastMessagePreview
@@ -126,9 +127,9 @@ export class ConversationService {
   }
 
   public async deleteConversation(userId: string, id: string) {
-    const db = getDb();
     await this.getConversation(userId, id); // Verify ownership
-    await db.delete(schema.conversations).where(eq(schema.conversations.id, id));
+    // Messages cascade with the conversation.
+    await getDb().delete(schema.conversations).where(eq(schema.conversations.id, id));
   }
 
   public async listMessages(params: {
@@ -141,11 +142,11 @@ export class ConversationService {
     await this.getConversation(userId, conversationId); // Verify ownership
 
     const db = getDb();
-    const limit = Math.min(Math.max(params.limit || 20, 1), 50);
+    const limit = pageLimit(params.limit);
     const conditions = [eq(schema.messages.conversationId, conversationId)];
 
     if (params.cursor) {
-      conditions.push(lt(schema.messages.createdAt, new Date(params.cursor)));
+      conditions.push(lt(schema.messages.createdAt, parseDateCursor(params.cursor)));
     }
 
     const msgs = await db
@@ -157,8 +158,8 @@ export class ConversationService {
 
     let nextCursor: string | null = null;
     if (msgs.length > limit) {
-      const nextItem = msgs.pop()!;
-      nextCursor = nextItem.createdAt.toISOString();
+      msgs.pop();
+      nextCursor = msgs[msgs.length - 1].createdAt.toISOString();
     }
 
     const items = msgs.map((m) => ({
@@ -214,7 +215,7 @@ export class ConversationService {
           .select()
           .from(schema.sourceChunks)
           .where(eq(schema.sourceChunks.sourceId, conv.sourceId))
-          .orderBy(schema.sourceChunks.idx);
+          .orderBy(asc(schema.sourceChunks.idx));
 
         const allChunks: ChunkItem[] = rawChunks.map((c) => ({
           id: `c${c.idx}`,

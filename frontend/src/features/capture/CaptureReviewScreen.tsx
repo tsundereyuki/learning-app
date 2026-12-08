@@ -7,25 +7,42 @@ import { haptics } from "@/lib/haptics";
 import { prepareImagesForUpload } from "@/lib/imageUtils";
 import { generateUuid } from "@/lib/uuid";
 import { createStyles } from "./CaptureReviewScreen.styles";
+import { discardCapturedPhoto } from "./captureEvents";
 
 import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Image, ScrollView, TouchableOpacity, View } from "react-native";
+import {
+  Alert,
+  Image,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-type Photo = {
-  uri: string;
-  index: number;
-};
+function parsePhotos(param: string | undefined): string[] {
+  if (!param) return [];
+  try {
+    const parsed: unknown = JSON.parse(param);
+    return Array.isArray(parsed)
+      ? parsed.filter((uri): uri is string => typeof uri === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function CaptureReviewScreen() {
   const { photos: photosParam } = useLocalSearchParams<{ photos?: string }>();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [photos, setPhotos] = useState<string[]>(() => parsePhotos(photosParam));
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [pageWidth, setPageWidth] = useState(0);
   const [title, setTitle] = useState("");
   const [languageHint, setLanguageHint] = useState<"th" | "en" | "">("");
   const [uploading, setUploading] = useState(false);
@@ -33,30 +50,30 @@ export default function CaptureReviewScreen() {
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    try {
-      if (photosParam) {
-        const parsed = JSON.parse(photosParam);
-        setPhotos(parsed.map((uri: string, index: number) => ({ uri, index })));
-      }
-    } catch {
-      // Ignore
-    }
+    setPhotos(parsePhotos(photosParam));
+    setCurrentIndex(0);
   }, [photosParam]);
 
   const handleAddPage = useCallback(() => {
     router.back();
   }, []);
 
+  // Drop the visible page (also from the camera screen's list) and go back to retake it.
   const handleRetake = useCallback(() => {
-    if (photos.length === 0) return;
-    const newPhotos = [...photos];
-    newPhotos.splice(currentIndex, 1);
-    setPhotos(newPhotos);
-    if (currentIndex >= newPhotos.length && newPhotos.length > 0) {
-      setCurrentIndex(newPhotos.length - 1);
-    }
+    const uri = photos[currentIndex];
+    if (!uri) return;
+    discardCapturedPhoto(uri);
     router.back();
   }, [photos, currentIndex]);
+
+  const handlePageScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (pageWidth <= 0) return;
+      const index = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
+      setCurrentIndex(Math.min(Math.max(index, 0), photos.length - 1));
+    },
+    [pageWidth, photos.length],
+  );
 
   const handleUpload = useCallback(async () => {
     if (photos.length === 0 || uploading) return;
@@ -67,7 +84,7 @@ export default function CaptureReviewScreen() {
 
     try {
       const idempotencyKey = generateUuid();
-      const preparedFiles = await prepareImagesForUpload(photos.map((p) => p.uri));
+      const preparedFiles = await prepareImagesForUpload(photos);
 
       const res = await createSource({
         files: preparedFiles,
@@ -85,7 +102,7 @@ export default function CaptureReviewScreen() {
 
       haptics.success();
       router.push(`/source/${res.source.id}`);
-    } catch (err: any) {
+    } catch (err) {
       setUploading(false);
       setError(err);
       haptics.error();
@@ -107,22 +124,26 @@ export default function CaptureReviewScreen() {
     }
   }, [photos.length]);
 
+  const header = (
+    <View style={styles.header}>
+      <TouchableOpacity
+        style={styles.closeButton}
+        onPress={handleClose}
+        accessibilityLabel={i18n.t("common.close")}
+      >
+        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
+      </TouchableOpacity>
+      <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
+        {i18n.t("review.title")}
+      </Text>
+      <View style={{ width: 40 }} />
+    </View>
+  );
+
   if (photos.length === 0) {
     return (
       <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={handleClose}
-            accessibilityLabel={i18n.t("common.close")}
-          >
-            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-          </TouchableOpacity>
-          <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-            {i18n.t("review.title")}
-          </Text>
-          <View style={{ width: 40 }} />
-        </View>
+        {header}
         <View
           style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 32 }}
         >
@@ -138,19 +159,7 @@ export default function CaptureReviewScreen() {
 
   return (
     <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={handleClose}
-          accessibilityLabel={i18n.t("common.close")}
-        >
-          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-        </TouchableOpacity>
-        <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-          {i18n.t("review.title")}
-        </Text>
-        <View style={{ width: 40 }} />
-      </View>
+      {header}
 
       <View style={styles.content}>
         <ScrollView
@@ -158,18 +167,20 @@ export default function CaptureReviewScreen() {
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           style={styles.photoPager}
+          onLayout={(event) => setPageWidth(event.nativeEvent.layout.width)}
+          onMomentumScrollEnd={handlePageScroll}
         >
-          {photos.map((photo, index) => (
-            <View key={photo.uri} style={styles.photoPage}>
-              <Image source={{ uri: photo.uri }} style={styles.photoImage} resizeMode="contain" />
+          {photos.map((uri) => (
+            <View key={uri} style={[styles.photoPage, pageWidth > 0 && { width: pageWidth }]}>
+              <Image source={{ uri }} style={styles.photoImage} resizeMode="contain" />
             </View>
           ))}
         </ScrollView>
 
         <View style={styles.pageIndicator}>
-          {photos.map((photo, index) => (
+          {photos.map((uri, index) => (
             <View
-              key={`photo-${photo.uri}`}
+              key={`photo-${uri}`}
               style={[styles.pageDot, index === currentIndex && styles.pageDotActive]}
             />
           ))}
@@ -281,11 +292,7 @@ export default function CaptureReviewScreen() {
 
           <PrimaryButton
             label={uploading ? i18n.t("review.uploading") : i18n.t("review.submit")}
-            style={
-              [styles.uploadButton, uploading ? styles.uploadButtonDisabled : null].filter(
-                Boolean,
-              ) as any
-            }
+            style={{ ...styles.uploadButton, ...(uploading && styles.uploadButtonDisabled) }}
             onPress={handleUpload}
             disabled={uploading || photos.length === 0}
             loading={uploading}

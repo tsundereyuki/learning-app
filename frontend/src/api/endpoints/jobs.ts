@@ -7,9 +7,7 @@ export async function getJob(id: string): Promise<Job> {
 }
 
 export async function getActiveJobs(): Promise<{ items: Job[] }> {
-  const response = await apiClient.get<{ items: Job[] }>("/jobs", {
-    params: { active: true },
-  });
+  const response = await apiClient.get<{ items: Job[] }>("/jobs", { params: { active: true } });
   return response.data;
 }
 

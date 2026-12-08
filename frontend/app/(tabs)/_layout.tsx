@@ -1,10 +1,11 @@
+import "@/i18n";
 import { GlassSurface } from "@/components/ui/GlassSurface";
-import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import type React from "react";
+import { useTranslation } from "react-i18next";
 import { type ColorValue, Platform, StyleSheet, View } from "react-native";
 import { useTheme } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -53,6 +54,8 @@ export default function TabsLayout() {
 
 function IOSNativeTabs() {
   const theme = useTheme();
+  // Subscribing to i18n re-renders the labels when the UI language changes.
+  const { t } = useTranslation();
 
   return (
     <NativeTabs
@@ -78,14 +81,14 @@ function IOSNativeTabs() {
     >
       <NativeTabs.Trigger name="home">
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} />
-        <NativeTabs.Trigger.Label>{i18n.t("navigation.home")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t("navigation.home")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="library">
         <NativeTabs.Trigger.Icon
           sf={{ default: "books.vertical", selected: "books.vertical.fill" }}
         />
-        <NativeTabs.Trigger.Label>{i18n.t("navigation.library")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t("navigation.library")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="chat">
@@ -95,17 +98,17 @@ function IOSNativeTabs() {
             selected: "bubble.left.and.bubble.right.fill",
           }}
         />
-        <NativeTabs.Trigger.Label>{i18n.t("navigation.chat")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t("navigation.chat")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="history">
         <NativeTabs.Trigger.Icon sf="clock.arrow.circlepath" />
-        <NativeTabs.Trigger.Label>{i18n.t("navigation.history")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t("navigation.history")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} />
-        <NativeTabs.Trigger.Label>{i18n.t("navigation.settings")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t("navigation.settings")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="index" hidden />
@@ -115,6 +118,7 @@ function IOSNativeTabs() {
 
 function MaterialTabs() {
   const theme = useTheme();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const safeBottom = Math.max(insets.bottom, 6);
 
@@ -149,7 +153,7 @@ function MaterialTabs() {
       <Tabs.Screen
         name="home"
         options={{
-          title: i18n.t("navigation.home"),
+          title: t("navigation.home"),
           tabBarIcon: ({ focused, color }) => (
             <TabIcon
               focused={focused}
@@ -163,7 +167,7 @@ function MaterialTabs() {
       <Tabs.Screen
         name="library"
         options={{
-          title: i18n.t("navigation.library"),
+          title: t("navigation.library"),
           tabBarIcon: ({ focused, color }) => (
             <TabIcon
               focused={focused}
@@ -177,7 +181,7 @@ function MaterialTabs() {
       <Tabs.Screen
         name="chat"
         options={{
-          title: i18n.t("navigation.chat"),
+          title: t("navigation.chat"),
           tabBarIcon: ({ focused, color }) => (
             <TabIcon
               focused={focused}
@@ -191,7 +195,7 @@ function MaterialTabs() {
       <Tabs.Screen
         name="history"
         options={{
-          title: i18n.t("navigation.history"),
+          title: t("navigation.history"),
           tabBarIcon: ({ focused, color }) => (
             <TabIcon
               focused={focused}
@@ -205,7 +209,7 @@ function MaterialTabs() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: i18n.t("navigation.settings"),
+          title: t("navigation.settings"),
           tabBarIcon: ({ focused, color }) => (
             <TabIcon focused={focused} color={color} activeIcon="cog" inactiveIcon="cog-outline" />
           ),
