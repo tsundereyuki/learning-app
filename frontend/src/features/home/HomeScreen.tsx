@@ -1,5 +1,5 @@
 import { getHome } from "@/api/endpoints/home";
-import type { Job, MaterialSummary, Source } from "@/api/types";
+import type { HomeResponse, Job } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { Text } from "@/components/ui/Typography";
@@ -8,12 +8,14 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 
 import { ProgressSteps } from "@/components/ui/ProgressSteps";
+import { materialTypeIcon } from "@/features/materials/materialDisplay";
+import { sourceKindIcon, sourceStatusColors } from "@/features/sources/sourceDisplay";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { getJobTarget } from "@/lib/jobNavigation";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
@@ -22,33 +24,23 @@ import { RefreshControl, ScrollView, TouchableOpacity, View } from "react-native
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { createStyles } from "./HomeScreen.styles";
 
-const MATERIAL_ICONS: Record<string, string> = {
-  summary: "📄",
-  flashcards: "🃏",
-  quiz: "❓",
-};
+/** Active jobs on the home screen are refreshed at this interval. */
+const ACTIVE_JOB_POLL_MS = 4000;
 
-const createSTATUS_COLORS = (theme: AppTheme): Record<string, { bg: string; text: string }> => ({
-  ready: { bg: theme.colors.successContainer, text: theme.colors.onSuccessContainer },
-  partial: { bg: theme.colors.warningContainer, text: theme.colors.onWarningContainer },
-  failed: { bg: theme.colors.errorContainer, text: theme.colors.onErrorContainer },
-  processing: { bg: theme.colors.infoContainer, text: theme.colors.onInfoContainer },
-  queued: { bg: theme.colors.surfaceVariant, text: theme.colors.onSurfaceVariant },
-});
+const JOB_TITLE_KEYS: Record<Job["type"], string> = {
+  source_processing: "source.processingTitle",
+  generate_summary: "material.summaryTitle",
+  generate_flashcards: "material.flashcardsTitle",
+  generate_quiz: "material.quizTitle",
+};
 
 export default function HomeScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
-  const STATUS_COLORS = createSTATUS_COLORS(theme);
   const insets = useSafeAreaInsets();
   const { user, hasConsent, isAuthenticated } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
-  const [homeData, setHomeData] = useState<{
-    stats: any;
-    activeJobs: Job[];
-    recentSources: Source[];
-    recentMaterials: MaterialSummary[];
-  } | null>(null);
+  const [homeData, setHomeData] = useState<HomeResponse | null>(null);
   const [error, setError] = useState<unknown>(null);
 
   const fetchData = useCallback(async () => {
@@ -56,7 +48,7 @@ export default function HomeScreen() {
       const homeRes = await getHome();
       setHomeData(homeRes);
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     } finally {
       setRefreshing(false);
@@ -65,23 +57,29 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      fetchData();
-      const timer = setInterval(fetchData, 4000);
-      return () => clearInterval(timer);
+      void fetchData();
     }, [fetchData]),
+  );
+
+  // Only poll while there is job progress to show; new jobs are always started
+  // from another screen, so the focus refresh above picks them up.
+  const hasActiveJobs = (homeData?.activeJobs.length ?? 0) > 0;
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasActiveJobs) return;
+      const timer = setInterval(() => void fetchData(), ACTIVE_JOB_POLL_MS);
+      return () => clearInterval(timer);
+    }, [hasActiveJobs, fetchData]),
   );
 
   const onRefresh = useCallback(() => {
     haptics.light();
     setRefreshing(true);
-    fetchData();
+    void fetchData();
   }, [fetchData]);
 
   const getStatusColors = (status: string) => {
-    const colors = STATUS_COLORS[status] || {
-      bg: theme.colors.surfaceVariant,
-      text: theme.colors.onSurfaceVariant,
-    };
+    const colors = sourceStatusColors(theme, status);
     return { backgroundColor: colors.bg, color: colors.text };
   };
 
@@ -205,13 +203,7 @@ export default function HomeScreen() {
             >
               <View style={styles.jobHeader}>
                 <Text style={[styles.jobTitle, { color: theme.colors.onSurface }]}>
-                  {job.type === "source_processing"
-                    ? i18n.t("source.processingTitle")
-                    : job.type === "generate_summary"
-                      ? i18n.t("material.summaryTitle")
-                      : job.type === "generate_flashcards"
-                        ? i18n.t("material.flashcardsTitle")
-                        : i18n.t("material.quizTitle")}
+                  {i18n.t(JOB_TITLE_KEYS[job.type] ?? "material.quizTitle")}
                 </Text>
                 <Text
                   style={[
@@ -261,13 +253,7 @@ export default function HomeScreen() {
             >
               <View style={[styles.sourceIcon, { backgroundColor: theme.colors.primaryContainer }]}>
                 <Text style={[{ color: theme.colors.onSurface }, { fontSize: 22 }]}>
-                  {source.kind === "images"
-                    ? "📷"
-                    : source.kind === "pdf"
-                      ? "📄"
-                      : source.kind === "docx"
-                        ? "📝"
-                        : "📄"}
+                  {sourceKindIcon(source.kind)}
                 </Text>
               </View>
               <View style={styles.sourceInfo}>
@@ -282,7 +268,7 @@ export default function HomeScreen() {
                     {formatDate(source.createdAt, i18n.language as "th" | "en")}
                   </Text>
                   <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                    {source.pageCount} {i18n.t("source.pagesCount", { count: source.pageCount })}
+                    {i18n.t("source.pagesCount", { count: source.pageCount })}
                   </Text>
                 </View>
               </View>
@@ -335,7 +321,7 @@ export default function HomeScreen() {
                 style={[styles.materialIcon, { backgroundColor: `${theme.colors.secondary}20` }]}
               >
                 <Text style={[{ color: theme.colors.onSurface }, { fontSize: 22 }]}>
-                  {MATERIAL_ICONS[material.type]}
+                  {materialTypeIcon(material.type)}
                 </Text>
               </View>
               <View style={styles.materialInfo}>
@@ -350,7 +336,6 @@ export default function HomeScreen() {
                     {i18n.t(`enums.materialTypes.${material.type}`)}
                   </Text>
                   <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                    {material.itemCount}{" "}
                     {i18n.t(
                       material.type === "flashcards"
                         ? "material.cardsCount"

@@ -270,23 +270,6 @@ export interface MetaResponse {
   consentVersion: string;
 }
 
-export interface HealthResponse {
-  status: "ok";
-  version: string;
-  uptimeSec: number;
-}
-
-export interface ReadyResponse {
-  status: "ready" | "not_ready";
-  checks: {
-    database: "ok" | "fail";
-    storage: "ok" | "fail";
-    migrations: "ok" | "fail";
-    nemotron: "configured" | "not_configured";
-    gemini: "configured" | "not_configured";
-  };
-}
-
 export interface PaginatedResult<T> {
   items: T[];
   nextCursor: string | null;

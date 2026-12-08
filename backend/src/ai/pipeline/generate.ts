@@ -1,3 +1,4 @@
+import type { TSchema } from "@sinclair/typebox";
 import { env } from "../../config/env.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ChunkItem } from "../../processing/retrieval.ts";
@@ -18,9 +19,11 @@ import {
   postprocessSummary,
 } from "./postprocess.ts";
 
+export type MaterialType = "summary" | "flashcards" | "quiz";
+type MaterialContent = SummaryContent | FlashcardsContent | QuizContent;
+
 export interface GenerateMaterialOptions {
-  type: "summary" | "flashcards" | "quiz";
-  sourceId: string;
+  type: MaterialType;
   sourceTitle: string;
   sourceLanguage: string;
   options: {
@@ -41,7 +44,7 @@ export interface GenerateMaterialOptions {
 
 export interface GeneratedMaterialResult {
   title: string;
-  content: SummaryContent | FlashcardsContent | QuizContent;
+  content: MaterialContent;
   options: Record<string, any>;
   generatedBy: {
     provider: "gemini" | "nemotron" | "fake";
@@ -51,6 +54,69 @@ export interface GeneratedMaterialResult {
   };
 }
 
+interface TaskSpec {
+  taskPrompt: string;
+  schema: TSchema;
+  schemaName: string;
+  postprocess: (data: any, chunksMap: Map<string, ChunkItem>) => MaterialContent;
+}
+
+function buildTaskSpec(
+  type: MaterialType,
+  options: GenerateMaterialOptions["options"],
+  language: string,
+  level: string,
+): TaskSpec {
+  switch (type) {
+    case "summary":
+      return {
+        taskPrompt: buildSummaryTaskPrompt({
+          language,
+          level,
+          length: options.length || "medium",
+        }),
+        schema: SummaryContentSchema,
+        schemaName: "SummaryContent",
+        postprocess: postprocessSummary,
+      };
+    case "flashcards": {
+      const count = options.count || 15;
+      return {
+        taskPrompt: buildFlashcardsTaskPrompt({ count, language, level }),
+        schema: FlashcardsContentSchema,
+        schemaName: "FlashcardsContent",
+        postprocess: (data, chunksMap) => postprocessFlashcards(data, chunksMap, count),
+      };
+    }
+    case "quiz": {
+      const count = options.count || 10;
+      return {
+        taskPrompt: buildQuizTaskPrompt({
+          count,
+          difficulty: options.difficulty || "mixed",
+          questionTypes: options.questionTypes || ["multiple_choice", "true_false", "short_answer"],
+          language,
+          level,
+        }),
+        schema: QuizContentSchema,
+        schemaName: "QuizContent",
+        postprocess: (data, chunksMap) => postprocessQuiz(data, chunksMap, count),
+      };
+    }
+  }
+}
+
+/** Explicit option wins; then the user's preference; then the source's language (th default). */
+function resolveLanguage(
+  requested: string | undefined,
+  preferred: string | undefined,
+  sourceLanguage: string,
+): string {
+  if (requested && requested !== "auto") return requested;
+  if (preferred && preferred !== "auto") return preferred;
+  return sourceLanguage === "en" ? "en" : "th";
+}
+
 export async function generateMaterial(
   input: GenerateMaterialOptions,
   provider: GenerationProvider,
@@ -58,139 +124,58 @@ export async function generateMaterial(
 ): Promise<GeneratedMaterialResult> {
   const { type, sourceTitle, sourceLanguage, options, chunks, userPreferences } = input;
 
-  // 1. Filter by pageRange if provided
-  let filteredChunks = chunks;
+  let selectedChunks = chunks;
   if (options.pageRange) {
     const { from, to } = options.pageRange;
-    filteredChunks = chunks.filter((c) => c.page !== null && c.page >= from && c.page <= to);
-    if (filteredChunks.length === 0) {
+    selectedChunks = chunks.filter((c) => c.page !== null && c.page >= from && c.page <= to);
+    if (selectedChunks.length === 0) {
       throw new AppError("VALIDATION_ERROR", {
         message: "No content found in the specified pageRange",
         details: { pageRange: options.pageRange },
       });
     }
   }
+  const chunksMap = new Map(selectedChunks.map((c) => [c.id, c]));
 
-  const chunksMap = new Map<string, ChunkItem>();
-  for (const c of filteredChunks) {
-    chunksMap.set(c.id, c);
-  }
+  const language = resolveLanguage(
+    options.language,
+    userPreferences.contentLanguage,
+    sourceLanguage,
+  );
+  const level =
+    options.level && options.level !== "auto" ? options.level : userPreferences.level || "general";
 
-  // 2. Resolve language and level
-  const resolvedLang =
-    options.language === "auto" || !options.language
-      ? userPreferences.contentLanguage === "auto" || !userPreferences.contentLanguage
-        ? sourceLanguage === "en"
-          ? "en"
-          : "th"
-        : userPreferences.contentLanguage
-      : options.language;
-
-  const resolvedLevel =
-    options.level === "auto" || !options.level ? userPreferences.level || "general" : options.level;
-
-  const totalChars = filteredChunks.reduce((acc, c) => acc + c.charCount, 0);
-
-  // 3. Delimit source text
   const sourceDelimited = [
-    `<<<SOURCE title="${sourceTitle}" language="${sourceLanguage}">>>`,
-    ...filteredChunks.map((c) => `[${c.id} p${c.page ?? 1}] ${c.text}`),
+    `<<<SOURCE title="${sourceTitle.replace(/"/g, "'")}" language="${sourceLanguage}">>>`,
+    ...selectedChunks.map((c) => `[${c.id} p${c.page ?? 1}] ${c.text}`),
     "<<<END SOURCE>>>",
   ].join("\n\n");
 
+  const task = buildTaskSpec(type, options, language, level);
+  const res = await provider.generateJson(
+    {
+      system: `${SYSTEM_PROMPT_V1}\n\n${task.taskPrompt}`,
+      user: sourceDelimited,
+      schema: task.schema,
+      schemaName: task.schemaName,
+    },
+    { signal },
+  );
+  const content = task.postprocess(res.data, chunksMap);
+
   const isFixture = env.AI_MODE === "fixture";
-  let modelName = isFixture ? "fixture" : env.GEMINI_MODEL || "gemini-3.8-flash";
-  let providerName: "gemini" | "nemotron" | "fake" = isFixture ? "fake" : "gemini";
-
-  let content: SummaryContent | FlashcardsContent | QuizContent;
-
-  if (type === "summary") {
-    const taskPrompt = buildSummaryTaskPrompt({
-      language: resolvedLang,
-      level: resolvedLevel,
-      length: options.length || "medium",
-    });
-
-    const res = await provider.generateJson<SummaryContent>(
-      {
-        system: `${SYSTEM_PROMPT_V1}\n\n${taskPrompt}`,
-        user: sourceDelimited,
-        schema: SummaryContentSchema,
-        schemaName: "SummaryContent",
-      },
-      { signal },
-    );
-
-    modelName = res.generation?.model ?? modelName;
-    providerName = res.generation?.provider ?? providerName;
-    content = postprocessSummary(res.data, chunksMap);
-  } else if (type === "flashcards") {
-    const count = options.count || 15;
-    const taskPrompt = buildFlashcardsTaskPrompt({
-      count,
-      language: resolvedLang,
-      level: resolvedLevel,
-    });
-
-    const res = await provider.generateJson<FlashcardsContent>(
-      {
-        system: `${SYSTEM_PROMPT_V1}\n\n${taskPrompt}`,
-        user: sourceDelimited,
-        schema: FlashcardsContentSchema,
-        schemaName: "FlashcardsContent",
-      },
-      { signal },
-    );
-
-    modelName = res.generation?.model ?? modelName;
-    providerName = res.generation?.provider ?? providerName;
-    content = postprocessFlashcards(res.data, chunksMap, count);
-  } else {
-    // quiz
-    const count = options.count || 10;
-    const difficulty = options.difficulty || "mixed";
-    const questionTypes = options.questionTypes || [
-      "multiple_choice",
-      "true_false",
-      "short_answer",
-    ];
-
-    const taskPrompt = buildQuizTaskPrompt({
-      count,
-      difficulty,
-      questionTypes,
-      language: resolvedLang,
-      level: resolvedLevel,
-    });
-
-    const res = await provider.generateJson<QuizContent>(
-      {
-        system: `${SYSTEM_PROMPT_V1}\n\n${taskPrompt}`,
-        user: sourceDelimited,
-        schema: QuizContentSchema,
-        schemaName: "QuizContent",
-      },
-      { signal },
-    );
-
-    modelName = res.generation?.model ?? modelName;
-    providerName = res.generation?.provider ?? providerName;
-    content = postprocessQuiz(res.data, chunksMap, count);
-  }
-
-  const title = buildDefaultMaterialTitle(type, sourceTitle);
+  const generation = res.generation ?? {
+    provider: isFixture ? ("fake" as const) : ("gemini" as const),
+    model: isFixture ? "fixture" : env.GEMINI_MODEL || "gemini-3.8-flash",
+  };
 
   return {
-    title,
+    title: buildDefaultMaterialTitle(type, sourceTitle),
     content,
-    options: {
-      ...options,
-      language: resolvedLang,
-      level: resolvedLevel,
-    },
+    options: { ...options, language, level },
     generatedBy: {
-      provider: providerName,
-      model: modelName,
+      provider: generation.provider,
+      model: generation.model,
       promptVersion: PROMPT_VERSION,
       mode: isFixture ? "fixture" : "live",
     },

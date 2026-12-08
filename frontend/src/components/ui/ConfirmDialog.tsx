@@ -99,7 +99,6 @@ export function ConfirmDialog({
             >
               <Text
                 style={[
-                  { color: theme.colors.onSurface },
                   styles.confirmText,
                   {
                     color: canConfirm

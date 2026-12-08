@@ -1,6 +1,6 @@
 import { getMaterial } from "@/api/endpoints/materials";
 import { getStudySession } from "@/api/endpoints/study";
-import type { StudySession, Verdict } from "@/api/types";
+import type { Material, StudySession, Verdict } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
@@ -10,44 +10,34 @@ import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { createStyles } from "./StudyResultScreen.styles";
 
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { FlatList, ScrollView, TouchableOpacity, View } from "react-native";
+import { ScrollView, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-const createVERDICT_COLORS = (theme: AppTheme): Record<Verdict, { bg: string; text: string }> => ({
-  correct: { bg: theme.colors.successContainer, text: theme.colors.onSuccessContainer },
-  partially_correct: { bg: theme.colors.warningContainer, text: theme.colors.onWarningContainer },
-  incorrect: { bg: theme.colors.errorContainer, text: theme.colors.onErrorContainer },
-});
+type SessionAnswer = Awaited<ReturnType<typeof getStudySession>>["answers"][number];
 
-const VERDICT_LABELS: Record<Verdict, string> = {
-  correct: i18n.t("enums.verdicts.correct"),
-  partially_correct: i18n.t("enums.verdicts.partially_correct"),
-  incorrect: i18n.t("enums.verdicts.incorrect"),
-};
-
-const VERDICT_STYLES: Record<Verdict, keyof ReturnType<typeof createStyles>> = {
+const VERDICT_STYLES = {
   correct: "verdictCorrect",
   partially_correct: "verdictPartial",
   incorrect: "verdictIncorrect",
-};
+} as const satisfies Record<Verdict, string>;
 
 export default function StudyResultScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
-  const VERDICT_COLORS = createVERDICT_COLORS(theme);
   const { isAuthenticated } = useAuth();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const [session, setSession] = useState<StudySession | null>(null);
-  const [material, setMaterial] = useState<any>(null);
-  const [answers, setAnswers] = useState<any[]>([]);
+  const [material, setMaterial] = useState<Material | null>(null);
+  const [answers, setAnswers] = useState<SessionAnswer[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
 
   const fetchSession = useCallback(async () => {
+    setLoading(true);
     try {
       const res = await getStudySession(sessionId);
       setSession(res.session);
@@ -57,7 +47,7 @@ export default function StudyResultScreen() {
         setMaterial(mat);
       }
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
@@ -205,89 +195,45 @@ export default function StudyResultScreen() {
         <Text style={[{ color: theme.colors.onSurface }, styles.sectionTitle]}>
           {i18n.t("history.sessionsTitle")}
         </Text>
-        <FlatList
-          data={answers}
-          keyExtractor={(item) => item.itemId}
-          renderItem={({ item }) => {
-            const verdict = item.verdict as Verdict | null;
-            const colors = verdict
-              ? VERDICT_COLORS[verdict]
-              : { bg: theme.colors.surfaceVariant, text: theme.colors.onSurfaceVariant };
-            const label = verdict ? VERDICT_LABELS[verdict] : i18n.t("common.loading");
-            const styleKey = verdict ? VERDICT_STYLES[verdict] : "";
-            return (
-              <View
-                style={[
-                  styles.itemCard,
-                  {
-                    backgroundColor: theme.colors.surface,
-                    borderColor: theme.colors.outlineVariant,
-                  },
-                ]}
-              >
-                <View style={styles.itemHeader}>
-                  {verdict && (
-                    <View style={[styles.verdictBadge, styles[VERDICT_STYLES[verdict]]] as any}>
-                      <Text style={{ color: theme.colors.onSurface }}>{label}</Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.itemContent}>
-                  {material?.type === "flashcards" && item.rating && (
-                    <Text
-                      style={[
-                        { color: theme.colors.onSurface },
-                        styles.answerRow,
-                        { flexDirection: "row" },
-                      ]}
-                    >
-                      <Text style={styles.answerLabel}>{i18n.t("study.hint")}: </Text>
-                      <Text style={styles.answerText}>
-                        {i18n.t(`enums.cardRatings.${item.rating}`)}
-                      </Text>
+        {answers.map((item) => {
+          const verdict = item.verdict;
+          return (
+            <View
+              key={item.itemId}
+              style={[
+                styles.itemCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.outlineVariant,
+                  marginBottom: 8,
+                },
+              ]}
+            >
+              <View style={styles.itemHeader}>
+                {verdict && (
+                  <View style={[styles.verdictBadge, styles[VERDICT_STYLES[verdict]]]}>
+                    <Text style={{ color: theme.colors.onSurface }}>
+                      {i18n.t(`enums.verdicts.${verdict}`)}
                     </Text>
-                  )}
-                  {material?.type === "quiz" && (
-                    <>
-                      {item.userAnswer && (
-                        <View style={styles.answerRow}>
-                          <Text style={[{ color: theme.colors.onSurface }, styles.answerLabel]}>
-                            {i18n.t("study.yourAnswer")}:{" "}
-                          </Text>
-                          <Text style={[{ color: theme.colors.onSurface }, styles.answerText]}>
-                            {item.userAnswer}
-                          </Text>
-                        </View>
-                      )}
-                      {item.modelAnswer && (
-                        <View style={styles.answerRow}>
-                          <Text style={[{ color: theme.colors.onSurface }, styles.answerLabel]}>
-                            {i18n.t("study.modelAnswer")}:{" "}
-                          </Text>
-                          <Text style={[{ color: theme.colors.onSurface }, styles.answerText]}>
-                            {item.modelAnswer}
-                          </Text>
-                        </View>
-                      )}
-                    </>
-                  )}
-                  {item.explanation && (
-                    <View style={styles.explanation}>
-                      <Text style={[{ color: theme.colors.onSurface }, styles.explanationLabel]}>
-                        {i18n.t("study.explanation")}
-                      </Text>
-                      <Text style={[{ color: theme.colors.onSurface }, styles.explanationText]}>
-                        {item.explanation}
-                      </Text>
-                    </View>
-                  )}
-                </View>
+                  </View>
+                )}
               </View>
-            );
-          }}
-          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
-          ListFooterComponent={() => <View style={{ height: 100 }} />}
-        />
+              {material?.type === "flashcards" && item.rating && (
+                <View style={styles.itemContent}>
+                  <View style={styles.answerRow}>
+                    <Text style={[{ color: theme.colors.onSurface }, styles.answerLabel]}>
+                      {i18n.t("study.hint")}:{" "}
+                    </Text>
+                    <Text style={[{ color: theme.colors.onSurface }, styles.answerText]}>
+                      {i18n.t(`enums.cardRatings.${item.rating}`)}
+                    </Text>
+                  </View>
+                </View>
+              )}
+            </View>
+          );
+        })}
+        <View style={{ height: 100 }} />
 
         {/* Actions */}
         <View style={styles.actionRow}>

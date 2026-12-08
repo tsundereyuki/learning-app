@@ -98,17 +98,3 @@ Rules:
 3. Provide constructive feedback (1-3 sentences) explaining what was right or where the misunderstanding is.
 4. Output ONLY a valid JSON object matching the GradingOutput schema.`;
 }
-
-export function buildMapSectionNotesPrompt(options: {
-  language: string;
-  level: string;
-}): string {
-  return `TASK: Extract key factual notes and source citations from this section of the document for a subsequent summary.
-Target level: ${options.level}. Output language: ${options.language}.
-
-Extract:
-1. Key factual bullet points, each with verbatim chunk citations.
-2. Technical terms and definitions.
-3. Ambiguities or illegible fragments.
-Output ONLY a JSON object with: { "notes": [{ "text": string, "sourceRefs": [{ "chunkId": string, "page": number|null, "quote": string|null }] }], "glossary": [{ "term": string, "definition": string }] }`;
-}

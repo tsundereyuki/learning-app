@@ -1,6 +1,7 @@
-import { getMeta } from "@/api/endpoints/home";
+import { getMeta } from "@/api/endpoints/meta";
 import { createSource } from "@/api/endpoints/sources";
 import { localizeError } from "@/api/errors";
+import type { MetaResponse } from "@/api/types";
 import { Text } from "@/components/ui/Typography";
 
 import { PrimaryButton } from "@/components/ui/Buttons";
@@ -27,26 +28,26 @@ type DocumentPickerAsset = {
   size?: number;
 };
 
-type ImagePickerAsset = {
-  uri: string;
-  width?: number;
-  height?: number;
-  type?: string;
-};
-
 export default function ImportScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
   const [selectedImages, setSelectedImages] = useState<string[]>([]);
   const [selectedDocument, setSelectedDocument] = useState<DocumentPickerAsset | null>(null);
-  const [meta, setMeta] = useState<any>(null);
+  const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
+    let cancelled = false;
     getMeta()
-      .then(setMeta)
+      .then((result) => {
+        if (!cancelled) setMeta(result);
+      })
+      // Fall back to the default limits below.
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const maxImages = meta?.limits?.maxImagesPerSource || 10;
@@ -74,7 +75,7 @@ export default function ImportScreen() {
         }
         setSelectedImages((prev) => [...prev, ...newImages]);
       }
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     }
   }, [selectedImages.length, selectedDocument, maxImages]);
@@ -105,7 +106,7 @@ export default function ImportScreen() {
         }
         setSelectedDocument(file);
       }
-    } catch (err: any) {
+    } catch (err) {
       setError(err);
     }
   }, [selectedImages.length, maxDocumentBytes]);
@@ -150,7 +151,7 @@ export default function ImportScreen() {
 
       haptics.success();
       router.push(`/source/${res.source.id}`);
-    } catch (err: any) {
+    } catch (err) {
       setUploading(false);
       setError(err);
       haptics.error();
@@ -318,12 +319,10 @@ export default function ImportScreen() {
 
         <PrimaryButton
           label={uploading ? i18n.t("review.uploading") : i18n.t("review.submit")}
-          style={
-            [
-              styles.uploadButton,
-              selectedImages.length === 0 && !selectedDocument ? styles.uploadButtonDisabled : null,
-            ].filter(Boolean) as any
-          }
+          style={{
+            ...styles.uploadButton,
+            ...(selectedImages.length === 0 && !selectedDocument && styles.uploadButtonDisabled),
+          }}
           onPress={handleUpload}
           disabled={uploading || (selectedImages.length === 0 && !selectedDocument)}
           loading={uploading}

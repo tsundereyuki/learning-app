@@ -11,7 +11,22 @@ export interface IdempotencyCheckResult {
 }
 
 export class IdempotencyService {
-  public async begin(
+  // Serialises check-then-insert so two concurrent requests with one key cannot both run.
+  private queue: Promise<unknown> = Promise.resolve();
+
+  public begin(
+    userId: string,
+    key: string,
+    method: string,
+    path: string,
+    body: any,
+  ): Promise<IdempotencyCheckResult> {
+    const pending = this.queue.then(() => this.claim(userId, key, method, path, body));
+    this.queue = pending.catch(() => {});
+    return pending;
+  }
+
+  private async claim(
     userId: string,
     key: string,
     method: string,
@@ -33,7 +48,12 @@ export class IdempotencyService {
       .where(and(eq(schema.idempotencyKeys.userId, userId), eq(schema.idempotencyKeys.key, key)));
 
     if (existing) {
-      if (existing.requestHash !== requestHash) {
+      // A key is bound to one endpoint and body; reuse elsewhere must not replay this response.
+      if (
+        existing.requestHash !== requestHash ||
+        existing.method !== method ||
+        existing.path !== path
+      ) {
         throw new AppError("IDEMPOTENCY_KEY_REUSED", {
           message: "Idempotency key reused with different request body",
         });

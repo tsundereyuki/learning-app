@@ -1,15 +1,3 @@
-export function nowIso(): string {
-  return new Date().toISOString();
-}
-
-export function addSeconds(date: Date, seconds: number): Date {
-  return new Date(date.getTime() + seconds * 1000);
-}
-
-export function addDays(date: Date, days: number): Date {
-  return new Date(date.getTime() + days * 24 * 60 * 60 * 1000);
-}
-
 export function getBangkokDateString(date: Date = new Date()): string {
   // Format as YYYY-MM-DD in Asia/Bangkok timezone
   const formatter = new Intl.DateTimeFormat("en-CA", {
@@ -21,10 +9,9 @@ export function getBangkokDateString(date: Date = new Date()): string {
   return formatter.format(date);
 }
 
+/** The next Asia/Bangkok midnight (when daily quotas reset) as an ISO timestamp. */
 export function getBangkokMidnightIso(date: Date = new Date()): string {
-  const bkkDate = getBangkokDateString(date);
-  // Bangkok is UTC+7
-  const nextDay = new Date(`${bkkDate}T00:00:00+07:00`);
-  nextDay.setDate(nextDay.getDate() + 1);
-  return nextDay.toISOString();
+  // Bangkok is a fixed UTC+7 with no DST, so the next midnight is exactly 24h after today's.
+  const todayMidnight = new Date(`${getBangkokDateString(date)}T00:00:00+07:00`);
+  return new Date(todayMidnight.getTime() + 24 * 60 * 60 * 1000).toISOString();
 }

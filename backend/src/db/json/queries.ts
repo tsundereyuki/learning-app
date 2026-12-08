@@ -1,7 +1,18 @@
-import { asQuery, compare, matches } from "./conditions.ts";
+import type { SQL } from "drizzle-orm";
+import { getTableConfig } from "drizzle-orm/pg-core";
+import * as schema from "../schema.ts";
+import { asQuery, compare, matches, ordering } from "./conditions.ts";
 import { load, mutate, persist } from "./store.ts";
-import { applyDefaults, columnKey, project, revive, serialise, tableName } from "./table.ts";
-import type { JsonQuery, Row } from "./types.ts";
+import {
+  applyDefaults,
+  columnKey,
+  project,
+  revive,
+  serialise,
+  tableName,
+  tableNames,
+} from "./table.ts";
+import type { DatabaseData, JsonQuery, Row } from "./types.ts";
 
 class Query<T> implements PromiseLike<T> {
   constructor(private readonly execute: () => Promise<T>) {}
@@ -22,6 +33,7 @@ class Query<T> implements PromiseLike<T> {
   limit(_max: number) {
     return this;
   }
+  // Row locks are meaningless for the single-process JSON store.
   for(..._args: any[]) {
     return this;
   }
@@ -39,9 +51,13 @@ class Query<T> implements PromiseLike<T> {
   }
 }
 
+function isSql(value: unknown): boolean {
+  return (value as any)?.constructor?.name === "SQL";
+}
+
 export class SelectQuery extends Query<Row[]> implements JsonQuery {
   private condition: any;
-  private ordering: any[] = [];
+  private orderings: any[] = [];
   private max?: number;
   constructor(
     private readonly selected: Record<string, any> | undefined,
@@ -51,15 +67,15 @@ export class SelectQuery extends Query<Row[]> implements JsonQuery {
       const rows = (await load())[tableName(this.table)]
         .map((row) => revive(this.table, row))
         .filter((row) => matches(this.table, row, this.condition));
-      for (const order of this.ordering.reverse()) {
-        const query = asQuery(order).sql;
-        const column = query.match(/"[^".]+"\."([^"]+)"/)?.[1];
-        if (column)
-          rows.sort(
-            (a, b) =>
-              compare(a[columnKey(this.table, column)], b[columnKey(this.table, column)]) *
-              (/ desc$/i.test(query) ? -1 : 1),
-          );
+      const sorts = this.orderings.map((order) => ordering(this.table, order));
+      if (sorts.length > 0) {
+        rows.sort((a, b) => {
+          for (const { key, descending } of sorts) {
+            const order = compare(a[key], b[key]);
+            if (order !== 0) return descending ? -order : order;
+          }
+          return 0;
+        });
       }
       return (this.max === undefined ? rows : rows.slice(0, this.max)).map((row) =>
         project(row, this.selected),
@@ -70,8 +86,8 @@ export class SelectQuery extends Query<Row[]> implements JsonQuery {
     this.condition = condition;
     return this;
   }
-  orderBy(...ordering: any[]) {
-    this.ordering = ordering;
+  orderBy(...orderings: any[]) {
+    this.orderings = orderings;
     return this;
   }
   limit(max: number) {
@@ -91,17 +107,17 @@ export class InsertQuery extends Query<Row[]> implements JsonQuery {
         const inserted: Row[] = [];
         for (const input of this.inputs) {
           const item = applyDefaults(this.table, input);
-          const existing = this.conflict?.target
+          const conflict = this.conflict;
+          const existing = conflict
             ? rows.find((row) =>
-                this.conflict!.target.every(
-                  (column) =>
-                    row[columnKey(this.table, column.name)] ===
-                    item[columnKey(this.table, column.name)],
-                ),
+                conflict.target.every((column) => {
+                  const key = columnKey(this.table, column.name);
+                  return row[key] === serialise(item[key]);
+                }),
               )
             : undefined;
-          if (existing) {
-            Object.assign(existing, this.resolveUpdates(existing, this.conflict!.set));
+          if (existing && conflict) {
+            Object.assign(existing, serialise(this.resolveUpdates(existing, conflict.set)));
             inserted.push(revive(this.table, existing));
           } else {
             rows.push(serialise(item) as Row);
@@ -113,13 +129,17 @@ export class InsertQuery extends Query<Row[]> implements JsonQuery {
       }),
     );
   }
+  // Supports the `column + 1` counter increments used by the quota service.
   private resolveUpdates(row: Row, updates: Row): Row {
     return Object.fromEntries(
-      Object.entries(updates).map(([key, value]) => {
-        if (value?.constructor?.name === "SQL" && /\+/.test(asQuery(value).sql))
-          return [key, Number(row[key] || 0) + 1];
-        return [key, value];
-      }),
+      Object.entries(updates)
+        .filter(([, value]) => value !== undefined)
+        .map(([key, value]) => {
+          if (!isSql(value)) return [key, value];
+          const increment = asQuery(value as SQL).sql.match(/\+\s*(\d+)\s*$/);
+          if (!increment) throw new Error("JSON store only supports `column + n` conflict updates");
+          return [key, Number(row[key] || 0) + Number(increment[1])];
+        }),
     );
   }
   values(input: Row | Row[]) {
@@ -148,8 +168,11 @@ export class UpdateQuery extends Query<Row[]> implements JsonQuery {
         for (const stored of rows) {
           const row = revive(this.table, stored);
           if (!matches(this.table, row, this.condition)) continue;
-          for (const [key, value] of Object.entries(this.updates))
-            if (value?.constructor?.name !== "SQL") row[key] = value;
+          // Like Drizzle, undefined values are skipped. SQL values (e.g. sql`detail`) keep
+          // the current value, which is the only form the services use.
+          for (const [key, value] of Object.entries(this.updates)) {
+            if (value !== undefined && !isSql(value)) row[key] = value;
+          }
           Object.assign(stored, serialise(row));
           updated.push(row);
         }
@@ -172,6 +195,59 @@ export class UpdateQuery extends Query<Row[]> implements JsonQuery {
   }
 }
 
+interface ForeignKeyLink {
+  child: string;
+  childKeys: string[];
+  parentKeys: string[];
+  onDelete: string | undefined;
+}
+
+let foreignKeysByParent: Map<string, ForeignKeyLink[]> | null = null;
+
+// PostgreSQL enforces ON DELETE actions; the JSON store mirrors them from the schema.
+function foreignKeysReferencing(parent: string): ForeignKeyLink[] {
+  if (!foreignKeysByParent) {
+    foreignKeysByParent = new Map();
+    for (const child of tableNames) {
+      const childTable = (schema as Record<string, any>)[child];
+      for (const foreignKey of getTableConfig(childTable).foreignKeys) {
+        const reference = foreignKey.reference();
+        const parentName = tableName(reference.foreignTable);
+        const links = foreignKeysByParent.get(parentName) ?? [];
+        links.push({
+          child,
+          childKeys: reference.columns.map((column) => columnKey(childTable, column.name)),
+          parentKeys: reference.foreignColumns.map((column) =>
+            columnKey(reference.foreignTable, column.name),
+          ),
+          onDelete: foreignKey.onDelete,
+        });
+        foreignKeysByParent.set(parentName, links);
+      }
+    }
+  }
+  return foreignKeysByParent.get(parent) ?? [];
+}
+
+function removeRows(store: DatabaseData, table: string, doomed: Set<Row>): void {
+  if (doomed.size === 0) return;
+  store[table] = store[table].filter((row) => !doomed.has(row));
+  for (const link of foreignKeysReferencing(table)) {
+    const references = (row: Row) =>
+      [...doomed].some((parent) =>
+        link.childKeys.every(
+          (key, index) => row[key] != null && row[key] === parent[link.parentKeys[index]],
+        ),
+      );
+    const children = store[link.child].filter(references);
+    if (link.onDelete === "cascade") {
+      removeRows(store, link.child, new Set(children));
+    } else if (link.onDelete === "set null") {
+      for (const row of children) for (const key of link.childKeys) row[key] = null;
+    }
+  }
+}
+
 export class DeleteQuery extends Query<Row[]> implements JsonQuery {
   private condition: any;
   private returned?: Record<string, any>;
@@ -179,13 +255,11 @@ export class DeleteQuery extends Query<Row[]> implements JsonQuery {
     super(() =>
       mutate(async () => {
         const store = await load();
-        const rows = store[tableName(this.table)];
-        const deleted = rows.filter((row) =>
+        const name = tableName(this.table);
+        const deleted = store[name].filter((row) =>
           matches(this.table, revive(this.table, row), this.condition),
         );
-        store[tableName(this.table)] = rows.filter(
-          (row) => !matches(this.table, revive(this.table, row), this.condition),
-        );
+        removeRows(store, name, new Set(deleted));
         await persist();
         return deleted.map((row) => project(revive(this.table, row), this.returned));
       }),

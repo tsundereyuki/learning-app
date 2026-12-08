@@ -32,4 +32,10 @@ describe("TXT Decoder", () => {
     const normalized = normalizeNewlines(mixed);
     expect(normalized).toBe("Line 1\n\nLine 2\nLine 3");
   });
+
+  it("normalizes newlines in UTF-16 text too", () => {
+    const body = new TextEncoder().encode("A\r\nB"); // ASCII, so UTF-16LE is byte + 0x00
+    const utf16le = new Uint8Array([0xff, 0xfe, ...Array.from(body).flatMap((b) => [b, 0x00])]);
+    expect(decodeText(utf16le).text).toBe("A\nB");
+  });
 });

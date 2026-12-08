@@ -14,43 +14,32 @@ export interface CreateSourceParams {
 export async function createSource(
   params: CreateSourceParams,
 ): Promise<{ source: Source; job: Job }> {
+  const { files, title, language, idempotencyKey, onUploadProgress, signal } = params;
   const formData = new FormData();
 
-  for (const file of params.files) {
+  for (const file of files) {
     // React Native's FormData expects `{ uri, name, type }` file parts.
-    // The runtime adds the multipart boundary, so we must NOT set
-    // Content-Type ourselves (Section 7 of the contract).
     formData.append("files", {
       uri: file.uri,
       name: file.filename,
       type: file.mime,
     } as unknown as Blob);
   }
-
-  if (params.title) {
-    formData.append("title", params.title);
-  }
-
-  if (params.language) {
-    formData.append("language", params.language);
-  }
+  if (title) formData.append("title", title);
+  if (language) formData.append("language", language);
 
   const response = await apiClient.post<{ source: Source; job: Job }>("/sources", formData, {
     headers: {
-      // Clear the API client's JSON default so native networking adds the multipart boundary.
+      // Clear the client's JSON default so the runtime adds the multipart
+      // boundary itself (contract Section 7).
       "Content-Type": undefined,
-      "Idempotency-Key": params.idempotencyKey,
+      "Idempotency-Key": idempotencyKey,
     },
     timeout: 180000,
-    signal: params.signal,
-    onUploadProgress: (progressEvent) => {
-      if (params.onUploadProgress) {
-        params.onUploadProgress({
-          loaded: progressEvent.loaded,
-          total: progressEvent.total,
-        });
-      }
-    },
+    signal,
+    onUploadProgress: onUploadProgress
+      ? ({ loaded, total }) => onUploadProgress({ loaded, total })
+      : undefined,
   });
 
   return response.data;

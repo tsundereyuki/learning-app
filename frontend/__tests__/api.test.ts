@@ -159,6 +159,20 @@ describe("apiClient", () => {
       });
     });
 
+    it("maps a request aborted by the caller to a non-retryable REQUEST_CANCELED", async () => {
+      const promise = mockResponseErrorHandler({
+        response: undefined,
+        config: { headers: {} },
+        message: "canceled",
+        code: "ERR_CANCELED",
+      });
+
+      await expect(promise).rejects.toMatchObject({
+        code: "REQUEST_CANCELED",
+        retryable: false,
+      });
+    });
+
     it("falls back to INTERNAL_ERROR for an unrecognised payload", async () => {
       const promise = mockResponseErrorHandler(axiosError(500, { nope: true }));
 
@@ -258,6 +272,20 @@ describe("apiClient", () => {
   });
 
   describe("endpoint modules", () => {
+    it("shares one implementation between the library and source/material modules", () => {
+      const library = require("@/api/endpoints/library");
+      const sources = require("@/api/endpoints/sources");
+      const materials = require("@/api/endpoints/materials");
+      const home = require("@/api/endpoints/home");
+      const meta = require("@/api/endpoints/meta");
+
+      expect(library.getSources).toBe(sources.getSources);
+      expect(library.deleteSource).toBe(sources.deleteSource);
+      expect(library.getMaterials).toBe(materials.getMaterials);
+      expect(library.deleteMaterial).toBe(materials.deleteMaterial);
+      expect(home.getMeta).toBe(meta.getMeta);
+    });
+
     it("exposes one typed function per contract endpoint group", () => {
       const auth = require("@/api/endpoints/auth");
       const sources = require("@/api/endpoints/sources");
@@ -280,6 +308,7 @@ describe("apiClient", () => {
       expect(typeof materials.getMaterials).toBe("function");
       expect(typeof materials.getMaterial).toBe("function");
       expect(typeof materials.deleteMaterial).toBe("function");
+      expect(typeof materials.getFlashcardProgress).toBe("function");
 
       expect(typeof study.createStudySession).toBe("function");
       expect(typeof study.getStudySessions).toBe("function");
@@ -287,7 +316,6 @@ describe("apiClient", () => {
       expect(typeof study.submitFlashcardAnswer).toBe("function");
       expect(typeof study.submitQuizAnswer).toBe("function");
       expect(typeof study.completeStudySession).toBe("function");
-      expect(typeof study.getFlashcardProgress).toBe("function");
 
       expect(typeof chat.createConversation).toBe("function");
       expect(typeof chat.getConversations).toBe("function");

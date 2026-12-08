@@ -1,4 +1,5 @@
-import { deleteMe, getMe } from "@/api/endpoints/me";
+import { deleteMe } from "@/api/endpoints/me";
+import { getMeta } from "@/api/endpoints/meta";
 import type { Preferences } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { SecondaryButton } from "@/components/ui/Buttons";
@@ -125,10 +126,17 @@ export default function SettingsScreen() {
   const [error, setError] = useState<unknown>(null);
   const [apiVersion, setApiVersion] = useState("1.0.0");
 
+  // The API version comes from /meta (/me has no version field).
   useEffect(() => {
-    getMe()
-      .then((response: any) => setApiVersion(response.apiVersion || "1.0.0"))
+    let cancelled = false;
+    getMeta()
+      .then((meta) => {
+        if (!cancelled && meta.apiVersion) setApiVersion(meta.apiVersion);
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const updatePreference = useCallback(
@@ -161,7 +169,9 @@ export default function SettingsScreen() {
   }, [signOut, signingOut, queryClient]);
 
   const handleDeleteAll = useCallback(async () => {
+    if (deleting) return;
     setDeleting(true);
+    setError(null);
     try {
       await queryClient.cancelQueries();
       await deleteMe();
@@ -172,7 +182,7 @@ export default function SettingsScreen() {
       setError(deleteError);
       setDeleting(false);
     }
-  }, [signOut, queryClient]);
+  }, [deleting, signOut, queryClient]);
 
   if (!user) return null;
 

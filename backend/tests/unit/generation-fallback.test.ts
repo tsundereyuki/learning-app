@@ -125,7 +125,6 @@ describe("Generation fallback", () => {
     const result = await generateMaterial(
       {
         type: "summary",
-        sourceId: "source",
         sourceTitle: "Plants",
         sourceLanguage: "en",
         options: {},

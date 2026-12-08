@@ -5,6 +5,7 @@ import { useAppTheme } from "@/theme/useAppTheme";
 import type React from "react";
 import {
   ActivityIndicator,
+  type StyleProp,
   StyleSheet,
   type TextStyle,
   TouchableOpacity,
@@ -16,8 +17,8 @@ interface ButtonProps {
   onPress: () => void | Promise<void>;
   loading?: boolean;
   disabled?: boolean;
-  style?: ViewStyle;
-  textStyle?: TextStyle;
+  style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
   icon?: React.ReactNode;
   testID?: string;

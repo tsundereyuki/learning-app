@@ -7,11 +7,13 @@ describe("Nemotron Provider Adapter with Mock Server", () => {
   let mockServerUrl: string;
   let currentResponseStatus = 200;
   let currentResponseBody: any = {};
+  let requestCount = 0;
 
   beforeAll(() => {
     mockServer = Bun.serve({
       port: 0,
       fetch(req) {
+        requestCount++;
         if (currentResponseStatus === 429) {
           return new Response(JSON.stringify({ error: "rate limit" }), {
             status: 429,
@@ -135,5 +137,25 @@ describe("Nemotron Provider Adapter with Mock Server", () => {
       expect(err).toBeInstanceOf(AppError);
       expect(err.code).toBe("AI_TIMEOUT");
     }
+  });
+
+  it("makes exactly one repair attempt before failing with AI_OUTPUT_INVALID", async () => {
+    currentResponseStatus = 200;
+    currentResponseBody = { choices: [{ message: { content: "not json at all" } }] };
+    requestCount = 0;
+
+    const provider = new NemotronExtractionProvider({
+      baseUrl: mockServerUrl,
+      apiKey: "test-api-key",
+      model: "nemotron-test",
+    });
+
+    await expect(
+      provider.extractPage(
+        { image: new Uint8Array([1, 2, 3]), mime: "image/jpeg" },
+        { signal: new AbortController().signal },
+      ),
+    ).rejects.toMatchObject({ code: "AI_OUTPUT_INVALID" });
+    expect(requestCount).toBe(2);
   });
 });

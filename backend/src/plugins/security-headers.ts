@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 
-export const securityHeadersPlugin = new Elysia({ name: "security-headers" }).onAfterHandle(
-  { as: "global" },
+// Set on request start (not after handling) so error responses get the headers as well.
+export const securityHeadersPlugin = new Elysia({ name: "security-headers" }).onRequest(
   ({ set }) => {
     set.headers["X-Content-Type-Options"] = "nosniff";
     set.headers["Referrer-Policy"] = "no-referrer";

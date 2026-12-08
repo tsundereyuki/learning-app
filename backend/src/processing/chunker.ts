@@ -10,121 +10,89 @@ export interface Chunk {
   charCount: number;
 }
 
+const PARAGRAPH_SEPARATOR = "\n\n";
+const wordSegmenter = new Intl.Segmenter("th", { granularity: "word" });
+const sentenceSegmenter = new Intl.Segmenter("th", { granularity: "sentence" });
+
+/**
+ * Packs page text into chunks of at most `targetChars`, preferring paragraph, then sentence,
+ * then word boundaries (Thai-aware via Intl.Segmenter). Consecutive chunks share up to
+ * `overlapChars` of trailing context. Each chunk records the page where it started.
+ */
 export function chunkPages(pages: RawPageText[], targetChars = 3500, overlapChars = 300): Chunk[] {
   const chunks: Chunk[] = [];
-  let currentText = "";
-  let currentStartPage: number | null = null;
-  let chunkIdx = 0;
+  let current = "";
+  let startPage: number | null = null;
 
-  const segmenterWord = new Intl.Segmenter("th", { granularity: "word" });
-  const segmenterSentence = new Intl.Segmenter("th", { granularity: "sentence" });
-
-  for (const pageItem of pages) {
-    const pageText = pageItem.text.trim();
-    if (!pageText) continue;
-
-    if (currentStartPage === null) {
-      currentStartPage = pageItem.page;
+  const emit = (nextPage: number | null) => {
+    const text = current.trim();
+    if (text) {
+      chunks.push({ idx: chunks.length, page: startPage, text, charCount: text.length });
     }
+    current = text ? overlapTail(text, overlapChars) : "";
+    startPage = nextPage;
+  };
 
-    // Split page text into natural paragraphs
-    const paragraphs = pageText.split(/\n\s*\n+/);
+  const fits = (separator: string, piece: string) =>
+    current.length + (current ? separator.length : 0) + piece.length <= targetChars;
 
-    for (const para of paragraphs) {
-      const trimmedPara = para.trim();
-      if (!trimmedPara) continue;
+  const add = (piece: string, separator: string, page: number | null) => {
+    if (current && !fits(separator, piece)) emit(page);
+    // Drop the carried overlap if it leaves no room for the new piece.
+    if (current && !fits(separator, piece)) current = "";
+    if (startPage === null) startPage = page;
+    current = current ? `${current}${separator}${piece}` : piece;
+  };
 
-      if (currentText.length + trimmedPara.length + 2 <= targetChars) {
-        currentText = currentText ? `${currentText}\n\n${trimmedPara}` : trimmedPara;
-      } else {
-        // Need to split or push current chunk
-        if (currentText.length >= targetChars - overlapChars) {
-          // Finalize current chunk
-          chunks.push({
-            idx: chunkIdx++,
-            page: currentStartPage,
-            text: currentText,
-            charCount: currentText.length,
-          });
+  for (const { page, text } of pages) {
+    for (const rawParagraph of text.trim().split(/\n\s*\n+/)) {
+      const paragraph = rawParagraph.trim();
+      if (!paragraph) continue;
 
-          // Compute overlap
-          const overlapSlice = getSafeOverlap(currentText, overlapChars, segmenterWord);
-          currentText = overlapSlice ? `${overlapSlice}\n\n${trimmedPara}` : trimmedPara;
-          currentStartPage = pageItem.page;
-        } else {
-          // Current paragraph itself is too large, split sentences
-          const sentences = Array.from(segmenterSentence.segment(trimmedPara)).map(
-            (s) => s.segment,
-          );
-          for (const sentence of sentences) {
-            if (currentText.length + sentence.length <= targetChars) {
-              currentText += sentence;
-            } else {
-              if (currentText.length > 0) {
-                chunks.push({
-                  idx: chunkIdx++,
-                  page: currentStartPage,
-                  text: currentText.trim(),
-                  charCount: currentText.trim().length,
-                });
-                const overlapSlice = getSafeOverlap(currentText, overlapChars, segmenterWord);
-                currentText = overlapSlice ? `${overlapSlice}${sentence}` : sentence;
-                currentStartPage = pageItem.page;
-              } else {
-                // Single sentence is huge, split on word boundaries
-                const words = Array.from(segmenterWord.segment(sentence)).map((w) => w.segment);
-                for (const word of words) {
-                  if (currentText.length + word.length <= targetChars) {
-                    currentText += word;
-                  } else {
-                    chunks.push({
-                      idx: chunkIdx++,
-                      page: currentStartPage,
-                      text: currentText.trim(),
-                      charCount: currentText.trim().length,
-                    });
-                    currentText = word;
-                    currentStartPage = pageItem.page;
-                  }
-                }
-              }
-            }
-          }
+      const paragraphFits = paragraph.length <= targetChars;
+      const chunkNearlyFull = current.length >= targetChars - overlapChars;
+      if (fits(PARAGRAPH_SEPARATOR, paragraph) || (paragraphFits && chunkNearlyFull)) {
+        add(paragraph, PARAGRAPH_SEPARATOR, page);
+        continue;
+      }
+
+      // Fill the current chunk sentence by sentence, splitting oversized sentences on words.
+      let separator = PARAGRAPH_SEPARATOR;
+      for (const sentence of segments(sentenceSegmenter, paragraph)) {
+        const pieces =
+          sentence.length <= targetChars ? [sentence] : splitOversized(sentence, targetChars);
+        for (const piece of pieces) {
+          add(piece, separator, page);
+          separator = "";
         }
       }
     }
   }
 
-  if (currentText.trim().length > 0) {
-    chunks.push({
-      idx: chunkIdx++,
-      page: currentStartPage,
-      text: currentText.trim(),
-      charCount: currentText.trim().length,
-    });
-  }
-
+  emit(null);
   return chunks;
 }
 
-function getSafeOverlap(
-  text: string,
-  desiredOverlapChars: number,
-  segmenter: Intl.Segmenter,
-): string {
-  if (text.length <= desiredOverlapChars) {
-    return text;
+function segments(segmenter: Intl.Segmenter, text: string): string[] {
+  return Array.from(segmenter.segment(text), (s) => s.segment);
+}
+
+/** Splits text longer than `maxChars` on word boundaries, hard-slicing any single giant word. */
+function splitOversized(text: string, maxChars: number): string[] {
+  const pieces: string[] = [];
+  for (const word of segments(wordSegmenter, text)) {
+    for (let i = 0; i < word.length; i += maxChars) {
+      pieces.push(word.slice(i, i + maxChars));
+    }
   }
-  const slice = text.slice(-desiredOverlapChars);
-  // Find first clean word boundary in slice so we don't start mid-cluster
-  const segments = Array.from(segmenter.segment(slice));
-  if (segments.length > 1) {
-    // drop the first partial segment
-    return segments
-      .slice(1)
-      .map((s) => s.segment)
-      .join("")
-      .trim();
-  }
-  return slice.trim();
+  return pieces;
+}
+
+/** Returns roughly the last `overlapChars` of text, starting on a word boundary. */
+function overlapTail(text: string, overlapChars: number): string {
+  if (overlapChars <= 0) return "";
+  if (text.length <= overlapChars) return text;
+  const words = segments(wordSegmenter, text.slice(-overlapChars));
+  // The first segment is likely a partial word cut by the slice; drop it.
+  return (words.length > 1 ? words.slice(1).join("") : words.join("")).trim();
 }

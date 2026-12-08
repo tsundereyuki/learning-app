@@ -1,12 +1,10 @@
 import { Text } from "@/components/ui/Typography";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
-
-import { StyleSheet, type TextStyle } from "react-native";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { type StyleProp, StyleSheet, type TextStyle } from "react-native";
 
 interface MarkdownLiteTextProps {
   content: string;
-  style?: TextStyle;
+  style?: StyleProp<TextStyle>;
   selectable?: boolean;
 }
 
@@ -62,8 +60,7 @@ function parseContent(content: string): ParsedLine[] {
 }
 
 export function MarkdownLiteText({ content, style, selectable = true }: MarkdownLiteTextProps) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
+  const { colors } = useAppTheme();
   const lines = parseContent(content);
 
   return (
@@ -72,7 +69,7 @@ export function MarkdownLiteText({ content, style, selectable = true }: Markdown
         <Text
           key={line.key}
           selectable={selectable}
-          style={[styles.line, { color: theme.colors.onSurface }, style]}
+          style={[styles.line, { color: colors.onSurface }, style]}
         >
           {line.isBullet ? "• " : ""}
           {line.segments.map((segment) =>
@@ -90,14 +87,13 @@ export function MarkdownLiteText({ content, style, selectable = true }: Markdown
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    line: {
-      fontSize: 15,
-      lineHeight: 24, // >= 1.5x font size for Thai vowels & tone marks
-      marginBottom: 4,
-    },
-    bold: {
-      fontWeight: "700",
-    },
-  });
+const styles = StyleSheet.create({
+  line: {
+    fontSize: 15,
+    lineHeight: 24, // >= 1.5x font size for Thai vowels & tone marks
+    marginBottom: 4,
+  },
+  bold: {
+    fontWeight: "700",
+  },
+});

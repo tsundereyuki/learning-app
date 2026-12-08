@@ -1,16 +1,24 @@
 import type { TSchema } from "@sinclair/typebox";
 import type { ExtractionOutput } from "../schemas/extraction.ts";
 
+export interface ExtractionInput {
+  image: Uint8Array;
+  mime: string;
+  pageHint?: number;
+  languageHint?: "th" | "en";
+}
+
 export interface ExtractionProvider {
-  extractPage(
-    input: {
-      image: Uint8Array;
-      mime: string;
-      pageHint?: number;
-      languageHint?: "th" | "en";
-    },
-    opts: { signal: AbortSignal },
-  ): Promise<ExtractionOutput>;
+  extractPage(input: ExtractionInput, opts: { signal: AbortSignal }): Promise<ExtractionOutput>;
+}
+
+export interface GenerationRequest {
+  system: string;
+  user: string;
+  schema: TSchema;
+  schemaName: string;
+  temperature?: number;
+  maxOutputTokens?: number;
 }
 
 export interface GenerationResult<T> {
@@ -22,14 +30,7 @@ export interface GenerationResult<T> {
 
 export interface GenerationProvider {
   generateJson<T = unknown>(
-    req: {
-      system: string;
-      user: string;
-      schema: TSchema;
-      schemaName: string;
-      temperature?: number;
-      maxOutputTokens?: number;
-    },
+    req: GenerationRequest,
     opts: { signal: AbortSignal },
   ): Promise<GenerationResult<T>>;
 }

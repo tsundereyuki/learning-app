@@ -1,6 +1,7 @@
 import { createClerkClient, verifyToken } from "@clerk/backend";
 import { env } from "../config/env.ts";
 import { AppError } from "../lib/errors.ts";
+import { DEFAULT_DISPLAY_NAME } from "../lib/user-defaults.ts";
 
 export function clerkClient() {
   if (!env.CLERK_SECRET_KEY || !env.CLERK_ISSUER) {
@@ -46,7 +47,7 @@ export async function verifyClerkIdentity(token: string) {
       sessionId: session.id,
       externalId: user.externalId,
       email: email?.emailAddress.trim().toLowerCase() ?? null,
-      displayName: user.fullName?.trim().slice(0, 60) || "นักเรียน",
+      displayName: user.fullName?.trim().slice(0, 60) || DEFAULT_DISPLAY_NAME,
     };
   } catch (error) {
     if (error instanceof AppError) throw error;

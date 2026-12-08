@@ -1,86 +1,64 @@
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
-import type React from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 
 export type BannerVariant = "info" | "warning" | "error" | "fixture";
 
 interface BannerProps {
   message: string;
   variant?: BannerVariant;
-  style?: ViewStyle;
-  icon?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function Banner({ message, variant = "info", style, icon }: BannerProps) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
-
-  const getColors = () => {
-    if (variant === "fixture" || variant === "warning") {
+function bannerColors(variant: BannerVariant, { colors }: AppTheme) {
+  switch (variant) {
+    case "fixture":
+    case "warning":
       return {
-        bg: theme.colors.warningContainer,
-        text: theme.colors.onWarningContainer,
-        border: theme.colors.warning,
+        bg: colors.warningContainer,
+        text: colors.onWarningContainer,
+        border: colors.warning,
       };
-    }
-    if (variant === "error") {
+    case "error":
+      return { bg: colors.errorContainer, text: colors.onErrorContainer, border: colors.error };
+    default:
       return {
-        bg: theme.colors.errorContainer,
-        text: theme.colors.onErrorContainer,
-        border: theme.colors.error,
+        bg: colors.primaryContainer,
+        text: colors.onPrimaryContainer,
+        border: colors.primary,
       };
-    }
-    return {
-      bg: theme.colors.primaryContainer,
-      text: theme.colors.onPrimaryContainer,
-      border: theme.colors.primary,
-    };
-  };
+  }
+}
 
-  const colors = getColors();
+export function Banner({ message, variant = "info", style }: BannerProps) {
+  const colors = bannerColors(variant, useAppTheme());
 
   return (
     <View
       accessible
       accessibilityRole="alert"
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.bg,
-          borderColor: colors.border,
-        },
-        style,
-      ]}
+      style={[styles.container, { backgroundColor: colors.bg, borderColor: colors.border }, style]}
     >
-      {icon && <View style={styles.iconContainer}>{icon}</View>}
-      <Text style={[{ color: theme.colors.onSurface }, styles.text, { color: colors.text }]}>
-        {message}
-      </Text>
+      <Text style={[styles.text, { color: colors.text }]}>{message}</Text>
     </View>
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      borderRadius: tokens.radii.md,
-      borderWidth: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      marginVertical: 6,
-    },
-    iconContainer: {
-      marginRight: 8,
-    },
-    text: {
-      fontSize: 14,
-      fontWeight: "500",
-      lineHeight: 20,
-      flex: 1,
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: tokens.radii.md,
+    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    marginVertical: 6,
+  },
+  text: {
+    fontSize: 14,
+    fontWeight: "500",
+    lineHeight: 20,
+    flex: 1,
+  },
+});

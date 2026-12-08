@@ -6,30 +6,24 @@
     "delete": "ลบ",
     "retry": "ลองใหม่อีกครั้ง",
     "close": "ปิด",
-    "back": "ย้อนกลับ",
     "next": "ถัดไป",
     "done": "เสร็จสิ้น",
-    "search": "ค้นหา",
     "loading": "กำลังโหลด...",
     "error": "เกิดข้อผิดพลาด",
-    "success": "สำเร็จ",
-    "refresh": "รีเฟรช",
-    "edit": "แก้ไข",
-    "create": "สร้าง",
     "start": "เริ่มต้น",
-    "submit": "ยืนยัน",
     "viewAll": "ดูทั้งหมด",
-    "copy": "คัดลอก",
-    "copied": "คัดลอกแล้ว",
     "filter": "ตัวกรอง",
-    "offlineNotice": "ไม่มีการเชื่อมต่ออินเทอร์เน็ต การดำเนินการบางอย่างถูกปิดใช้งาน"
+    "empty": "ยังไม่มีข้อมูล",
+    "none": "ยังไม่ได้เลือก",
+    "pages": "หน้า",
+    "photos": "รูป",
+    "selected": "เลือกแล้ว %{count} รายการ"
   },
   "navigation": {
     "home": "หน้าแรก",
     "library": "คลังเนื้อหา",
     "chat": "ถามน้องติว",
     "settings": "ตั้งค่า",
-    "scan": "สแกน",
     "history": "ประวัติการเรียน"
   },
   "onboarding": {
@@ -65,20 +59,14 @@
     "statsSessions": "เรียนสัปดาห์นี้",
     "emptyTitle": "เริ่มต้นสร้างสื่อการเรียนรู้แรกของคุณ",
     "emptyDesc": "กดปุ่มสแกนโน้ตหรือนำเข้าไฟล์เอกสารเพื่อให้น้องติวช่วยสร้างสรุปและแฟลชการ์ด",
-    "fixtureBanner": "ข้อมูลจำลองเพื่อการทดสอบ (Fixture Mode)",
-    "aiDisabledBanner": "ระบบ AI ยังไม่ได้กำหนดค่าหรือปิดใช้งานอยู่ในขณะนี้",
-    "guestUpgradeBanner": "บันทึกความก้าวหน้าไว้ในบัญชีของคุณ",
-    "upgradeNow": "ลงทะเบียนเลย"
+    "fixtureBanner": "ข้อมูลจำลองเพื่อการทดสอบ (Fixture Mode)"
   },
   "capture": {
     "title": "สแกนเอกสาร",
     "takePhoto": "ถ่ายภาพ",
-    "multiPageHint": "ถ่ายได้สูงสุด %{max} หน้า",
     "pageCount": "ถ่ายแล้ว %{count} หน้า",
-    "torch": "เปิด/ปิดไฟฉาย",
     "flipCamera": "สลับกล้อง",
     "reviewAction": "ตรวจสอบ (%{count})",
-    "frameGuide": "จัดเอกสารให้อยู่ในกรอบ",
     "tips": "วางให้ตรง แสงสว่างพอ เพื่อการอ่านที่แม่นยำ",
     "cameraDeniedTitle": "ต้องการสิทธิ์การเข้าถึงกล้อง",
     "cameraDeniedDesc": "กรุณาอนุญาตให้แอปเข้าถึงกล้องในการตั้งค่าอุปกรณ์เพื่อถ่ายภาพเอกสาร",
@@ -91,9 +79,7 @@
     "sourceTitlePlaceholder": "ตั้งชื่อเอกสาร (เว้นว่างไว้ได้)",
     "langHint": "คำแนะนำภาษาของเอกสาร",
     "submit": "เริ่มวิเคราะห์",
-    "uploading": "กำลังอัปโหลด...",
-    "pagesCount": "%{count} ภาพ",
-    "uploadProgress": "กำลังอัปโหลด %{percent}%"
+    "uploading": "กำลังอัปโหลด..."
   },
   "import": {
     "title": "นำเข้าเอกสารหรือภาพ",
@@ -102,7 +88,6 @@
     "documentTitle": "เลือกไฟล์เอกสาร",
     "documentDesc": "รองรับ PDF, DOCX, TXT (ขนาดไม่เกิน %{maxMb} MB)",
     "fileTooBig": "ไฟล์มีขนาดใหญ่เกินกว่าที่กำหนด (%{maxMb} MB)",
-    "unsupportedType": "ประเภทไฟล์ไม่รองรับ",
     "tooManyImages": "เลือกได้สูงสุด %{max} ภาพ",
     "mutuallyExclusiveDocument": "กรุณาลบเอกสารที่เลือกอยู่ก่อนเลือกรูปภาพ",
     "mutuallyExclusiveImages": "กรุณาลบรูปภาพที่เลือกอยู่ก่อนเลือกเอกสาร",
@@ -121,7 +106,6 @@
     "deleteConfirmTitle": "ยืนยันการลบเอกสาร",
     "deleteConfirmDesc": "คุณต้องการลบเอกสารนี้ใช่หรือไม่?",
     "keepMaterials": "เก็บสรุปและสื่อการเรียนรู้ที่สร้างไว้",
-    "deleteCascade": "ลบเอกสารและสื่อที่เกี่ยวข้องทั้งหมด",
     "chunksCount": "%{count} ส่วนข้อความ",
     "charsCount": "%{count} ตัวอักษร",
     "pagesCount": "%{count} หน้า",
@@ -129,8 +113,7 @@
     "extractionPartial": "อ่านเนื้อหาได้บางส่วน",
     "extractionFailed": "ไม่สามารถอ่านเนื้อหาได้",
     "retryProcessing": "ลองวิเคราะห์ใหม่อีกครั้ง",
-    "sourceTextTitle": "ข้อความที่อ่านได้จากเอกสาร",
-    "leaveNote": "คุณสามารถออกจากหน้านี้ได้ ระบบจะดำเนินการประมวลผลต่อในพื้นหลัง"
+    "sourceTextTitle": "ข้อความที่อ่านได้จากเอกสาร"
   },
   "generate": {
     "title": "ตัวเลือกการสร้างสื่อการเรียนรู้",
@@ -164,11 +147,9 @@
     "fixtureWarning": "ข้อมูลจำลองเพื่อการทดสอบ (Fixture Mode)",
     "generateFlashcardsFromThis": "สร้างแฟลชการ์ดจากสรุปนี้",
     "cardsCount": "%{count} ใบ",
-    "dueCount": "ต้องทบทวนวันนี้ %{count} ใบ",
     "questionsCount": "%{count} ข้อ",
     "deleteTitle": "ลบสื่อการเรียนรู้นี้",
-    "deleteDesc": "คุณแน่ใจหรือไม่ว่าต้องการลบสื่อการเรียนรู้นี้?",
-    "sourceNotFound": "เอกสารต้นฉบับถูกลบแล้ว"
+    "deleteDesc": "คุณแน่ใจหรือไม่ว่าต้องการลบสื่อการเรียนรู้นี้?"
   },
   "study": {
     "again": "เริ่มใหม่",
@@ -178,7 +159,6 @@
     "flipHint": "แตะที่การ์ดเพื่อดูเฉลย",
     "hint": "คำใบ้",
     "sourceReference": "อ้างอิงจากเอกสาร",
-    "showAnswer": "ดูเฉลย",
     "submitAnswer": "ส่งคำตอบ",
     "nextQuestion": "ข้อถัดไป",
     "feedbackLoading": "น้องติวกำลังตรวจคำตอบ...",
@@ -191,7 +171,13 @@
     "yourAnswer": "คำตอบของคุณ",
     "modelAnswer": "แนวคำตอบที่ถูกต้อง",
     "explanation": "คำอธิบายเพิ่มเติม",
-    "typeAnswerPlaceholder": "พิมพ์คำตอบของคุณที่นี่..."
+    "typeAnswerPlaceholder": "พิมพ์คำตอบของคุณที่นี่...",
+    "pageRef": "หน้า %{page}",
+    "sourceRefLabel": "อ้างอิง %{label}",
+    "cardFront": "คำถาม (Front)",
+    "cardBack": "คำตอบ (Back)",
+    "cardFrontA11y": "ด้านหน้าบัตรคำ: %{text}. แตะเพื่อดูคำตอบ",
+    "cardBackA11y": "ด้านหลังบัตรคำ: %{text}"
   },
   "chat": {
     "deleteTitle": "ลบการสนทนานี้?",
@@ -206,13 +192,11 @@
     "sending": "กำลังส่ง...",
     "typing": "กำลังพิมพ์คำตอบ...",
     "failedToSend": "ส่งไม่สำเร็จ แตะเพื่อลองใหม่",
-    "copyMessage": "คัดลอกข้อความ",
     "retrySend": "ลองส่งใหม่อีกครั้ง",
     "groundingSource": "จากเอกสาร",
     "groundingGeneral": "ความรู้ทั่วไป",
     "groundingMixed": "ผสมผสาน",
     "groundingInsufficient": "เอกสารไม่มีคำตอบ",
-    "suggestedTitle": "คำถามแนะนำ",
     "charLimit": "%{count}/%{max}",
     "emptyConversation": "เริ่มถามคำถามแรกกับน้องติวได้เลย!"
   },
@@ -243,10 +227,6 @@
     "sectionAccount": "บัญชีผู้ใช้",
     "guestBadge": "ผู้ใช้ชั่วคราว (Guest)",
     "registeredBadge": "บัญชีสมาชิก",
-    "displayName": "ชื่อที่แสดง",
-    "email": "อีเมล",
-    "upgradeAccount": "บันทึกบัญชี / ลงทะเบียน",
-    "signIn": "เข้าสู่ระบบด้วยบัญชีเดิม",
     "signOut": "ออกจากระบบ",
     "sectionPrivacy": "ความเป็นส่วนตัวและข้อมูล",
     "consentStatus": "สถานะการยินยอม AI",
@@ -261,23 +241,11 @@
     "apiUrl": "ที่อยู่เซิร์ฟเวอร์ (API URL)"
   },
   "auth": {
-    "continueGoogle": "ดำเนินการต่อด้วย Google",
-    "continueLine": "ดำเนินการต่อด้วย LINE",
-    "socialUnavailable": "จะเปิดให้เข้าสู่ระบบด้วยบัญชีอื่นเร็ว ๆ นี้",
     "returningToApp": "กำลังเข้าสู่ระบบ… หากเปิดลิงก์เก่า กรุณาเข้าสู่ระบบอีกครั้ง",
     "signInTitle": "เข้าสู่ระบบ",
-    "signInSubtitle": "กลับมาเรียนรู้ต่อกับน้องติว",
     "registerTitle": "ลงทะเบียนเพื่อบันทึกข้อมูล",
-    "registerSubtitle": "ข้อมูลการเรียนทั้งหมดในเครื่องนี้จะถูกผูกกับบัญชีของคุณ",
-    "emailLabel": "อีเมล",
-    "passwordLabel": "รหัสผ่าน (อย่างน้อย 8 ตัวอักษร)",
-    "nameLabel": "ชื่อที่ต้องการให้เรียก",
     "signInButton": "เข้าสู่ระบบ",
     "registerButton": "สร้างบัญชีและบันทึกความก้าวหน้า",
-    "switchToRegister": "ยังไม่มีบัญชี? สมัครสมาชิก",
-    "switchToSignIn": "มีบัญชีอยู่แล้ว? เข้าสู่ระบบ",
-    "upgradeTitle": "อัปเกรดบัญชี",
-    "guestWarning": "หากเข้าสู่ระบบด้วยบัญชีอื่น ข้อมูลในโหมดชั่วคราวบนเครื่องนี้จะถูกแทนที่",
     "clerkMethods": "เข้าสู่ระบบด้วย Google, LINE หรืออีเมล",
     "clerkBackendUnavailable": "เซิร์ฟเวอร์ยังไม่เปิดใช้การเข้าสู่ระบบแบบใหม่ กรุณาใช้บัญชีเดิม",
     "useAnotherAccount": "ใช้บัญชีอื่นในการเข้าสู่ระบบ"
@@ -288,7 +256,8 @@
       "lower_secondary": "มัธยมศึกษาตอนต้น (ม.1-3)",
       "upper_secondary": "มัธยมศึกษาตอนปลาย (ม.4-6)",
       "university": "ระดับมหาวิทยาลัย",
-      "general": "บุคคลทั่วไป"
+      "general": "บุคคลทั่วไป",
+      "auto": "อัตโนมัติ"
     },
     "contentLanguages": {
       "auto": "ตามภาษาเอกสาร (อัตโนมัติ)",
@@ -432,6 +401,7 @@
     "INTERNAL_ERROR": "เกิดข้อผิดพลาดภายในระบบเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง",
     "NETWORK_ERROR": "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ โปรดตรวจสอบว่าเซิร์ฟเวอร์กำลังทำงานและอุปกรณ์อยู่ในเครือข่ายเดียวกัน",
     "CLIENT_TIMEOUT": "การเชื่อมต่อไปยังเซิร์ฟเวอร์หมดเวลา กรุณาลองใหม่อีกครั้ง",
-    "GENERIC_FALLBACK": "เกิดข้อผิดพลาดที่ไม่คาดคิด กรุณาลองใหม่อีกครั้ง"
+    "GENERIC_FALLBACK": "เกิดข้อผิดพลาดที่ไม่คาดคิด กรุณาลองใหม่อีกครั้ง",
+    "REQUEST_CANCELED": "คำขอถูกยกเลิก"
   }
 }

@@ -2,10 +2,13 @@ import { Value } from "@sinclair/typebox/value";
 import { env } from "../../config/env.ts";
 import { AppError } from "../../lib/errors.ts";
 import { EXTRACTION_PROMPT_V1 } from "../prompts/extraction.v1.ts";
-import type { ExtractionOutput } from "../schemas/extraction.ts";
-import { ExtractionSchema } from "../schemas/extraction.ts";
-import type { ExtractionProvider } from "./types.ts";
+import { type ExtractionOutput, ExtractionSchema } from "../schemas/extraction.ts";
+import { backoffMs, extractJsonText, sleepWithSignal } from "./shared.ts";
+import type { ExtractionInput, ExtractionProvider } from "./types.ts";
 
+const MAX_RETRIES = 2;
+
+/** Vision-LLM page transcription through an OpenAI-compatible chat completions endpoint. */
 export class NemotronExtractionProvider implements ExtractionProvider {
   private baseUrl: string;
   private apiKey: string;
@@ -22,44 +25,26 @@ export class NemotronExtractionProvider implements ExtractionProvider {
     this.apiKey = options?.apiKey || env.NEMOTRON_API_KEY || "";
     this.model = options?.model || env.NEMOTRON_MODEL;
     this.maxTokens = options?.maxTokens || env.NEMOTRON_MAX_OUTPUT_TOKENS;
-
-    if (!this.baseUrl || !this.apiKey) {
-      // Don't throw at instancing; throw on usage if unconfigured
-    }
   }
 
   public async extractPage(
-    input: {
-      image: Uint8Array;
-      mime: string;
-      pageHint?: number;
-      languageHint?: "th" | "en";
-    },
+    input: ExtractionInput,
     opts: { signal: AbortSignal },
   ): Promise<ExtractionOutput> {
     if (!this.baseUrl || !this.apiKey) {
+      const missing: string[] = [];
+      if (!this.baseUrl) missing.push("NEMOTRON_BASE_URL");
+      if (!this.apiKey) missing.push("NEMOTRON_API_KEY");
       throw new AppError("AI_NOT_CONFIGURED", {
         message: "Nemotron credentials are not configured",
-        details: {
-          missing: ["NEMOTRON_BASE_URL", "NEMOTRON_API_KEY"].filter((k) => !process.env[k]),
-        },
+        details: { missing },
       });
     }
 
-    const base64Data = Buffer.from(input.image).toString("base64");
-    const dataUri = `data:${input.mime};base64,${base64Data}`;
-
-    const url = `${this.baseUrl.replace(/\/+$/, "")}/chat/completions`;
-
-    const requestBody = {
-      model: this.model,
-      temperature: 0,
-      max_tokens: this.maxTokens,
-      messages: [
-        {
-          role: "system",
-          content: EXTRACTION_PROMPT_V1,
-        },
+    const dataUri = `data:${input.mime};base64,${Buffer.from(input.image).toString("base64")}`;
+    const rawOutput = await this.complete(
+      [
+        { role: "system", content: EXTRACTION_PROMPT_V1 },
         {
           role: "user",
           content: [
@@ -67,70 +52,46 @@ export class NemotronExtractionProvider implements ExtractionProvider {
               type: "text",
               text: `Please transcribe this page (Page ${input.pageHint ?? 1}) according to the schema.`,
             },
-            {
-              type: "image_url",
-              image_url: {
-                url: dataUri,
-              },
-            },
+            { type: "image_url", image_url: { url: dataUri } },
           ],
         },
       ],
-    };
+      opts.signal,
+    );
 
-    const rawOutput = await this.callWithRetry(url, requestBody, opts.signal);
-    const cleanedJson = stripReasoningAndExtractJson(rawOutput);
+    const cleaned = extractJsonText(rawOutput);
+    const first = tryParseExtraction(cleaned);
+    if (first) return first;
 
-    try {
-      const parsed = JSON.parse(cleanedJson);
-      if (Value.Check(ExtractionSchema, parsed)) {
-        return parsed;
-      }
-      // Attempt 1 repair
-      const repaired = await this.repairExtraction(cleanedJson, opts.signal);
-      if (Value.Check(ExtractionSchema, repaired)) {
-        return repaired;
-      }
-    } catch {
-      // Fallback repair attempt
-      const repaired = await this.repairExtraction(rawOutput, opts.signal);
-      if (Value.Check(ExtractionSchema, repaired)) {
-        return repaired;
-      }
-    }
+    // One repair round-trip for malformed or schema-invalid output.
+    const repairedRaw = await this.complete(
+      [
+        {
+          role: "system",
+          content: `${EXTRACTION_PROMPT_V1}\nFix the following invalid JSON so it conforms strictly to the schema. Return JSON only without fences.`,
+        },
+        { role: "user", content: cleaned.slice(0, 4000) },
+      ],
+      opts.signal,
+    );
+    const repaired = tryParseExtraction(extractJsonText(repairedRaw));
+    if (repaired) return repaired;
 
     throw new AppError("AI_OUTPUT_INVALID", {
       message: "Nemotron vision OCR failed to return valid schema output after repair",
     });
   }
 
-  private async repairExtraction(badJson: string, signal: AbortSignal): Promise<any> {
+  private async complete(messages: unknown[], signal: AbortSignal): Promise<string> {
     const url = `${this.baseUrl.replace(/\/+$/, "")}/chat/completions`;
-    const repairBody = {
+    const body = JSON.stringify({
       model: this.model,
       temperature: 0,
       max_tokens: this.maxTokens,
-      messages: [
-        {
-          role: "system",
-          content: `${EXTRACTION_PROMPT_V1}\nFix the following invalid JSON so it conforms strictly to the schema. Return JSON only without fences.`,
-        },
-        {
-          role: "user",
-          content: badJson.slice(0, 4000),
-        },
-      ],
-    };
-    const raw = await this.callWithRetry(url, repairBody, signal);
-    const cleaned = stripReasoningAndExtractJson(raw);
-    return JSON.parse(cleaned);
-  }
+      messages,
+    });
 
-  private async callWithRetry(url: string, body: any, signal: AbortSignal): Promise<string> {
-    const maxRetries = 2;
-    let attempt = 0;
-
-    while (attempt <= maxRetries) {
+    for (let attempt = 0; ; attempt++) {
       if (signal.aborted) {
         throw new AppError("AI_TIMEOUT", { message: "AI request was aborted or timed out" });
       }
@@ -142,34 +103,25 @@ export class NemotronExtractionProvider implements ExtractionProvider {
             "Content-Type": "application/json",
             Authorization: `Bearer ${this.apiKey}`,
           },
-          body: JSON.stringify(body),
+          body,
           signal,
         });
 
-        if (response.status === 429) {
-          const retryAfter = response.headers.get("retry-after");
-          const waitMs = retryAfter
-            ? Number.parseInt(retryAfter, 10) * 1000
-            : 1000 * 2 ** attempt + Math.random() * 500;
-          if (attempt < maxRetries) {
-            attempt++;
-            await Bun.sleep(waitMs);
+        if (response.status === 429 || response.status >= 500) {
+          await response.body?.cancel();
+          if (attempt < MAX_RETRIES) {
+            const waitMs =
+              response.status === 429
+                ? (retryAfterMs(response.headers.get("retry-after")) ?? backoffMs(attempt))
+                : backoffMs(attempt + 1);
+            await sleepWithSignal(waitMs, signal);
             continue;
           }
           throw new AppError("AI_PROVIDER_UNAVAILABLE", {
-            message: "Nemotron provider rate limit exceeded",
-            details: { status: 429 },
-          });
-        }
-
-        if (response.status >= 500) {
-          if (attempt < maxRetries) {
-            attempt++;
-            await Bun.sleep(1000 * 2 ** attempt + Math.random() * 500);
-            continue;
-          }
-          throw new AppError("AI_PROVIDER_UNAVAILABLE", {
-            message: `Nemotron server error: ${response.status}`,
+            message:
+              response.status === 429
+                ? "Nemotron provider rate limit exceeded"
+                : `Nemotron server error: ${response.status}`,
             details: { status: response.status },
           });
         }
@@ -188,46 +140,40 @@ export class NemotronExtractionProvider implements ExtractionProvider {
         }
 
         const data: any = await response.json();
-        const content = data.choices?.[0]?.message?.content || "";
-        return content;
+        return data?.choices?.[0]?.message?.content || "";
       } catch (err: any) {
         if (err instanceof AppError) throw err;
-        if (err.name === "AbortError" || signal.aborted) {
+        if (err?.name === "AbortError" || signal.aborted) {
           throw new AppError("AI_TIMEOUT", { message: "Nemotron request timed out" });
         }
-        if (attempt < maxRetries) {
-          attempt++;
-          await Bun.sleep(1000 * 2 ** attempt + Math.random() * 500);
+        if (attempt < MAX_RETRIES) {
+          await sleepWithSignal(backoffMs(attempt + 1), signal).catch(() => {
+            throw new AppError("AI_TIMEOUT", { message: "Nemotron request timed out" });
+          });
           continue;
         }
         throw new AppError("AI_PROVIDER_UNAVAILABLE", {
-          message: `Nemotron network error: ${err.message}`,
+          message: `Nemotron network error: ${err?.message}`,
         });
       }
     }
-
-    throw new AppError("AI_PROVIDER_UNAVAILABLE", {
-      message: "Nemotron provider failed after retries",
-    });
   }
 }
 
-export function stripReasoningAndExtractJson(raw: string): string {
-  // Discard <think>...</think> spans
-  let text = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-
-  // Strip markdown code fences if present (```json ... ```)
-  const codeFenceMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  if (codeFenceMatch) {
-    text = codeFenceMatch[1].trim();
+function tryParseExtraction(json: string): ExtractionOutput | null {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Value.Check(ExtractionSchema, parsed) ? parsed : null;
+  } catch {
+    return null;
   }
+}
 
-  // Find first { and matching last }
-  const firstBrace = text.indexOf("{");
-  const lastBrace = text.lastIndexOf("}");
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    return text.substring(firstBrace, lastBrace + 1);
-  }
-
-  return text;
+/** Parses a Retry-After header (delta-seconds or HTTP date); null when absent or unparseable. */
+function retryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  return Number.isNaN(date) ? null : Math.max(0, date - Date.now());
 }

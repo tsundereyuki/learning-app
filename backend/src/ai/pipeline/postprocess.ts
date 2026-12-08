@@ -17,21 +17,24 @@ export function resolveSourceRefs(
     }
 
     const chunk = chunksMap.get(ref.chunkId)!;
-    const page = chunk.page;
 
     let validQuote: string | null = null;
     if (ref.quote && typeof ref.quote === "string") {
       const normalizedQuote = ref.quote.replace(/\s+/g, " ").trim();
       const normalizedChunk = chunk.text.replace(/\s+/g, " ");
 
-      if (normalizedQuote.length <= 200 && normalizedChunk.includes(normalizedQuote)) {
+      if (
+        normalizedQuote.length > 0 &&
+        normalizedQuote.length <= 200 &&
+        normalizedChunk.includes(normalizedQuote)
+      ) {
         validQuote = normalizedQuote;
       }
     }
 
     resolved.push({
       chunkId: ref.chunkId,
-      page,
+      page: chunk.page,
       quote: validQuote,
     });
   }
@@ -141,7 +144,7 @@ export function postprocessQuiz(
       const choiceIds = new Set(choices.map((c) => c.id));
       if (!q.correctChoiceId || !choiceIds.has(q.correctChoiceId)) continue;
 
-      // Seeded shuffle of choices so correct position is distributed
+      // Shuffle so the correct answer's position is not always the model's favourite slot.
       const shuffledChoices = shuffleChoices(choices);
 
       validQuestions.push({
@@ -157,8 +160,9 @@ export function postprocessQuiz(
         sourceRefs: resolveSourceRefs(q.sourceRefs, chunksMap),
       });
     } else if (q.type === "true_false") {
-      const correctChoiceId =
-        q.correctChoiceId === "true" || q.correctChoiceId === "false" ? q.correctChoiceId : "true";
+      // An unknown answer key would silently grade every response against a guess; drop it.
+      const correctChoiceId = q.correctChoiceId;
+      if (correctChoiceId !== "true" && correctChoiceId !== "false") continue;
 
       validQuestions.push({
         id: `q-${validQuestions.length + 1}`,
@@ -177,8 +181,8 @@ export function postprocessQuiz(
       });
     } else if (q.type === "short_answer") {
       const accepted = (q.acceptedAnswers || []).map((a) => a.trim()).filter((a) => a.length > 0);
-
-      if (accepted.length === 0 && !q.modelAnswer) continue;
+      const modelAnswer = q.modelAnswer?.trim() || accepted[0];
+      if (!modelAnswer) continue;
 
       validQuestions.push({
         id: `q-${validQuestions.length + 1}`,
@@ -186,8 +190,8 @@ export function postprocessQuiz(
         prompt,
         choices: null,
         correctChoiceId: null,
-        acceptedAnswers: accepted.length > 0 ? accepted : [q.modelAnswer!.trim()],
-        modelAnswer: q.modelAnswer?.trim() || accepted[0],
+        acceptedAnswers: accepted.length > 0 ? accepted : [modelAnswer],
+        modelAnswer,
         explanation,
         difficulty: q.difficulty || "medium",
         sourceRefs: resolveSourceRefs(q.sourceRefs, chunksMap),
@@ -217,15 +221,15 @@ function shuffleChoices<T>(array: T[]): T[] {
   return result;
 }
 
+const MATERIAL_TITLE_LABELS = {
+  summary: "สรุป",
+  flashcards: "แฟลชการ์ด",
+  quiz: "แบบทดสอบ",
+} as const;
+
 export function buildDefaultMaterialTitle(
-  type: "summary" | "flashcards" | "quiz",
+  type: keyof typeof MATERIAL_TITLE_LABELS,
   sourceTitle: string,
 ): string {
-  const labels: Record<string, string> = {
-    summary: "สรุป",
-    flashcards: "แฟลชการ์ด",
-    quiz: "แบบทดสอบ",
-  };
-  const label = labels[type] || "สื่อการเรียน";
-  return `${label} - ${sourceTitle}`;
+  return `${MATERIAL_TITLE_LABELS[type]} - ${sourceTitle}`;
 }

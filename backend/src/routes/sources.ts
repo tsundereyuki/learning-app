@@ -2,6 +2,7 @@ import { Elysia, t } from "elysia";
 import { AppError } from "../lib/errors.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { idempotencyService } from "../services/idempotency.ts";
+import { serializeJob, serializeSource } from "../services/serializers.ts";
 import { sourceService } from "../services/sources.ts";
 
 export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
@@ -20,14 +21,19 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
         throw new AppError("VALIDATION_ERROR", { message: "Idempotency-Key header is required" });
       }
 
-      const files = Array.isArray(body.files) ? body.files : [body.files].filter(Boolean);
+      const files: unknown[] = Array.isArray(body.files)
+        ? body.files
+        : [body.files].filter(Boolean);
       if (files.length === 0) {
         throw new AppError("VALIDATION_ERROR", { message: "At least one file must be uploaded" });
       }
+      if (!files.every((file): file is File => file instanceof Blob)) {
+        throw new AppError("VALIDATION_ERROR", { message: "Every files entry must be a file" });
+      }
 
       const fileData = await Promise.all(
-        files.map(async (file: File) => ({
-          filename: file.name,
+        files.map(async (file) => ({
+          filename: file.name || "upload",
           bytes: new Uint8Array(await file.arrayBuffer()),
           mime: file.type || "application/octet-stream",
         })),
@@ -58,21 +64,12 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
           userId: user.id,
           files: fileData,
           title: body.title,
-          language: body.language as any,
+          language: body.language,
         });
 
         const responsePayload = {
-          source: {
-            ...result.source,
-            createdAt: result.source.createdAt.toISOString(),
-            updatedAt: result.source.updatedAt.toISOString(),
-          },
-          job: {
-            ...result.job,
-            createdAt: result.job.createdAt.toISOString(),
-            startedAt: result.job.startedAt ? result.job.startedAt.toISOString() : null,
-            finishedAt: result.job.finishedAt ? result.job.finishedAt.toISOString() : null,
-          },
+          source: serializeSource(result.source),
+          job: serializeJob(result.job),
         };
 
         await idempotencyService.complete(user.id, idempotencyKey, 202, responsePayload);
@@ -109,14 +106,7 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
         cursor: query.cursor,
       });
 
-      return {
-        items: res.items.map((s) => ({
-          ...s,
-          createdAt: s.createdAt.toISOString(),
-          updatedAt: s.updatedAt.toISOString(),
-        })),
-        nextCursor: res.nextCursor,
-      };
+      return { items: res.items.map(serializeSource), nextCursor: res.nextCursor };
     },
     {
       query: t.Object({
@@ -135,12 +125,7 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
   .get(
     "/:id",
     async ({ user, params }) => {
-      const source = await sourceService.getSource(user.id, params.id);
-      return {
-        ...source,
-        createdAt: source.createdAt.toISOString(),
-        updatedAt: source.updatedAt.toISOString(),
-      };
+      return serializeSource(await sourceService.getSource(user.id, params.id));
     },
     {
       params: t.Object({ id: t.String() }),
@@ -153,12 +138,7 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
   .patch(
     "/:id",
     async ({ user, params, body }) => {
-      const updated = await sourceService.updateSource(user.id, params.id, body.title);
-      return {
-        ...updated,
-        createdAt: updated.createdAt.toISOString(),
-        updatedAt: updated.updatedAt.toISOString(),
-      };
+      return serializeSource(await sourceService.updateSource(user.id, params.id, body.title));
     },
     {
       params: t.Object({ id: t.String() }),
@@ -223,17 +203,8 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
       const result = await sourceService.retrySource(user.id, params.id);
       set.status = 202;
       return {
-        source: {
-          ...result.source,
-          createdAt: result.source.createdAt.toISOString(),
-          updatedAt: result.source.updatedAt.toISOString(),
-        },
-        job: {
-          ...result.job,
-          createdAt: result.job.createdAt.toISOString(),
-          startedAt: result.job.startedAt ? result.job.startedAt.toISOString() : null,
-          finishedAt: result.job.finishedAt ? result.job.finishedAt.toISOString() : null,
-        },
+        source: serializeSource(result.source),
+        job: serializeJob(result.job),
       };
     },
     {

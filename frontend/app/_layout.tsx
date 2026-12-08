@@ -2,12 +2,12 @@ import { createQueryClient, setupFocusManager } from "@/api/queryClient";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { Text } from "@/components/ui/Typography";
 import { ConsentModal } from "@/features/onboarding/ConsentModal";
-import { ClerkProvider } from "@clerk/expo";
-import { tokenCache } from "@clerk/expo/token-cache";
-
+import i18n from "@/i18n";
 import { setupNetworkManager } from "@/lib/network";
 import { useAppFonts } from "@/theme/fonts";
 import { darkPaperTheme, lightPaperTheme } from "@/theme/paperTheme";
+import { ClerkProvider } from "@clerk/expo";
+import { tokenCache } from "@clerk/expo/token-cache";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { useEffect, useState } from "react";
@@ -27,7 +27,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     fontSize: 18,
     fontWeight: "500",
-    color: "#5B5BD6",
   },
 });
 
@@ -41,17 +40,13 @@ export default function RootLayout() {
     return setupFocusManager();
   }, []);
 
-  const app = (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <AppShell />
-      </AuthProvider>
-    </QueryClientProvider>
-  );
-
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      {app}
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <AppShell />
+        </AuthProvider>
+      </QueryClientProvider>
     </ClerkProvider>
   );
 }
@@ -62,15 +57,10 @@ function AppShell() {
   const [systemScheme, setSystemScheme] = useState(Appearance.getColorScheme());
   const preference = user?.preferences?.theme ?? "system";
   const colorScheme = preference === "system" ? systemScheme : preference;
-  const [isReady, setIsReady] = useState(false);
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      setIsReady(true);
-    }
-  }, [fontsLoaded, fontError]);
-
+  // A font error is not fatal: the app falls back to system fonts.
+  const fontsSettled = fontsLoaded || Boolean(fontError);
   const theme = colorScheme === "dark" ? darkPaperTheme : lightPaperTheme;
+
   useEffect(() => {
     Appearance.setColorScheme(preference === "system" ? "unspecified" : preference);
     setSystemScheme(Appearance.getColorScheme());
@@ -80,7 +70,7 @@ function AppShell() {
     return () => subscription.remove();
   }, [preference]);
 
-  if (!isReady || authLoading) {
+  if (!fontsSettled || authLoading) {
     return (
       <PaperProvider theme={theme}>
         <SafeAreaProvider>
@@ -89,12 +79,16 @@ function AppShell() {
             accessibilityLiveRegion="polite"
           >
             <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={[styles.splashText, { color: theme.colors.primary }]}>กำลังโหลด...</Text>
+            <Text style={[styles.splashText, { color: theme.colors.primary }]}>
+              {i18n.t("common.loading")}
+            </Text>
           </View>
         </SafeAreaProvider>
       </PaperProvider>
     );
   }
+
+  const navigationBase = theme.dark ? DarkTheme : DefaultTheme;
 
   return (
     <PaperProvider theme={theme}>
@@ -102,9 +96,9 @@ function AppShell() {
         <StatusBar barStyle={colorScheme === "dark" ? "light-content" : "dark-content"} />
         <ThemeProvider
           value={{
-            ...(theme.dark ? DarkTheme : DefaultTheme),
+            ...navigationBase,
             colors: {
-              ...(theme.dark ? DarkTheme : DefaultTheme).colors,
+              ...navigationBase.colors,
               background: theme.colors.background,
               card: theme.colors.surface,
               text: theme.colors.onSurface,
@@ -136,7 +130,6 @@ function AppShell() {
             <Stack.Screen name="study/quiz/[materialId]" />
             <Stack.Screen name="study/result/[sessionId]" />
             <Stack.Screen name="chat/[conversationId]" />
-            <Stack.Screen name="history" />
             <Stack.Screen name="auth/sign-in" options={{ animation: "fade" }} />
             <Stack.Screen name="auth/register" options={{ animation: "fade" }} />
           </Stack>

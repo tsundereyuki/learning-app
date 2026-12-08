@@ -30,9 +30,8 @@ export class ClerkAuthService {
       identity.externalId && /^[0-9a-f-]{36}$/i.test(identity.externalId)
         ? identity.externalId
         : undefined;
-    const localId = importedId;
-    const [local] = localId
-      ? await db.select().from(schema.users).where(eq(schema.users.id, localId))
+    const [local] = importedId
+      ? await db.select().from(schema.users).where(eq(schema.users.id, importedId))
       : [];
     if (importedId && !local) throw new AppError("SOCIAL_LOGIN_FAILED");
     if (local?.clerkUserId) throw new AppError("SOCIAL_EMAIL_CONFLICT");

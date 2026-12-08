@@ -64,7 +64,7 @@ export const studyRoutes = new Elysia({ prefix: "/v1/study-sessions" })
         userId: user.id,
         sessionId: params.id,
         itemId: body.itemId,
-        rating: body.rating as any,
+        rating: body.rating,
         choiceId: body.choiceId,
         text: body.text,
       });

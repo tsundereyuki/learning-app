@@ -3,6 +3,7 @@ import { AppError } from "../lib/errors.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { idempotencyService } from "../services/idempotency.ts";
 import { materialService } from "../services/materials.ts";
+import { serializeJob, serializeMaterial } from "../services/serializers.ts";
 
 export const materialRoutes = new Elysia({ prefix: "/v1/materials" })
   .use(authPlugin)
@@ -36,14 +37,7 @@ export const materialRoutes = new Elysia({ prefix: "/v1/materials" })
           options: body.options || {},
         });
 
-        const responsePayload = {
-          job: {
-            ...result.job,
-            createdAt: result.job.createdAt.toISOString(),
-            startedAt: result.job.startedAt ? result.job.startedAt.toISOString() : null,
-            finishedAt: result.job.finishedAt ? result.job.finishedAt.toISOString() : null,
-          },
-        };
+        const responsePayload = { job: serializeJob(result.job) };
 
         await idempotencyService.complete(user.id, idempotencyKey, 202, responsePayload);
 
@@ -124,14 +118,7 @@ export const materialRoutes = new Elysia({ prefix: "/v1/materials" })
         cursor: query.cursor,
       });
 
-      return {
-        items: res.items.map((m) => ({
-          ...m,
-          createdAt: m.createdAt.toISOString(),
-          updatedAt: m.updatedAt.toISOString(),
-        })),
-        nextCursor: res.nextCursor,
-      };
+      return { items: res.items.map(serializeMaterial), nextCursor: res.nextCursor };
     },
     {
       query: t.Object({
@@ -151,12 +138,7 @@ export const materialRoutes = new Elysia({ prefix: "/v1/materials" })
   .get(
     "/:id",
     async ({ user, params }) => {
-      const material = await materialService.getMaterial(user.id, params.id);
-      return {
-        ...material,
-        createdAt: material.createdAt.toISOString(),
-        updatedAt: material.updatedAt.toISOString(),
-      };
+      return serializeMaterial(await materialService.getMaterial(user.id, params.id));
     },
     {
       params: t.Object({ id: t.String() }),
@@ -175,11 +157,7 @@ export const materialRoutes = new Elysia({ prefix: "/v1/materials" })
         title: body.title,
         isSaved: body.isSaved,
       });
-      return {
-        ...updated,
-        createdAt: updated.createdAt.toISOString(),
-        updatedAt: updated.updatedAt.toISOString(),
-      };
+      return serializeMaterial(updated);
     },
     {
       params: t.Object({ id: t.String() }),

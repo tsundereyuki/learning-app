@@ -96,9 +96,6 @@ export const createStyles = (theme: AppTheme) =>
       gap: 10,
       marginBottom: 12,
     },
-    extractionStatusText: {
-      flex: 1,
-    },
     qualityBadge: {
       paddingHorizontal: 10,
       paddingVertical: 4,
@@ -185,18 +182,6 @@ export const createStyles = (theme: AppTheme) =>
       fontSize: 13,
       color: theme.colors.onWarningContainer,
     },
-    deleteConfirmText: {
-      fontSize: 14,
-      lineHeight: 22,
-      marginBottom: 8,
-    },
-    keepMaterialsLabel: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      marginTop: 12,
-      paddingVertical: 8,
-    },
     modalOverlay: {
       flex: 1,
       backgroundColor: "rgba(0,0,0,0.5)",
@@ -222,12 +207,6 @@ export const createStyles = (theme: AppTheme) =>
       flexDirection: "row",
       gap: 12,
     },
-    modalButton: {
-      flex: 1,
-      paddingVertical: 12,
-      borderRadius: tokens.radii.md,
-      alignItems: "center",
-    },
     modalButtonCancel: {
       backgroundColor: theme.colors.surfaceVariant,
       borderWidth: 1,
@@ -235,10 +214,6 @@ export const createStyles = (theme: AppTheme) =>
     },
     modalButtonConfirm: {
       backgroundColor: theme.colors.error,
-    },
-    modalButtonText: {
-      fontSize: 15,
-      fontWeight: "600",
     },
     modalButtonTextCancel: {
       color: theme.colors.onSurfaceVariant,

@@ -1,8 +1,7 @@
 import { Text } from "@/components/ui/Typography";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
+import { useAppTheme } from "@/theme/useAppTheme";
 import type React from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import { PrimaryButton } from "./Buttons";
 
 interface EmptyStateProps {
@@ -10,8 +9,10 @@ interface EmptyStateProps {
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
+  /** An emoji (rendered as text) or any custom element. */
   icon?: React.ReactNode;
+  /** A large emoji shown above the icon. */
   illustration?: string;
 }
 
@@ -24,70 +25,68 @@ export function EmptyState({
   icon,
   illustration,
 }: EmptyStateProps) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
+  const { colors } = useAppTheme();
 
+  // Conditions are ternaries so an empty string never reaches a <View> as a
+  // bare text node, which React Native rejects.
   return (
     <View style={[styles.container, style]}>
-      {illustration && (
-        <Text style={[{ color: theme.colors.onSurface }, styles.illustration]}>{illustration}</Text>
-      )}
-      {icon && (
+      {illustration ? (
+        <Text style={[styles.illustration, { color: colors.onSurface }]}>{illustration}</Text>
+      ) : null}
+      {icon ? (
         <View style={styles.iconContainer}>
           {typeof icon === "string" ? (
-            <Text style={[{ color: theme.colors.onSurface }, styles.iconText]}>{icon}</Text>
+            <Text style={[styles.iconText, { color: colors.onSurface }]}>{icon}</Text>
           ) : (
             icon
           )}
         </View>
-      )}
-      <Text style={[styles.title, { color: theme.colors.onSurface }]}>{title}</Text>
-      {description && (
-        <Text style={[styles.description, { color: theme.colors.onSurfaceVariant }]}>
-          {description}
-        </Text>
-      )}
-      {actionLabel && onAction && (
+      ) : null}
+      <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text>
+      {description ? (
+        <Text style={[styles.description, { color: colors.onSurfaceVariant }]}>{description}</Text>
+      ) : null}
+      {actionLabel && onAction ? (
         <PrimaryButton label={actionLabel} onPress={onAction} style={styles.actionButton} />
-      )}
+      ) : null}
     </View>
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      paddingHorizontal: 24,
-      paddingVertical: 24,
-      alignItems: "center",
-      justifyContent: "center",
-      marginVertical: 16,
-    },
-    illustration: {
-      fontSize: 48,
-      marginBottom: 16,
-    },
-    iconContainer: {
-      marginBottom: 12,
-    },
-    iconText: {
-      fontSize: 42,
-      lineHeight: 50,
-    },
-    title: {
-      fontSize: 18,
-      fontWeight: "700",
-      textAlign: "center",
-      marginBottom: 8,
-    },
-    description: {
-      fontSize: 14,
-      lineHeight: 22,
-      textAlign: "center",
-      marginBottom: 20,
-      maxWidth: 320,
-    },
-    actionButton: {
-      minWidth: 160,
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    paddingHorizontal: 24,
+    paddingVertical: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    marginVertical: 16,
+  },
+  illustration: {
+    fontSize: 48,
+    marginBottom: 16,
+  },
+  iconContainer: {
+    marginBottom: 12,
+  },
+  iconText: {
+    fontSize: 42,
+    lineHeight: 50,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  description: {
+    fontSize: 14,
+    lineHeight: 22,
+    textAlign: "center",
+    marginBottom: 20,
+    maxWidth: 320,
+  },
+  actionButton: {
+    minWidth: 160,
+  },
+});

@@ -49,9 +49,4 @@ export const createStyles = (theme: AppTheme) =>
       fontSize: 14,
       marginTop: 4,
     },
-    buttonGroup: {
-      flexDirection: "row",
-      gap: 12,
-      marginTop: 32,
-    },
   });

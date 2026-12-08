@@ -4,14 +4,9 @@ export type ErrorCode =
   | "SOCIAL_EMAIL_CONFLICT"
   | "VALIDATION_ERROR"
   | "UNAUTHENTICATED"
-  | "TOKEN_EXPIRED"
-  | "INVALID_CREDENTIALS"
-  | "REFRESH_TOKEN_INVALID"
-  | "REFRESH_TOKEN_REUSED"
   | "FORBIDDEN"
   | "CONSENT_REQUIRED"
   | "NOT_FOUND"
-  | "EMAIL_TAKEN"
   | "REQUEST_IN_PROGRESS"
   | "SOURCE_NOT_READY"
   | "JOB_NOT_RETRYABLE"
@@ -76,30 +71,6 @@ const ERROR_METADATA: Record<
     th: "กรุณาเข้าสู่ระบบก่อนใช้งาน",
     en: "Authentication required",
   },
-  TOKEN_EXPIRED: {
-    httpStatus: 401,
-    retryable: true,
-    th: "โทเคนหมดอายุ กรุณาต่ออายุโทเคน",
-    en: "Access token expired",
-  },
-  INVALID_CREDENTIALS: {
-    httpStatus: 401,
-    retryable: false,
-    th: "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
-    en: "Invalid email or password",
-  },
-  REFRESH_TOKEN_INVALID: {
-    httpStatus: 401,
-    retryable: false,
-    th: "รีเฟรชโทเคนไม่ถูกต้องหรือหมดอายุ",
-    en: "Refresh token is invalid or expired",
-  },
-  REFRESH_TOKEN_REUSED: {
-    httpStatus: 401,
-    retryable: false,
-    th: "ตรวจพบการใช้โทเคนซ้ำ กรุณาเข้าสู่ระบบใหม่",
-    en: "Refresh token reuse detected; session revoked",
-  },
   FORBIDDEN: {
     httpStatus: 403,
     retryable: false,
@@ -117,12 +88,6 @@ const ERROR_METADATA: Record<
     retryable: false,
     th: "ไม่พบข้อมูลที่ต้องการ",
     en: "Resource not found",
-  },
-  EMAIL_TAKEN: {
-    httpStatus: 409,
-    retryable: false,
-    th: "อีเมลนี้ถูกใช้งานแล้ว",
-    en: "Email is already registered",
   },
   REQUEST_IN_PROGRESS: {
     httpStatus: 409,

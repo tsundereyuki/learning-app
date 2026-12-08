@@ -60,6 +60,10 @@ jest.mock("@/auth/AuthProvider", () => ({
   }),
 }));
 
+jest.mock("@/api/endpoints/meta", () => ({
+  getMeta: jest.fn().mockResolvedValue({ apiVersion: "1" }),
+}));
+
 jest.mock("@/api/endpoints/me", () => ({
   getMe: (...args: unknown[]) => mockGetMe(...args),
   updateMe: (...args: unknown[]) => mockUpdateMe(...args),

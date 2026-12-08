@@ -1,12 +1,18 @@
 import { Elysia } from "elysia";
 import { AppError } from "../lib/errors.ts";
+import { isValidUuid } from "../lib/ids.ts";
 import { logger } from "../lib/logger.ts";
 
 export const errorsPlugin = new Elysia({ name: "errors-handler" }).onError(
   { as: "global" },
   ({ code, error, set, request }) => {
     const lang = request.headers.get("accept-language")?.startsWith("en") ? "en" : "th";
-    const requestId = request.headers.get("x-request-id") || undefined;
+    // Prefer the validated ID the request-id plugin assigned over the raw client header.
+    // Unmatched routes never reach that plugin, so fall back to a well-formed client header.
+    const assigned = set.headers["x-request-id"];
+    const header = request.headers.get("x-request-id");
+    const requestId =
+      typeof assigned === "string" ? assigned : header && isValidUuid(header) ? header : undefined;
 
     if (error instanceof AppError) {
       set.status = error.httpStatus;

@@ -1,23 +1,23 @@
 import { eq } from "drizzle-orm";
-import { generateMaterial } from "../../ai/pipeline/generate.ts";
+import { type MaterialType, generateMaterial } from "../../ai/pipeline/generate.ts";
 import { getGenerationProvider } from "../../ai/providers/factory.ts";
 import { getDb, schema } from "../../db/client.ts";
 import { AppError } from "../../lib/errors.ts";
 import type { ChunkItem } from "../../processing/retrieval.ts";
+import type { UpdateProgress } from "../loop.ts";
 
 export interface GenerateJobPayload {
   materialId?: string;
   sourceId: string;
   userId: string;
-  type: "summary" | "flashcards" | "quiz";
+  type: MaterialType;
   title?: string;
   options: Record<string, any>;
 }
 
 export async function processGenerateJob(
-  jobId: string,
   payload: GenerateJobPayload,
-  updateProgress: (stage: string, progress: number, detail?: any) => Promise<void>,
+  updateProgress: UpdateProgress,
   signal: AbortSignal,
 ): Promise<{ materialId: string }> {
   const db = getDb();
@@ -34,18 +34,16 @@ export async function processGenerateJob(
   if (!source) {
     throw new AppError("NOT_FOUND", { message: "Source not found" });
   }
-
   if (source.status !== "ready" && source.status !== "partial") {
     throw new AppError("SOURCE_NOT_READY", { message: "Source is not ready for generation" });
   }
 
-  const rawChunks = await db
+  const rows = await db
     .select()
     .from(schema.sourceChunks)
     .where(eq(schema.sourceChunks.sourceId, sourceId))
     .orderBy(schema.sourceChunks.idx);
-
-  const chunks: ChunkItem[] = rawChunks.map((c) => ({
+  const chunks: ChunkItem[] = rows.map((c) => ({
     id: `c${c.idx}`,
     index: c.idx,
     page: c.page,
@@ -55,58 +53,43 @@ export async function processGenerateJob(
 
   await updateProgress("generating", 45);
 
-  const provider = getGenerationProvider();
   const result = await generateMaterial(
     {
       type,
-      sourceId,
       sourceTitle: source.title,
       sourceLanguage: source.language,
       options,
       chunks,
-      userPreferences: (user.preferences as any) || {},
+      userPreferences: (user.preferences as GenerateUserPreferences | null) || {},
     },
-    provider,
+    getGenerationProvider(),
     signal,
   );
 
   await updateProgress("validating_output", 80);
-
   await updateProgress("saving", 95);
 
   const finalTitle = title?.trim() || result.title;
+  const generated = {
+    title: finalTitle,
+    content: result.content,
+    options: result.options,
+    generatedBy: result.generatedBy,
+  };
 
-  let materialId = payload.materialId;
+  if (payload.materialId) {
+    await db
+      .update(schema.materials)
+      .set({ ...generated, updatedAt: new Date() })
+      .where(eq(schema.materials.id, payload.materialId));
+    return { materialId: payload.materialId };
+  }
 
-  await db.transaction(async (tx) => {
-    if (materialId) {
-      await tx
-        .update(schema.materials)
-        .set({
-          title: finalTitle,
-          content: result.content,
-          options: result.options,
-          generatedBy: result.generatedBy,
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.materials.id, materialId));
-    } else {
-      const [inserted] = await tx
-        .insert(schema.materials)
-        .values({
-          userId,
-          sourceId,
-          type,
-          title: finalTitle,
-          content: result.content,
-          options: result.options,
-          isSaved: false,
-          generatedBy: result.generatedBy,
-        })
-        .returning({ id: schema.materials.id });
-      materialId = inserted.id;
-    }
-  });
-
-  return { materialId: materialId! };
+  const [inserted] = await db
+    .insert(schema.materials)
+    .values({ userId, sourceId, type, isSaved: false, ...generated })
+    .returning({ id: schema.materials.id });
+  return { materialId: inserted.id };
 }
+
+type GenerateUserPreferences = { contentLanguage?: string; level?: string };

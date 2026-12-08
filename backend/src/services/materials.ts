@@ -3,8 +3,8 @@ import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { sha256 } from "../lib/hash.ts";
 import { generateId } from "../lib/ids.ts";
-import { computeNextLeitnerState } from "./leitner.ts";
 import { checkAndIncrementGenerationQuota } from "./quota.ts";
+import { pageLimit, parseDateCursor, toMaterialSummary } from "./serializers.ts";
 
 export class MaterialService {
   public async createMaterial(params: {
@@ -133,7 +133,7 @@ export class MaterialService {
     cursor?: string;
   }) {
     const db = getDb();
-    const limit = Math.min(Math.max(params.limit || 20, 1), 50);
+    const limit = pageLimit(params.limit);
 
     const conditions = [eq(schema.materials.userId, params.userId)];
 
@@ -150,8 +150,7 @@ export class MaterialService {
       conditions.push(ilike(schema.materials.title, `%${params.q.trim()}%`));
     }
     if (params.cursor) {
-      const cursorDate = new Date(params.cursor);
-      conditions.push(lt(schema.materials.createdAt, cursorDate));
+      conditions.push(lt(schema.materials.createdAt, parseDateCursor(params.cursor)));
     }
 
     const items = await db
@@ -163,36 +162,17 @@ export class MaterialService {
 
     let nextCursor: string | null = null;
     if (items.length > limit) {
-      const nextItem = items.pop()!;
-      nextCursor = nextItem.createdAt.toISOString();
+      items.pop();
+      nextCursor = items[items.length - 1].createdAt.toISOString();
     }
 
-    // Transform to MaterialSummary (no content, add itemCount)
-    const summaryItems = items.map((m) => {
-      let itemCount = 0;
-      const content = m.content as any;
-      if (m.type === "summary") {
-        itemCount = (content?.keyPoints || []).length;
-      } else if (m.type === "flashcards") {
-        itemCount = (content?.cards || []).length;
-      } else if (m.type === "quiz") {
-        itemCount = (content?.questions || []).length;
-      }
-
-      const { content: _, ...rest } = m;
-      return {
-        ...rest,
-        itemCount,
-      };
-    });
-
-    return { items: summaryItems, nextCursor };
+    return { items: items.map(toMaterialSummary), nextCursor };
   }
 
   public async deleteMaterial(userId: string, materialId: string) {
-    const db = getDb();
     await this.getMaterial(userId, materialId); // verify ownership
-    await db.delete(schema.materials).where(eq(schema.materials.id, materialId));
+    // Study sessions, answers and card progress cascade with the material.
+    await getDb().delete(schema.materials).where(eq(schema.materials.id, materialId));
   }
 
   public async getFlashcardProgress(userId: string, materialId: string) {

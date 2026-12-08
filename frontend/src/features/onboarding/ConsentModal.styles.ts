@@ -14,10 +14,6 @@ export const createStyles = (theme: AppTheme) =>
       marginBottom: 24,
       lineHeight: 24,
     },
-    consentText: {
-      lineHeight: 22,
-      marginBottom: 16,
-    },
     privacyButton: {
       marginBottom: 24,
     },

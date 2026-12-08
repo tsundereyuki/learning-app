@@ -15,13 +15,7 @@ jest.mock("expo-file-system", () => ({
   File: jest.fn(),
 }));
 
-import {
-  getImageDimensions,
-  imageToBase64,
-  prepareImageForUpload,
-  prepareImagesForUpload,
-  validateFileSize,
-} from "@/lib/imageUtils";
+import { prepareImageForUpload, prepareImagesForUpload } from "@/lib/imageUtils";
 import { File } from "expo-file-system";
 import { manipulateAsync } from "expo-image-manipulator";
 
@@ -40,42 +34,6 @@ describe("imageUtils", () => {
         return mockFileSize;
       },
     }));
-  });
-
-  describe("validateFileSize", () => {
-    it("returns true for a file under the limit", () => {
-      expect(validateFileSize(1024, 2048)).toBe(true);
-    });
-
-    it("returns false for an oversized file", () => {
-      expect(validateFileSize(2048, 1024)).toBe(false);
-    });
-
-    it("returns true for a file of exactly the limit size", () => {
-      expect(validateFileSize(1024, 1024)).toBe(true);
-    });
-  });
-
-  describe("getImageDimensions", () => {
-    it("returns the dimensions of the image", async () => {
-      mockManipulateAsync.mockResolvedValue({
-        uri: "file://out.jpg",
-        width: 1920,
-        height: 1080,
-        base64: "",
-      });
-
-      await expect(getImageDimensions("file://test.jpg")).resolves.toEqual({
-        width: 1920,
-        height: 1080,
-      });
-    });
-
-    it("returns null when the image cannot be read", async () => {
-      mockManipulateAsync.mockRejectedValue(new Error("Failed"));
-
-      await expect(getImageDimensions("file://test.jpg")).resolves.toBeNull();
-    });
   });
 
   describe("prepareImageForUpload", () => {
@@ -160,6 +118,21 @@ describe("imageUtils", () => {
       expect(qualities.some((q: number) => q < 0.85)).toBe(true);
     });
 
+    it("re-encodes the resized image, not the previous low-quality attempt", async () => {
+      let calls = 0;
+      mockManipulateAsync.mockImplementation(async () => {
+        calls += 1;
+        return { uri: `file:///cache/out${calls}.jpg`, width: 100, height: 100, base64: "" };
+      });
+      mockFileSize = 5_000_000;
+
+      await prepareImageForUpload("file:///tmp/big.jpg", 1_000_000);
+
+      const fallbackSources = mockManipulateAsync.mock.calls.slice(1).map((call) => call[0]);
+      expect(fallbackSources.length).toBe(3);
+      expect(new Set(fallbackSources)).toEqual(new Set(["file:///cache/out1.jpg"]));
+    });
+
     it("throws a readable error when the image cannot be processed", async () => {
       mockManipulateAsync.mockRejectedValue(new Error("boom"));
 
@@ -183,32 +156,6 @@ describe("imageUtils", () => {
       expect(files).toHaveLength(2);
       expect(files[0].uri).toBe("file:///a.jpg.jpg");
       expect(files[1].uri).toBe("file:///b.jpg.jpg");
-    });
-  });
-
-  describe("imageToBase64", () => {
-    it("returns the base64 payload", async () => {
-      mockManipulateAsync.mockResolvedValue({
-        uri: "file:///cache/out.jpg",
-        width: 100,
-        height: 100,
-        base64: "aGVsbG8=",
-      });
-
-      await expect(imageToBase64("file:///tmp/a.jpg")).resolves.toBe("aGVsbG8=");
-      expect(mockManipulateAsync).toHaveBeenCalledWith(
-        "file:///tmp/a.jpg",
-        [],
-        expect.objectContaining({ base64: true }),
-      );
-    });
-
-    it("throws a readable error when the conversion fails", async () => {
-      mockManipulateAsync.mockRejectedValue(new Error("boom"));
-
-      await expect(imageToBase64("file:///tmp/a.jpg")).rejects.toThrow(
-        "Failed to convert image to base64",
-      );
     });
   });
 });

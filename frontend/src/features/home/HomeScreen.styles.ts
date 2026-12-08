@@ -4,10 +4,6 @@ import { StyleSheet } from "react-native";
 
 export const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: "transparent",
-    },
     scrollView: {
       flex: 1,
     },
@@ -178,28 +174,8 @@ export const createStyles = (theme: AppTheme) =>
       flexDirection: "row",
       gap: 12,
     },
-    emptyContainer: {
-      paddingVertical: 40,
-      alignItems: "center",
-    },
     bannerContainer: {
       marginBottom: 16,
       paddingHorizontal: 20,
-    },
-    fixtureBanner: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 8,
-      padding: 12,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.warningContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.warning,
-    },
-    fixtureText: {
-      fontSize: 13,
-      fontWeight: "500",
-      color: theme.colors.onWarningContainer,
-      flex: 1,
     },
   });

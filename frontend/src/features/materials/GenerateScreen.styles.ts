@@ -73,22 +73,6 @@ export const createStyles = (theme: AppTheme) =>
       fontWeight: "700",
       marginBottom: 12,
     },
-    optionRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      paddingVertical: 12,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.colors.surfaceVariant,
-    },
-    optionLabel: {
-      fontSize: 15,
-      fontWeight: "500",
-    },
-    optionValue: {
-      fontSize: 14,
-      color: theme.colors.onSurfaceVariant,
-    },
     sliderContainer: {
       paddingVertical: 8,
     },
@@ -165,11 +149,5 @@ export const createStyles = (theme: AppTheme) =>
       marginTop: 20,
       marginBottom: 8,
       textAlign: "center",
-    },
-    generatingSubtitle: {
-      fontSize: 14,
-      color: theme.colors.onSurfaceVariant,
-      textAlign: "center",
-      marginBottom: 24,
     },
   });

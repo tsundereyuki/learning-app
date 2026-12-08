@@ -122,11 +122,6 @@ export const createStyles = (theme: AppTheme) =>
       paddingHorizontal: 16,
       paddingBottom: 16,
     },
-    questionPrompt: {
-      fontSize: 15,
-      fontWeight: "600",
-      marginBottom: 12,
-    },
     answerRow: {
       flexDirection: "row",
       gap: 8,
@@ -141,31 +136,6 @@ export const createStyles = (theme: AppTheme) =>
     answerText: {
       fontSize: 13,
       lineHeight: 20,
-    },
-    explanation: {
-      marginTop: 12,
-      padding: 12,
-      borderRadius: tokens.radii.md,
-      backgroundColor: theme.colors.successContainer,
-      borderWidth: 1,
-      borderColor: theme.colors.success,
-    },
-    explanationLabel: {
-      fontSize: 12,
-      fontWeight: "600",
-      color: theme.colors.onSuccessContainer,
-      marginBottom: 4,
-    },
-    explanationText: {
-      fontSize: 13,
-      lineHeight: 20,
-      color: theme.colors.onSuccessContainer,
-    },
-    sourceRefs: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 4,
-      marginTop: 12,
     },
     actionRow: {
       flexDirection: "row",

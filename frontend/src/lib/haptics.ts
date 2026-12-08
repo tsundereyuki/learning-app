@@ -1,46 +1,23 @@
 import * as Haptics from "expo-haptics";
 
+/** Run a haptic effect, ignoring platforms without haptics support. */
+async function play(effect: () => Promise<void>): Promise<void> {
+  try {
+    await effect();
+  } catch {
+    // Unsupported platform: haptics are optional feedback.
+  }
+}
+
+const impact = (style: Haptics.ImpactFeedbackStyle) => () => play(() => Haptics.impactAsync(style));
+const notify = (type: Haptics.NotificationFeedbackType) => () =>
+  play(() => Haptics.notificationAsync(type));
+
 export const haptics = {
-  light: async () => {
-    try {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {
-      // Ignore unsupported platforms
-    }
-  },
-  medium: async () => {
-    try {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    } catch {
-      // Ignore unsupported platforms
-    }
-  },
-  heavy: async () => {
-    try {
-      await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    } catch {
-      // Ignore unsupported platforms
-    }
-  },
-  success: async () => {
-    try {
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    } catch {
-      // Ignore unsupported platforms
-    }
-  },
-  warning: async () => {
-    try {
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    } catch {
-      // Ignore unsupported platforms
-    }
-  },
-  error: async () => {
-    try {
-      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-    } catch {
-      // Ignore unsupported platforms
-    }
-  },
+  light: impact(Haptics.ImpactFeedbackStyle.Light),
+  medium: impact(Haptics.ImpactFeedbackStyle.Medium),
+  heavy: impact(Haptics.ImpactFeedbackStyle.Heavy),
+  success: notify(Haptics.NotificationFeedbackType.Success),
+  warning: notify(Haptics.NotificationFeedbackType.Warning),
+  error: notify(Haptics.NotificationFeedbackType.Error),
 };

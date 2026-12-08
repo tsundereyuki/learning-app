@@ -6,30 +6,24 @@
     "delete": "Delete",
     "retry": "Try Again",
     "close": "Close",
-    "back": "Back",
     "next": "Next",
     "done": "Done",
-    "search": "Search",
     "loading": "Loading...",
     "error": "Error",
-    "success": "Success",
-    "refresh": "Refresh",
-    "edit": "Edit",
-    "create": "Create",
     "start": "Start",
-    "submit": "Submit",
     "viewAll": "View All",
-    "copy": "Copy",
-    "copied": "Copied",
     "filter": "Filter",
-    "offlineNotice": "No internet connection. Some actions are disabled."
+    "empty": "Nothing here yet",
+    "none": "None selected",
+    "pages": "pages",
+    "photos": "photos",
+    "selected": "%{count} selected"
   },
   "navigation": {
     "home": "Home",
     "library": "Library",
     "chat": "Ask Tiw",
     "settings": "Settings",
-    "scan": "Scan",
     "history": "Study History"
   },
   "onboarding": {
@@ -65,20 +59,14 @@
     "statsSessions": "Sessions This Week",
     "emptyTitle": "Create your first study material",
     "emptyDesc": "Tap scan notes or import document to let Nong Tiw generate summaries and flashcards.",
-    "fixtureBanner": "Test Data (Fixture Mode)",
-    "aiDisabledBanner": "AI system is currently unconfigured or disabled.",
-    "guestUpgradeBanner": "Save your learning progress in an account",
-    "upgradeNow": "Register Now"
+    "fixtureBanner": "Test Data (Fixture Mode)"
   },
   "capture": {
     "title": "Scan Document",
     "takePhoto": "Capture",
-    "multiPageHint": "Max %{max} pages per document",
     "pageCount": "%{count} pages captured",
-    "torch": "Toggle Flashlight",
     "flipCamera": "Flip Camera",
     "reviewAction": "Review (%{count})",
-    "frameGuide": "Align document within the frame",
     "tips": "Hold straight with good lighting for best OCR accuracy",
     "cameraDeniedTitle": "Camera Permission Required",
     "cameraDeniedDesc": "Please allow camera access in device settings to take photos of documents.",
@@ -91,9 +79,7 @@
     "sourceTitlePlaceholder": "Document title (optional)",
     "langHint": "Document language hint",
     "submit": "Start Analysis",
-    "uploading": "Uploading...",
-    "pagesCount": "%{count} photos",
-    "uploadProgress": "Uploading %{percent}%"
+    "uploading": "Uploading..."
   },
   "import": {
     "title": "Import Document or Photos",
@@ -102,7 +88,6 @@
     "documentTitle": "Choose Document File",
     "documentDesc": "Supports PDF, DOCX, TXT (up to %{maxMb} MB)",
     "fileTooBig": "File exceeds maximum size (%{maxMb} MB)",
-    "unsupportedType": "File type not supported",
     "tooManyImages": "You can select up to %{max} photos",
     "mutuallyExclusiveDocument": "Remove the selected document before choosing photos",
     "mutuallyExclusiveImages": "Remove the selected photos before choosing a document",
@@ -121,7 +106,6 @@
     "deleteConfirmTitle": "Delete Source Document",
     "deleteConfirmDesc": "Are you sure you want to delete this source?",
     "keepMaterials": "Keep derived summaries and study materials",
-    "deleteCascade": "Delete source and all derived study materials",
     "chunksCount": "%{count} text chunks",
     "charsCount": "%{count} characters",
     "pagesCount": "%{count} pages",
@@ -129,8 +113,7 @@
     "extractionPartial": "Partially Extracted",
     "extractionFailed": "Extraction Failed",
     "retryProcessing": "Retry Analysis",
-    "sourceTextTitle": "Extracted Text Chunks",
-    "leaveNote": "You may leave this screen. Processing will continue in background."
+    "sourceTextTitle": "Extracted Text Chunks"
   },
   "generate": {
     "title": "Generation Options",
@@ -164,11 +147,9 @@
     "fixtureWarning": "Test Data (Fixture Mode)",
     "generateFlashcardsFromThis": "Generate Flashcards from Summary",
     "cardsCount": "%{count} cards",
-    "dueCount": "%{count} cards due today",
     "questionsCount": "%{count} questions",
     "deleteTitle": "Delete Material",
-    "deleteDesc": "Are you sure you want to delete this study material?",
-    "sourceNotFound": "Original source document was deleted"
+    "deleteDesc": "Are you sure you want to delete this study material?"
   },
   "study": {
     "again": "Again",
@@ -178,7 +159,6 @@
     "flipHint": "Tap card to reveal answer",
     "hint": "Hint",
     "sourceReference": "Source Reference",
-    "showAnswer": "Show Answer",
     "submitAnswer": "Submit Answer",
     "nextQuestion": "Next Question",
     "feedbackLoading": "Nong Tiw is evaluating your answer...",
@@ -191,7 +171,13 @@
     "yourAnswer": "Your Answer",
     "modelAnswer": "Model Answer",
     "explanation": "Explanation",
-    "typeAnswerPlaceholder": "Type your answer here..."
+    "typeAnswerPlaceholder": "Type your answer here...",
+    "pageRef": "Page %{page}",
+    "sourceRefLabel": "Reference %{label}",
+    "cardFront": "Question (Front)",
+    "cardBack": "Answer (Back)",
+    "cardFrontA11y": "Card front: %{text}. Tap to reveal the answer",
+    "cardBackA11y": "Card back: %{text}"
   },
   "chat": {
     "deleteTitle": "Delete this conversation?",
@@ -206,13 +192,11 @@
     "sending": "Sending...",
     "typing": "Typing an answer...",
     "failedToSend": "Failed to send. Tap to retry.",
-    "copyMessage": "Copy Message",
     "retrySend": "Try sending again",
     "groundingSource": "From Source",
     "groundingGeneral": "General Knowledge",
     "groundingMixed": "Mixed",
     "groundingInsufficient": "Source Lacks Answer",
-    "suggestedTitle": "Suggested Follow-ups",
     "charLimit": "%{count}/%{max}",
     "emptyConversation": "Ask your first question to Nong Tiw!"
   },
@@ -243,10 +227,6 @@
     "sectionAccount": "Account",
     "guestBadge": "Guest User",
     "registeredBadge": "Registered Member",
-    "displayName": "Display Name",
-    "email": "Email",
-    "upgradeAccount": "Save Account / Register",
-    "signIn": "Sign In to Existing Account",
     "signOut": "Log Out",
     "sectionPrivacy": "Privacy & Data",
     "consentStatus": "AI Processing Consent",
@@ -261,23 +241,11 @@
     "apiUrl": "Server API URL"
   },
   "auth": {
-    "continueGoogle": "Continue with Google",
-    "continueLine": "Continue with LINE",
-    "socialUnavailable": "Social sign-in will be available soon.",
     "returningToApp": "Completing sign-in… If you opened an old link, please sign in again.",
     "signInTitle": "Sign In",
-    "signInSubtitle": "Welcome back to your study journey",
     "registerTitle": "Register Account",
-    "registerSubtitle": "Your study progress on this device will be linked to your account",
-    "emailLabel": "Email",
-    "passwordLabel": "Password (at least 8 characters)",
-    "nameLabel": "Preferred Name",
     "signInButton": "Sign In",
     "registerButton": "Create Account & Save Data",
-    "switchToRegister": "Don't have an account? Sign Up",
-    "switchToSignIn": "Already have an account? Sign In",
-    "upgradeTitle": "Upgrade Account",
-    "guestWarning": "Signing into a different account replaces current guest data on this device.",
     "clerkMethods": "Sign in with Google, LINE, or email",
     "clerkBackendUnavailable": "Clerk sign-in is not enabled on this server yet. Please use your existing account.",
     "useAnotherAccount": "Use another sign-in account"
@@ -288,7 +256,8 @@
       "lower_secondary": "Lower Secondary (Grades 7-9)",
       "upper_secondary": "Upper Secondary (Grades 10-12)",
       "university": "University",
-      "general": "General Public"
+      "general": "General Public",
+      "auto": "Auto"
     },
     "contentLanguages": {
       "auto": "Follow Source (Auto)",
@@ -432,6 +401,7 @@
     "INTERNAL_ERROR": "An unexpected server error occurred. Please try again.",
     "NETWORK_ERROR": "Unable to reach the server. Check that it is running and that this device is on the same network.",
     "CLIENT_TIMEOUT": "Connection timed out. Please try again.",
-    "GENERIC_FALLBACK": "An unexpected error occurred. Please try again."
+    "GENERIC_FALLBACK": "An unexpected error occurred. Please try again.",
+    "REQUEST_CANCELED": "The request was canceled"
   }
 }

@@ -6,12 +6,13 @@ import { Text } from "@/components/ui/Typography";
 
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { sourceStatusColors } from "@/features/sources/sourceDisplay";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { haptics } from "@/lib/haptics";
 import { createStyles } from "./HistoryScreen.styles";
 
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -25,15 +26,7 @@ const JOB_TYPE_ICONS: Record<string, string> = {
   generate_quiz: "❓",
 };
 
-const createJOB_STATUS_COLORS = (
-  theme: AppTheme,
-): Record<string, { bg: string; text: string }> => ({
-  queued: { bg: theme.colors.surfaceVariant, text: theme.colors.onSurfaceVariant },
-  running: { bg: theme.colors.infoContainer, text: theme.colors.onInfoContainer },
-  succeeded: { bg: theme.colors.successContainer, text: theme.colors.onSuccessContainer },
-  failed: { bg: theme.colors.errorContainer, text: theme.colors.onErrorContainer },
-  canceled: { bg: theme.colors.surfaceVariant, text: theme.colors.onSurfaceVariant },
-});
+const PAGE_SIZE = 20;
 
 const SESSION_MODE_ICONS = {
   flashcards: "🃏",
@@ -43,55 +36,69 @@ const SESSION_MODE_ICONS = {
 export default function HistoryScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles, theme);
-  const JOB_STATUS_COLORS = createJOB_STATUS_COLORS(theme);
   const { isAuthenticated } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
   const [sessions, setSessions] = useState<StudySession[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
-  const sessionsCursor = useRef<string | undefined>(undefined);
-  const [hasMoreSessions, setHasMoreSessions] = useState(true);
   const [error, setError] = useState<unknown>(null);
+  const sessionsCursor = useRef<string | undefined>(undefined);
+  const [hasMoreSessions, setHasMoreSessions] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Bumped by every refresh so a late "load more" page cannot be appended to a newer list.
+  const generationRef = useRef(0);
+  const loadingMoreRef = useRef(false);
 
-  const fetchData = useCallback(async (reset = false) => {
+  const refresh = useCallback(async () => {
+    const generation = ++generationRef.current;
     try {
       const [sessionsRes, homeRes] = await Promise.all([
-        getStudySessions({
-          limit: 20,
-          cursor: reset ? undefined : sessionsCursor.current,
-        }),
+        getStudySessions({ limit: PAGE_SIZE }),
         getHome(),
       ]);
-      if (reset) {
-        setSessions(sessionsRes.items);
-      } else {
-        setSessions((prev) => [...prev, ...sessionsRes.items]);
-      }
+      if (generation !== generationRef.current) return;
+      setSessions(sessionsRes.items);
       sessionsCursor.current = sessionsRes.nextCursor ?? undefined;
-      setHasMoreSessions(!!sessionsRes.nextCursor);
+      setHasMoreSessions(Boolean(sessionsRes.nextCursor));
       setJobs(homeRes.activeJobs);
       setError(null);
-    } catch (err: any) {
-      setError(err);
+    } catch (err) {
+      if (generation === generationRef.current) setError(err);
     } finally {
-      setRefreshing(false);
+      if (generation === generationRef.current) setRefreshing(false);
+    }
+  }, []);
+
+  const loadMoreSessions = useCallback(async () => {
+    if (loadingMoreRef.current || !sessionsCursor.current) return;
+    const generation = generationRef.current;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const res = await getStudySessions({ limit: PAGE_SIZE, cursor: sessionsCursor.current });
+      if (generation !== generationRef.current) return;
+      setSessions((prev) => [...prev, ...res.items]);
+      sessionsCursor.current = res.nextCursor ?? undefined;
+      setHasMoreSessions(Boolean(res.nextCursor));
+    } catch (err) {
+      if (generation === generationRef.current) setError(err);
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
     }
   }, []);
 
   const onRefresh = useCallback(() => {
     haptics.light();
     setRefreshing(true);
-    fetchData(true);
-  }, [fetchData]);
+    void refresh();
+  }, [refresh]);
 
   useEffect(() => {
-    fetchData(true);
-  }, [fetchData]);
+    void refresh();
+  }, [refresh]);
 
   const getStatusColors = (status: string) => {
-    const colors = JOB_STATUS_COLORS[status] || {
-      bg: theme.colors.surfaceVariant,
-      text: theme.colors.onSurfaceVariant,
-    };
+    const colors = sourceStatusColors(theme, status);
     return { backgroundColor: colors.bg, color: colors.text };
   };
 
@@ -228,8 +235,8 @@ export default function HistoryScreen() {
         {hasMoreSessions && (
           <TouchableOpacity
             style={{ padding: 16, alignItems: "center" }}
-            onPress={() => fetchData(false)}
-            disabled={refreshing}
+            onPress={() => void loadMoreSessions()}
+            disabled={refreshing || loadingMore}
           >
             <Text style={[{ color: theme.colors.primary, fontWeight: "600" }]}>
               {i18n.t("common.viewAll")}
@@ -237,7 +244,7 @@ export default function HistoryScreen() {
           </TouchableOpacity>
         )}
 
-        {error ? <ErrorState error={error} onRetry={() => fetchData(true)} /> : null}
+        {error ? <ErrorState error={error} onRetry={() => void refresh()} /> : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -3,8 +3,7 @@ import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 
 const SOURCE_STAGES = [
   "validating",
@@ -22,7 +21,7 @@ interface ProgressStepsProps {
   progress: number; // 0..100
   type?: "source_processing" | "generate";
   detail?: { page?: number; pagesTotal?: number } | null;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }
 
 export function ProgressSteps({
@@ -37,13 +36,15 @@ export function ProgressSteps({
   const stages = (
     type === "source_processing" ? SOURCE_STAGES : GENERATE_STAGES
   ) as readonly string[];
+  // Unknown stages (e.g. "queued") highlight no step rather than the first one.
   const currentStageIndex = stage ? stages.indexOf(stage) : 0;
+  const clampedProgress = Math.min(Math.max(progress, 0), 100);
 
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: progress }}
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(clampedProgress) }}
       style={[
         styles.container,
         { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
@@ -52,13 +53,13 @@ export function ProgressSteps({
     >
       <View style={styles.header}>
         <Text style={[styles.progressText, { color: theme.colors.primary }]}>
-          {Math.round(progress)}%
+          {Math.round(clampedProgress)}%
         </Text>
-        {detail?.page && detail?.pagesTotal && (
+        {detail?.page && detail.pagesTotal ? (
           <Text style={[styles.detailText, { color: theme.colors.onSurfaceVariant }]}>
             {detail.page}/{detail.pagesTotal}
           </Text>
-        )}
+        ) : null}
       </View>
 
       <View style={[styles.progressBarBg, { backgroundColor: theme.colors.surfaceVariant }]}>
@@ -67,7 +68,7 @@ export function ProgressSteps({
             styles.progressBarFill,
             {
               backgroundColor: theme.colors.primary,
-              width: `${Math.min(Math.max(progress, 0), 100)}%`,
+              width: `${clampedProgress}%`,
             },
           ]}
         />
@@ -94,11 +95,10 @@ export function ProgressSteps({
                   },
                 ]}
               >
-                {isDone && <Text style={[{ color: theme.colors.onSurface }, styles.check]}>✓</Text>}
+                {isDone ? <Text style={styles.check}>✓</Text> : null}
               </View>
               <Text
                 style={[
-                  { color: theme.colors.onSurface },
                   styles.stepLabel,
                   {
                     color: isCurrent

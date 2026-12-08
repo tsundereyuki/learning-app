@@ -11,10 +11,13 @@ export interface DocxExtractionResult {
 export async function extractDocxText(docxBuffer: Uint8Array): Promise<DocxExtractionResult> {
   const warnings: { code: string; message: string; page: number | null }[] = [];
 
-  // Check if buffer contains embedded images (word/media/)
-  const headerSlice = docxBuffer.subarray(0, Math.min(docxBuffer.length, 100000));
-  const rawStr = new TextDecoder("latin1").decode(headerSlice);
-  const hasEmbeddedImages = rawStr.includes("word/media/") || docxBuffer.length > 500000;
+  // Embedded pictures live under word/media/ in the zip. Entry names appear in local headers
+  // throughout the file and in the central directory at the end, so scan the whole archive.
+  const hasEmbeddedImages = Buffer.from(
+    docxBuffer.buffer,
+    docxBuffer.byteOffset,
+    docxBuffer.byteLength,
+  ).includes("word/media/");
 
   if (hasEmbeddedImages) {
     warnings.push({
@@ -29,9 +32,8 @@ export async function extractDocxText(docxBuffer: Uint8Array): Promise<DocxExtra
       buffer: Buffer.from(docxBuffer),
     });
 
-    const cleanText = normalizeNewlines(result.value || "");
     return {
-      text: cleanText,
+      text: normalizeNewlines(result.value || ""),
       hasEmbeddedImages,
       warnings,
     };

@@ -6,11 +6,19 @@ import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestCo
 import Constants from "expo-constants";
 import { resolveApiBaseUrl } from "./baseUrl";
 import { ApiError } from "./errors";
+import type { ErrorBody } from "./types";
 
+/** Legacy manifest fields that are not part of expo-constants' public types. */
+type LegacyConstants = {
+  manifest2?: { extra?: { expoClient?: { hostUri?: string } } };
+  manifest?: { debuggerHost?: string };
+};
+
+const legacyConstants = Constants as unknown as LegacyConstants;
 const expoHostUri =
   Constants.expoConfig?.hostUri ??
-  (Constants as any).manifest2?.extra?.expoClient?.hostUri ??
-  (Constants as any).manifest?.debuggerHost;
+  legacyConstants.manifest2?.extra?.expoClient?.hostUri ??
+  legacyConstants.manifest?.debuggerHost;
 
 export const API_BASE_URL = resolveApiBaseUrl(
   process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:3000",
@@ -22,7 +30,7 @@ export const API_BASE_URL = resolveApiBaseUrl(
  * it has to be paired with {@link authHeaders} (contract 3.5).
  */
 export function sourceFileUrl(sourceId: string, index: number): string {
-  return `${API_BASE_URL}/v1/sources/${sourceId}/files/${index}`;
+  return `${API_BASE_URL}/v1/sources/${encodeURIComponent(sourceId)}/files/${index}`;
 }
 
 /** Headers for endpoints that are loaded outside of the Axios client. */
@@ -33,7 +41,8 @@ export async function authHeaders(): Promise<Record<string, string>> {
 
 let onUnauthenticatedHandler: (() => void) | null = null;
 
-export function setOnUnauthenticated(handler: () => void) {
+/** Register the sign-out handler for 401 responses. Returns an unregister function. */
+export function setOnUnauthenticated(handler: () => void): () => void {
   onUnauthenticatedHandler = handler;
   return () => {
     if (onUnauthenticatedHandler === handler) onUnauthenticatedHandler = null;
@@ -49,13 +58,12 @@ export const apiClient: AxiosInstance = axios.create({
 });
 
 apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
-  const headers = await authHeaders();
-  if (headers.Authorization && !config.headers.Authorization) {
-    config.headers.Authorization = headers.Authorization;
+  if (!config.headers.Authorization) {
+    const { Authorization } = await authHeaders();
+    if (Authorization) config.headers.Authorization = Authorization;
   }
 
-  const currentLang = i18n.language === "en" ? "en" : "th";
-  config.headers["Accept-Language"] = currentLang;
+  config.headers["Accept-Language"] = i18n.language === "en" ? "en" : "th";
 
   if (!config.headers["X-Request-Id"]) {
     config.headers["X-Request-Id"] = generateUuid();
@@ -64,36 +72,54 @@ apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) =>
   return config;
 });
 
+function isErrorBody(value: unknown): value is ErrorBody {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { code?: unknown }).code === "string"
+  );
+}
+
+/** Normalize every Axios failure into an {@link ApiError} (contract 3.2). */
+function toApiError(error: AxiosError<unknown>): ApiError {
+  if (axios.isCancel?.(error) || error.code === "ERR_CANCELED") {
+    return ApiError.canceledError();
+  }
+
+  if (!error.response) {
+    if (
+      error.code === "ECONNABORTED" ||
+      error.code === "ETIMEDOUT" ||
+      /timeout/i.test(error.message)
+    ) {
+      return ApiError.timeoutError();
+    }
+    return ApiError.networkError();
+  }
+
+  const { status, data } = error.response;
+  const body = (data as { error?: unknown; message?: unknown } | null | undefined) ?? undefined;
+
+  if (isErrorBody(body?.error)) {
+    return ApiError.fromErrorBody(body.error, status);
+  }
+
+  return new ApiError({
+    status,
+    code: "INTERNAL_ERROR",
+    message:
+      (typeof body?.message === "string" && body.message) || error.message || "Unknown error",
+    retryable: status >= 500,
+  });
+}
+
 apiClient.interceptors.response.use(
   (response) => {
     response.data = normalizeDisplayNames(response.data);
     return response;
   },
-  async (error: AxiosError<any>) => {
-    // Network error
-    if (!error.response) {
-      if (error.code === "ECONNABORTED" || error.message.includes("timeout")) {
-        return Promise.reject(ApiError.timeoutError());
-      }
-      return Promise.reject(ApiError.networkError());
-    }
-
-    const status = error.response.status;
-    const data = error.response.data;
-
-    if (status === 401) onUnauthenticatedHandler?.();
-
-    if (data?.error?.code) {
-      return Promise.reject(ApiError.fromErrorBody(data.error, status));
-    }
-
-    return Promise.reject(
-      new ApiError({
-        status,
-        code: "INTERNAL_ERROR",
-        message: data?.message || error.message || "Unknown error",
-        retryable: status >= 500,
-      }),
-    );
+  (error: AxiosError<unknown>) => {
+    if (error.response?.status === 401) onUnauthenticatedHandler?.();
+    return Promise.reject(toApiError(error));
   },
 );

@@ -6,29 +6,34 @@ import { type CameraType, CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Image, Linking, ScrollView, TouchableOpacity, View } from "react-native";
-import { useTheme } from "react-native-paper";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { styles } from "./CaptureScreen.styles";
+import { onCapturedPhotoDiscarded } from "./captureEvents";
 
 const MAX_IMAGES = 10;
 
 export default function CaptureScreen() {
-  const theme = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [cameraType, setCameraType] = useState<CameraType>("back");
   const [photos, setPhotos] = useState<string[]>([]);
-  const [torch, setTorch] = useState(false);
   const cameraRef = useRef<CameraView>(null);
-  const [showTips, setShowTips] = useState(true);
+  const capturingRef = useRef(false);
 
   useEffect(() => {
-    if (permission === null) {
-      requestPermission();
-    }
+    if (permission === null) void requestPermission();
   }, [permission, requestPermission]);
 
+  // Photos retaken on the review screen are removed here as well.
+  useEffect(
+    () =>
+      onCapturedPhotoDiscarded((uri) => setPhotos((prev) => prev.filter((photo) => photo !== uri))),
+    [],
+  );
+
   const handleTakePhoto = useCallback(async () => {
-    if (!cameraRef.current || photos.length >= MAX_IMAGES) return;
+    // Ignore taps while a capture is still running so rapid taps cannot exceed the limit.
+    if (!cameraRef.current || capturingRef.current || photos.length >= MAX_IMAGES) return;
+    capturingRef.current = true;
     haptics.medium();
     try {
       const photo = await cameraRef.current.takePictureAsync({
@@ -37,10 +42,12 @@ export default function CaptureScreen() {
         exif: false,
       });
       if (photo?.uri) {
-        setPhotos((prev) => [...prev, photo.uri]);
+        setPhotos((prev) => (prev.length >= MAX_IMAGES ? prev : [...prev, photo.uri]));
       }
-    } catch (err) {
+    } catch {
       Alert.alert(i18n.t("common.error"), i18n.t("common.error"));
+    } finally {
+      capturingRef.current = false;
     }
   }, [photos.length]);
 
@@ -69,7 +76,10 @@ export default function CaptureScreen() {
     }
   }, [photos.length]);
 
-  if (!permission?.granted) {
+  // Permission status is still loading.
+  if (!permission) return <View style={styles.permissionContainer} />;
+
+  if (!permission.granted) {
     return (
       <SafeAreaView style={styles.permissionContainer}>
         <Text style={styles.permissionTitle}>{i18n.t("capture.cameraDeniedTitle")}</Text>
@@ -88,12 +98,7 @@ export default function CaptureScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <CameraView
-        ref={cameraRef}
-        style={styles.preview}
-        facing={cameraType}
-        flash={torch ? "on" : "off"}
-      />
+      <CameraView ref={cameraRef} style={styles.preview} facing={cameraType} flash="off" />
       <View style={styles.overlay}>
         {/* Frame guide */}
         <View style={styles.frameGuide}>
@@ -115,7 +120,7 @@ export default function CaptureScreen() {
           <Text style={styles.title}>{i18n.t("capture.title")}</Text>
           <TouchableOpacity
             style={styles.flipButton}
-            onPress={() => setCameraType(cameraType === "back" ? "front" : "back")}
+            onPress={() => setCameraType((type) => (type === "back" ? "front" : "back"))}
             accessibilityLabel={i18n.t("capture.flipCamera")}
           >
             <Text style={styles.closeButtonText}>⇄</Text>
@@ -145,7 +150,7 @@ export default function CaptureScreen() {
             >
               <View style={styles.shutterInner} />
             </TouchableOpacity>
-            {showTips && <Text style={styles.tipsText}>{i18n.t("capture.tips")}</Text>}
+            <Text style={styles.tipsText}>{i18n.t("capture.tips")}</Text>
           </View>
 
           <View style={{ width: 44 }} />

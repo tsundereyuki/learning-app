@@ -86,11 +86,6 @@ export const createStyles = (theme: AppTheme) =>
       fontSize: 13,
       color: theme.colors.onSurfaceVariant,
     },
-    divider: {
-      height: 1,
-      backgroundColor: theme.colors.surfaceVariant,
-      marginHorizontal: 20,
-    },
     selectedFilesContainer: {
       marginTop: 24,
       paddingHorizontal: 20,
@@ -146,9 +141,5 @@ export const createStyles = (theme: AppTheme) =>
     },
     uploadButtonDisabled: {
       opacity: 0.6,
-    },
-    emptyState: {
-      paddingVertical: 40,
-      alignItems: "center",
     },
   });
