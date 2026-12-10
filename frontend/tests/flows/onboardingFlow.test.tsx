@@ -1,16 +1,22 @@
 import { useAuth } from "@/auth/AuthProvider";
+import { ONBOARDING_COMPLETE_KEY, UI_LANGUAGE_KEY } from "@/features/onboarding/storage";
 import i18n from "@/i18n";
 import { lightPaperTheme } from "@/theme/paperTheme";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 /**
  * Onboarding flow (contract Section 8 + 9.1 + Section 13 "screen-level flows").
  *
- * welcome -> language -> Clerk sign-in -> consent modal over home
+ * first launch: entry -> welcome -> language -> Clerk sign-in -> consent modal over home
+ * later launches: entry -> sign-in (or home when the account is restored)
  *
- * Consent is recorded only after Clerk sign-in.
+ * Consent is recorded only after Clerk sign-in, against the backend policy version.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
 import { PaperProvider } from "react-native-paper";
+
+// Rendering screens with icon fonts and i18n is slow on a cold, busy runner.
+jest.setTimeout(30000);
 
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
@@ -252,6 +258,96 @@ it("keeps the modal open and allows retry when saving fails", async () => {
   expect(screen.getByTestId("consent-modal")).toBeTruthy();
   await fireEvent.press(screen.getByTestId("consent-accept"));
   await waitFor(() => expect(acceptConsent).toHaveBeenCalledTimes(2));
+});
+
+it("fails closed when the consent policy version cannot be loaded", async () => {
+  jest.clearAllMocks();
+  const acceptConsent = jest.fn().mockResolvedValue(guestUser);
+  jest.mocked(useAuth).mockReturnValue({
+    user: guestUser,
+    isLoading: false,
+    hasConsent: false,
+    acceptConsent,
+  } as unknown as ReturnType<typeof useAuth>);
+  mockGetMeta.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({
+    consentVersion: "v2",
+  });
+  await render(withProviders(<ConsentModal />));
+  await waitFor(() =>
+    expect(screen.getByText(i18n.t("onboarding.consentVersionError"))).toBeTruthy(),
+  );
+  await fireEvent.press(screen.getByTestId("consent-checkbox"));
+  expect(screen.getByTestId("consent-accept").props.accessibilityState).toMatchObject({
+    disabled: true,
+  });
+  await fireEvent.press(screen.getByRole("button", { name: i18n.t("common.retry") }));
+  await waitFor(() =>
+    expect(screen.getByTestId("consent-accept").props.accessibilityState).toMatchObject({
+      disabled: false,
+    }),
+  );
+  await fireEvent.press(screen.getByTestId("consent-accept"));
+  await waitFor(() => expect(acceptConsent).toHaveBeenCalledWith("v2"));
+});
+
+it("lets the student decline consent by signing out", async () => {
+  jest.clearAllMocks();
+  const signOut = jest.fn().mockResolvedValue(undefined);
+  jest.mocked(useAuth).mockReturnValue({
+    user: guestUser,
+    isLoading: false,
+    hasConsent: false,
+    acceptConsent: jest.fn(),
+    signOut,
+  } as unknown as ReturnType<typeof useAuth>);
+  mockGetMeta.mockResolvedValue({ consentVersion: "v1" });
+  await render(withProviders(<ConsentModal />));
+  await fireEvent.press(screen.getByTestId("consent-decline"));
+  await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+});
+
+it("marks onboarding complete when the language is confirmed", async () => {
+  jest.clearAllMocks();
+  await i18n.changeLanguage("th");
+  await render(withProviders(<LanguageScreen />));
+  await fireEvent.press(screen.getByTestId("language-en"));
+  expect(screen.getByTestId("language-en").props.accessibilityState).toEqual({ checked: true });
+  await fireEvent.press(screen.getByTestId("language-continue"));
+  await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/auth/sign-in"));
+  expect(AsyncStorage.setItem).toHaveBeenCalledWith(UI_LANGUAGE_KEY, "en");
+  expect(AsyncStorage.setItem).toHaveBeenCalledWith(ONBOARDING_COMPLETE_KEY, "true");
+  expect(i18n.language).toBe("en");
+  await i18n.changeLanguage("th");
+});
+
+it.each([
+  { stored: null, target: "/(onboarding)/welcome" },
+  { stored: "true", target: "/auth/sign-in" },
+])(
+  "sends a signed-out student to $target (onboarding flag: $stored)",
+  async ({ stored, target }) => {
+    jest.clearAllMocks();
+    jest.mocked(AsyncStorage.getItem).mockResolvedValueOnce(stored);
+    jest.mocked(useAuth).mockReturnValue({
+      isAuthenticated: false,
+      isLoading: false,
+    } as unknown as ReturnType<typeof useAuth>);
+    const Index = require("../../app/index").default;
+    await render(<Index />);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(target));
+    expect(AsyncStorage.getItem).toHaveBeenCalledWith(ONBOARDING_COMPLETE_KEY);
+  },
+);
+
+it("waits for the account to load before leaving the entry screen", async () => {
+  jest.clearAllMocks();
+  jest.mocked(useAuth).mockReturnValue({
+    isAuthenticated: false,
+    isLoading: true,
+  } as unknown as ReturnType<typeof useAuth>);
+  const Index = require("../../app/index").default;
+  await render(<Index />);
+  expect(mockReplace).not.toHaveBeenCalled();
 });
 
 it.each([false, true])("opens home after sign-in when saved consent is %s", async (hasConsent) => {

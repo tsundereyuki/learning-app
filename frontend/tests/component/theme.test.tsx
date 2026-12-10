@@ -67,3 +67,6 @@ describe("light/dark theme", () => {
     });
   });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);

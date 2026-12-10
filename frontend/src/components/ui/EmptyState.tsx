@@ -1,54 +1,81 @@
 import { Text } from "@/components/ui/Typography";
+import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
 import type React from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
-import { PrimaryButton } from "./Buttons";
+import { PrimaryButton, SecondaryButton } from "./Buttons";
+import { Icon, type IconName, isIconName } from "./Icon";
 
-interface EmptyStateProps {
+const DEFAULT_ICON: IconName = "inbox-outline";
+
+export interface EmptyStateProps {
   title: string;
   description?: string;
   actionLabel?: string;
   onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
   style?: StyleProp<ViewStyle>;
-  /** An emoji (rendered as text) or any custom element. */
-  icon?: React.ReactNode;
-  /** A large emoji shown above the icon. */
+  /**
+   * An icon name from the icon set (e.g. `"camera-outline"`) or a custom
+   * element. Strings that are not icon names fall back to a neutral icon.
+   */
+  icon?: IconName | React.ReactNode;
+  /** @deprecated Use `icon`. Kept for backward compatibility. */
   illustration?: string;
+  testID?: string;
 }
 
+/** Shown when a list or screen has no content yet, with a call to action. */
 export function EmptyState({
   title,
   description,
   actionLabel,
   onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
   style,
   icon,
   illustration,
+  testID = "empty-state",
 }: EmptyStateProps) {
   const { colors } = useAppTheme();
+  const requested = icon ?? illustration;
+  const glyph =
+    requested == null || typeof requested === "string"
+      ? isIconName(requested)
+        ? requested
+        : DEFAULT_ICON
+      : null;
 
   // Conditions are ternaries so an empty string never reaches a <View> as a
   // bare text node, which React Native rejects.
   return (
-    <View style={[styles.container, style]}>
-      {illustration ? (
-        <Text style={[styles.illustration, { color: colors.onSurface }]}>{illustration}</Text>
-      ) : null}
-      {icon ? (
-        <View style={styles.iconContainer}>
-          {typeof icon === "string" ? (
-            <Text style={[styles.iconText, { color: colors.onSurface }]}>{icon}</Text>
-          ) : (
-            icon
-          )}
-        </View>
-      ) : null}
-      <Text style={[styles.title, { color: colors.onSurface }]}>{title}</Text>
-      {description ? (
-        <Text style={[styles.description, { color: colors.onSurfaceVariant }]}>{description}</Text>
+    <View testID={testID} style={[styles.container, style]}>
+      <View style={[styles.iconCircle, { backgroundColor: colors.primaryContainer }]}>
+        {glyph ? (
+          <Icon name={glyph} size="xl" color="onPrimaryContainer" />
+        ) : (
+          (requested as React.ReactNode)
+        )}
+      </View>
+      <Text variant="subtitle" accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
+      {description && description !== title ? (
+        <Text variant="body" tone="muted" style={styles.description}>
+          {description}
+        </Text>
       ) : null}
       {actionLabel && onAction ? (
-        <PrimaryButton label={actionLabel} onPress={onAction} style={styles.actionButton} />
+        <PrimaryButton label={actionLabel} onPress={onAction} style={styles.action} />
+      ) : null}
+      {secondaryActionLabel && onSecondaryAction ? (
+        <SecondaryButton
+          label={secondaryActionLabel}
+          onPress={onSecondaryAction}
+          style={styles.action}
+        />
       ) : null}
     </View>
   );
@@ -56,37 +83,21 @@ export function EmptyState({
 
 const styles = StyleSheet.create({
   container: {
-    paddingHorizontal: 24,
-    paddingVertical: 24,
+    paddingHorizontal: tokens.spacing["2xl"],
+    paddingVertical: tokens.spacing["3xl"],
     alignItems: "center",
     justifyContent: "center",
-    marginVertical: 16,
+    gap: tokens.spacing.sm,
   },
-  illustration: {
-    fontSize: 48,
-    marginBottom: 16,
+  iconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: tokens.radii.full,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: tokens.spacing.sm,
   },
-  iconContainer: {
-    marginBottom: 12,
-  },
-  iconText: {
-    fontSize: 42,
-    lineHeight: 50,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: "700",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  description: {
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: "center",
-    marginBottom: 20,
-    maxWidth: 320,
-  },
-  actionButton: {
-    minWidth: 160,
-  },
+  title: { textAlign: "center" },
+  description: { textAlign: "center", maxWidth: 320 },
+  action: { minWidth: 180, marginTop: tokens.spacing.sm },
 });

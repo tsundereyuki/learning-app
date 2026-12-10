@@ -6,47 +6,62 @@ export const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      paddingHorizontal: 28,
-      paddingVertical: 40,
-      justifyContent: "center",
+      backgroundColor: theme.colors.background,
+      paddingHorizontal: tokens.layout.screenPadding,
     },
-    title: {
-      fontSize: 28,
-      fontWeight: "700",
-      textAlign: "center",
-      marginBottom: 10,
-      lineHeight: 36,
-    },
-    subtitle: {
-      fontSize: 16,
-      textAlign: "center",
-      marginBottom: 40,
-      lineHeight: 24,
-    },
-    langCard: {
+    body: {
       flex: 1,
-      paddingVertical: 28,
-      paddingHorizontal: 20,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 2,
+      justifyContent: "center",
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
+    },
+    iconCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: tokens.radii.full,
+      backgroundColor: theme.colors.primaryContainer,
       alignItems: "center",
       justifyContent: "center",
+      alignSelf: "center",
+      marginBottom: tokens.spacing["2xl"],
     },
-    langCardSelected: {
-      borderColor: theme.colors.primary,
-      backgroundColor: theme.colors.primaryContainer,
+    title: {
+      textAlign: "center",
+      color: theme.colors.onBackground,
     },
-    langCardUnselected: {
+    subtitle: {
+      marginTop: tokens.spacing.sm,
+      textAlign: "center",
+    },
+    options: {
+      marginTop: tokens.spacing["3xl"],
+      marginBottom: tokens.spacing.lg,
+      gap: tokens.spacing.md,
+    },
+    option: {
+      flexDirection: "row",
+      alignItems: "center",
+      minHeight: 72,
+      paddingHorizontal: tokens.spacing.lg,
+      paddingVertical: tokens.spacing.md,
+      borderRadius: tokens.radii.lg,
+      borderWidth: 2,
       borderColor: theme.colors.outlineVariant,
       backgroundColor: theme.colors.surface,
     },
-    langLabel: {
-      fontSize: 24,
-      fontWeight: "700",
-      marginTop: 8,
+    optionSelected: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primaryContainer,
     },
-    langSubLabel: {
-      fontSize: 14,
-      marginTop: 4,
+    optionText: {
+      flex: 1,
+      gap: tokens.spacing.xxs,
+    },
+    footer: {
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
+      paddingBottom: tokens.spacing["2xl"],
     },
   });

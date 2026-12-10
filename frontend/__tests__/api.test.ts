@@ -183,6 +183,35 @@ describe("apiClient", () => {
       });
     });
 
+    it("derives the code from the status for a non-contract body", async () => {
+      await expect(mockResponseErrorHandler(axiosError(404, "<html>"))).rejects.toMatchObject({
+        code: "NOT_FOUND",
+        status: 404,
+        retryable: false,
+      });
+      await expect(mockResponseErrorHandler(axiosError(429, null))).rejects.toMatchObject({
+        code: "RATE_LIMITED",
+        retryable: true,
+      });
+    });
+
+    it("takes the request id from the response header when the body has none", async () => {
+      const error = {
+        response: {
+          status: 502,
+          data: { error: { code: "AI_PROVIDER_UNAVAILABLE", message: "down" } },
+          headers: { "x-request-id": "req-123" },
+        },
+        config: { headers: {} },
+        message: "Request failed",
+      };
+      await expect(mockResponseErrorHandler(error)).rejects.toMatchObject({
+        code: "AI_PROVIDER_UNAVAILABLE",
+        requestId: "req-123",
+        retryable: true,
+      });
+    });
+
     it("maps a localized message through the errors namespace", () => {
       const err = ApiError.fromErrorBody(
         { code: "QUOTA_EXCEEDED", message: "quota", retryable: false, requestId: "r" },
@@ -201,6 +230,13 @@ describe("apiClient", () => {
       jest
         .mocked(getClerkInstance)
         .mockReturnValue({ session: null } as unknown as ReturnType<typeof getClerkInstance>);
+      expect(await authHeaders()).toEqual({});
+    });
+
+    it("sends the request without credentials when the token cannot be fetched", async () => {
+      jest.mocked(getClerkInstance).mockReturnValue({
+        session: { getToken: jest.fn().mockRejectedValue(new Error("offline")) },
+      } as unknown as ReturnType<typeof getClerkInstance>);
       expect(await authHeaders()).toEqual({});
     });
 

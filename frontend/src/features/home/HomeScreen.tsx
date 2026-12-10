@@ -1,376 +1,151 @@
-import { getHome } from "@/api/endpoints/home";
-import type { HomeResponse, Job } from "@/api/types";
+import { localizeError } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
-import { Text } from "@/components/ui/Typography";
-
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
-
-import { ProgressSteps } from "@/components/ui/ProgressSteps";
-import { materialTypeIcon } from "@/features/materials/materialDisplay";
-import { sourceKindIcon, sourceStatusColors } from "@/features/sources/sourceDisplay";
+import {
+  IconTile,
+  SectionHeader,
+  SkeletonList,
+} from "@/features/library/components/ListPrimitives";
+import { MaterialRow } from "@/features/library/components/MaterialRow";
+import { SourceRow } from "@/features/library/components/SourceRow";
 import i18n from "@/i18n";
-import { formatDate } from "@/lib/format";
-import { haptics } from "@/lib/haptics";
 import { getJobTarget } from "@/lib/jobNavigation";
 import { tokens } from "@/theme/tokens";
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, TouchableOpacity, View } from "react-native";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { router } from "expo-router";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { createStyles } from "./HomeScreen.styles";
+import { ActiveJobCard } from "./components/ActiveJobCard";
+import { HomeGreeting } from "./components/HomeGreeting";
+import { QuickActions } from "./components/QuickActions";
+import { StatsRow } from "./components/StatsRow";
+import { useHomeData } from "./useHomeData";
 
-/** Active jobs on the home screen are refreshed at this interval. */
-const ACTIVE_JOB_POLL_MS = 4000;
-
-const JOB_TITLE_KEYS: Record<Job["type"], string> = {
-  source_processing: "source.processingTitle",
-  generate_summary: "material.summaryTitle",
-  generate_flashcards: "material.flashcardsTitle",
-  generate_quiz: "material.quizTitle",
-};
+/** How many recent sources / materials the dashboard previews. */
+const RECENT_LIMIT = 3;
 
 export default function HomeScreen() {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
+  const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const { user, hasConsent, isAuthenticated } = useAuth();
-  const [refreshing, setRefreshing] = useState(false);
-  const [homeData, setHomeData] = useState<HomeResponse | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const { data, error, loading, refreshing, refresh, retry } = useHomeData();
 
-  const fetchData = useCallback(async () => {
-    try {
-      const homeRes = await getHome();
-      setHomeData(homeRes);
-      setError(null);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
+  if (!isAuthenticated) return null; // index.tsx redirects to sign-in.
 
-  useFocusEffect(
-    useCallback(() => {
-      void fetchData();
-    }, [fetchData]),
-  );
-
-  // Only poll while there is job progress to show; new jobs are always started
-  // from another screen, so the focus refresh above picks them up.
-  const hasActiveJobs = (homeData?.activeJobs.length ?? 0) > 0;
-  useFocusEffect(
-    useCallback(() => {
-      if (!hasActiveJobs) return;
-      const timer = setInterval(() => void fetchData(), ACTIVE_JOB_POLL_MS);
-      return () => clearInterval(timer);
-    }, [hasActiveJobs, fetchData]),
-  );
-
-  const onRefresh = useCallback(() => {
-    haptics.light();
-    setRefreshing(true);
-    void fetchData();
-  }, [fetchData]);
-
-  const getStatusColors = (status: string) => {
-    const colors = sourceStatusColors(theme, status);
-    return { backgroundColor: colors.bg, color: colors.text };
-  };
-
-  if (!isAuthenticated) {
-    return null; // Handled by index.tsx redirect
-  }
+  const recentSources = data?.recentSources.slice(0, RECENT_LIMIT) ?? [];
+  const recentMaterials = data?.recentMaterials.slice(0, RECENT_LIMIT) ?? [];
+  const activeJobs = data?.activeJobs ?? [];
+  const isEmpty =
+    data !== null &&
+    recentSources.length === 0 &&
+    recentMaterials.length === 0 &&
+    activeJobs.length === 0;
 
   return (
     <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.colors.background }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      contentContainerStyle={[styles.scrollContent, { paddingTop: insets.top + 12 }]}
+      style={[styles.container, { backgroundColor: theme.colors.background }]}
+      contentContainerStyle={[
+        styles.content,
+        {
+          paddingTop: insets.top + tokens.spacing.lg,
+          paddingBottom: insets.bottom + tokens.spacing["3xl"],
+        },
+      ]}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={refresh}
+          tintColor={theme.colors.primary}
+          colors={[theme.colors.primary]}
+        />
+      }
     >
-      {!hasConsent && (
-        <View style={styles.bannerContainer}>
-          <Banner message={i18n.t("home.fixtureBanner")} variant="warning" />
-        </View>
-      )}
+      <HomeGreeting displayName={user?.displayName} />
 
-      <View style={[styles.hero, { backgroundColor: theme.colors.primaryContainer }]}>
-        <View style={styles.header}>
-          <View>
-            <Text style={[styles.greeting, { color: theme.colors.onPrimaryContainer }]}>
-              {i18n.t("home.greeting", {
-                name: user?.displayName || i18n.t("onboarding.welcomeTitle"),
-              })}
-            </Text>
-            <Text style={[styles.greetingSub, { color: theme.colors.onPrimaryContainer }]}>
-              {i18n.t("home.quickStats")}
-            </Text>
-          </View>
-        </View>
+      {!hasConsent ? (
+        <Banner message={i18n.t("home.noConsentBanner")} variant="warning" style={styles.banner} />
+      ) : null}
 
-        <View style={styles.actionRow}>
-          <TouchableOpacity
-            style={[styles.actionButton, { backgroundColor: theme.colors.primary, borderWidth: 0 }]}
-            onPress={() => router.push("/capture")}
-            activeOpacity={0.82}
-            accessibilityLabel={i18n.t("home.scanAction")}
-          >
-            <MaterialCommunityIcons name="line-scan" size={23} color={theme.colors.onPrimary} />
-            <Text style={[{ color: theme.colors.onPrimary, fontSize: 15, fontWeight: "700" }]}>
-              {i18n.t("home.scanAction")}
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              { backgroundColor: theme.colors.secondaryContainer, borderWidth: 0 },
-            ]}
-            onPress={() => router.push("/import")}
-            activeOpacity={0.82}
-            accessibilityLabel={i18n.t("home.importAction")}
-          >
-            <MaterialCommunityIcons
-              name="file-upload"
-              size={23}
-              color={theme.colors.onSecondaryContainer}
+      <QuickActions />
+
+      {data ? <StatsRow stats={data.stats} /> : null}
+
+      {error && data ? (
+        <Banner variant="error" message={localizeError(error)} style={styles.inlineError} />
+      ) : null}
+
+      {loading && !data ? (
+        <View style={styles.loading}>
+          <SkeletonList count={3} />
+        </View>
+      ) : null}
+
+      {error && !data && !loading ? <ErrorState error={error} onRetry={retry} /> : null}
+
+      {activeJobs.length > 0 ? (
+        <View>
+          <SectionHeader title={i18n.t("home.activeJobs")} />
+          {activeJobs.map((job) => (
+            <ActiveJobCard key={job.id} job={job} onPress={() => router.push(getJobTarget(job))} />
+          ))}
+        </View>
+      ) : null}
+
+      {recentMaterials.length > 0 ? (
+        <View>
+          <SectionHeader
+            title={i18n.t("home.recentMaterials")}
+            actionLabel={i18n.t("common.viewAll")}
+            actionAccessibilityLabel={i18n.t("home.seeAllMaterials")}
+            onAction={() => router.push("/library")}
+          />
+          {recentMaterials.map((material) => (
+            <MaterialRow
+              key={material.id}
+              material={material}
+              onPress={() => router.push(`/material/${material.id}`)}
             />
-            <Text
-              numberOfLines={1}
-              style={[
-                {
-                  color: theme.colors.onSecondaryContainer,
-                  fontSize: 15,
-                  fontWeight: "700",
-                },
-              ]}
-            >
-              {i18n.t("home.importAction")}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {homeData && (
-        <View style={styles.statsRow}>
-          <View style={[styles.statCard, { backgroundColor: theme.colors.primaryContainer }]}>
-            <Text style={[styles.statValue, { color: theme.colors.onPrimaryContainer }]}>
-              {homeData.stats.sources}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.onPrimaryContainer }]}>
-              {i18n.t("home.statsSources")}
-            </Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: theme.colors.secondaryContainer }]}>
-            <Text style={[styles.statValue, { color: theme.colors.onSecondaryContainer }]}>
-              {homeData.stats.materials}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.onSecondaryContainer }]}>
-              {i18n.t("home.statsMaterials")}
-            </Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: theme.colors.tertiaryContainer }]}>
-            <Text style={[styles.statValue, { color: theme.colors.onTertiaryContainer }]}>
-              {homeData.stats.sessionsLast7Days}
-            </Text>
-            <Text style={[styles.statLabel, { color: theme.colors.onTertiaryContainer }]}>
-              {i18n.t("home.statsSessions")}
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {homeData?.activeJobs && homeData.activeJobs.length > 0 && (
-        <View>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-              {i18n.t("home.activeJobs")}
-            </Text>
-          </View>
-          {homeData.activeJobs.map((job) => (
-            <TouchableOpacity
-              key={job.id}
-              style={[
-                styles.jobCard,
-                { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-              ]}
-              onPress={() => router.push(getJobTarget(job))}
-              activeOpacity={0.9}
-            >
-              <View style={styles.jobHeader}>
-                <Text style={[styles.jobTitle, { color: theme.colors.onSurface }]}>
-                  {i18n.t(JOB_TITLE_KEYS[job.type] ?? "material.quizTitle")}
-                </Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    styles.jobStatus,
-                    getStatusColors(job.status),
-                  ]}
-                >
-                  {i18n.t(`enums.jobStatuses.${job.status}`)}
-                </Text>
-              </View>
-              <ProgressSteps
-                stage={job.stage}
-                progress={job.progress}
-                type={job.type === "source_processing" ? "source_processing" : "generate"}
-                detail={job.detail}
-              />
-            </TouchableOpacity>
           ))}
         </View>
-      )}
+      ) : null}
 
-      {homeData?.recentSources && homeData.recentSources.length > 0 ? (
+      {recentSources.length > 0 ? (
         <View>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-              {i18n.t("home.recentSources")}
-            </Text>
-            <TouchableOpacity
-              onPress={() => router.push("/library")}
-              accessibilityLabel={i18n.t("common.viewAll")}
-            >
-              <Text style={[styles.seeAll, { color: theme.colors.primary }]}>
-                {i18n.t("common.viewAll")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-          {homeData.recentSources.slice(0, 5).map((source) => (
-            <TouchableOpacity
+          <SectionHeader
+            title={i18n.t("home.recentSources")}
+            actionLabel={i18n.t("common.viewAll")}
+            actionAccessibilityLabel={i18n.t("home.seeAllSources")}
+            onAction={() => router.push("/library")}
+          />
+          {recentSources.map((source) => (
+            <SourceRow
               key={source.id}
-              style={[
-                styles.sourceItem,
-                { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-              ]}
+              source={source}
               onPress={() => router.push(`/source/${source.id}`)}
-              activeOpacity={0.9}
-            >
-              <View style={[styles.sourceIcon, { backgroundColor: theme.colors.primaryContainer }]}>
-                <Text style={[{ color: theme.colors.onSurface }, { fontSize: 22 }]}>
-                  {sourceKindIcon(source.kind)}
-                </Text>
-              </View>
-              <View style={styles.sourceInfo}>
-                <Text
-                  style={[styles.sourceTitle, { color: theme.colors.onSurface }]}
-                  numberOfLines={2}
-                >
-                  {source.title}
-                </Text>
-                <View style={styles.sourceMeta}>
-                  <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                    {formatDate(source.createdAt, i18n.language as "th" | "en")}
-                  </Text>
-                  <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                    {i18n.t("source.pagesCount", { count: source.pageCount })}
-                  </Text>
-                </View>
-              </View>
-              <View style={[styles.sourceStatus, getStatusColors(source.status)]}>
-                <Text
-                  style={[{ color: theme.colors.onSurface }, { fontSize: 11, fontWeight: "600" }]}
-                >
-                  {i18n.t(`enums.sourceStatuses.${source.status}`)}
-                </Text>
-              </View>
-            </TouchableOpacity>
+            />
           ))}
         </View>
-      ) : homeData && !error ? (
+      ) : null}
+
+      {isEmpty ? (
         <EmptyState
-          icon="📷"
+          style={styles.empty}
+          icon={<IconTile icon="notebook-edit-outline" tone="primary" size={64} />}
           title={i18n.t("home.emptyTitle")}
           description={i18n.t("home.emptyDesc")}
-          actionLabel={i18n.t("home.scanAction")}
-          onAction={() => router.push("/capture")}
         />
       ) : null}
-
-      {homeData?.recentMaterials && homeData.recentMaterials.length > 0 ? (
-        <View>
-          <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-              {i18n.t("home.recentMaterials")}
-            </Text>
-            <TouchableOpacity
-              onPress={() => router.push("/library")}
-              accessibilityLabel={i18n.t("common.viewAll")}
-            >
-              <Text style={[styles.seeAll, { color: theme.colors.primary }]}>
-                {i18n.t("common.viewAll")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-          {homeData.recentMaterials.slice(0, 5).map((material) => (
-            <TouchableOpacity
-              key={material.id}
-              style={[
-                styles.materialItem,
-                { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-              ]}
-              onPress={() => router.push(`/material/${material.id}`)}
-              activeOpacity={0.9}
-            >
-              <View
-                style={[styles.materialIcon, { backgroundColor: `${theme.colors.secondary}20` }]}
-              >
-                <Text style={[{ color: theme.colors.onSurface }, { fontSize: 22 }]}>
-                  {materialTypeIcon(material.type)}
-                </Text>
-              </View>
-              <View style={styles.materialInfo}>
-                <Text
-                  style={[styles.materialTitle, { color: theme.colors.onSurface }]}
-                  numberOfLines={2}
-                >
-                  {material.title}
-                </Text>
-                <View style={styles.materialMeta}>
-                  <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                    {i18n.t(`enums.materialTypes.${material.type}`)}
-                  </Text>
-                  <Text style={[{ color: theme.colors.onSurfaceVariant }]}>
-                    {i18n.t(
-                      material.type === "flashcards"
-                        ? "material.cardsCount"
-                        : "material.questionsCount",
-                      { count: material.itemCount },
-                    )}
-                  </Text>
-                  {material.isSaved && (
-                    <Text style={[{ color: theme.colors.primary, fontWeight: "600" }]}>⭐</Text>
-                  )}
-                </View>
-              </View>
-              {material.generatedBy.mode === "fixture" && (
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    {
-                      fontSize: 10,
-                      color: theme.colors.onWarningContainer,
-                      backgroundColor: theme.colors.warningContainer,
-                      paddingHorizontal: 6,
-                      paddingVertical: 2,
-                      borderRadius: tokens.radii.full,
-                    },
-                  ]}
-                >
-                  FIXTURE
-                </Text>
-              )}
-            </TouchableOpacity>
-          ))}
-        </View>
-      ) : null}
-
-      {error ? <ErrorState error={error} onRetry={fetchData} /> : null}
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  content: { paddingHorizontal: tokens.layout.screenPadding },
+  banner: { marginBottom: tokens.spacing.lg },
+  inlineError: { marginTop: tokens.spacing.lg },
+  loading: { marginTop: tokens.spacing["2xl"] },
+  empty: { marginTop: tokens.spacing.xl },
+});

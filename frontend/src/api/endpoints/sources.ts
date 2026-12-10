@@ -59,12 +59,12 @@ export async function getSources(params?: {
 }
 
 export async function getSource(id: string): Promise<Source> {
-  const response = await apiClient.get<Source>(`/sources/${id}`);
+  const response = await apiClient.get<Source>(`/sources/${encodeURIComponent(id)}`);
   return response.data;
 }
 
 export async function updateSource(id: string, params: { title: string }): Promise<Source> {
-  const response = await apiClient.patch<Source>(`/sources/${id}`, params);
+  const response = await apiClient.patch<Source>(`/sources/${encodeURIComponent(id)}`, params);
   return response.data;
 }
 
@@ -72,19 +72,24 @@ export async function getSourceText(
   id: string,
   params?: { limit?: number; cursor?: string },
 ): Promise<PaginatedResult<SourceChunk>> {
-  const response = await apiClient.get<PaginatedResult<SourceChunk>>(`/sources/${id}/text`, {
-    params,
-  });
+  const response = await apiClient.get<PaginatedResult<SourceChunk>>(
+    `/sources/${encodeURIComponent(id)}/text`,
+    {
+      params,
+    },
+  );
   return response.data;
 }
 
 export async function retrySource(id: string): Promise<{ source: Source; job: Job }> {
-  const response = await apiClient.post<{ source: Source; job: Job }>(`/sources/${id}/retry`);
+  const response = await apiClient.post<{ source: Source; job: Job }>(
+    `/sources/${encodeURIComponent(id)}/retry`,
+  );
   return response.data;
 }
 
 export async function deleteSource(id: string, keepMaterials = false): Promise<void> {
-  await apiClient.delete(`/sources/${id}`, {
+  await apiClient.delete(`/sources/${encodeURIComponent(id)}`, {
     params: { keepMaterials },
   });
 }

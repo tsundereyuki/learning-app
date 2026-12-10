@@ -1,7 +1,7 @@
 module.exports = {
   preset: "jest-expo",
   transformIgnorePatterns: [
-    "node_modules/(?!(react-native|@react-native|@expo|expo|expo-router|nativewind|@react-navigation|@gorhom|react-native-paper|react-native-css-interop|react-native-screens|react-native-safe-area-context|react-native-gesture-handler|react-native-reanimated|expo-modules-core)/)",
+    "node_modules/(?!(react-native|@react-native|@expo|expo|expo-router|nativewind|@react-navigation|@gorhom|react-native-paper|react-native-css-interop|react-native-screens|react-native-safe-area-context|react-native-gesture-handler|react-native-reanimated|expo-[^/]+|@expo-google-fonts/[^/]+)/)",
   ],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",

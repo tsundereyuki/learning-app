@@ -1,13 +1,14 @@
-import { and, asc, desc, eq, gt, ilike, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, inArray, lt, sql } from "drizzle-orm";
 import { env } from "../config/env.ts";
 import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { decodeFilename } from "../lib/filename.ts";
 import { sha256 } from "../lib/hash.ts";
 import { generateId } from "../lib/ids.ts";
+import { logger } from "../lib/logger.ts";
 import { sniffBytes } from "../processing/sniff.ts";
 import { storage } from "../storage/local.ts";
-import { pageLimit, parseDateCursor } from "./serializers.ts";
+import { containsPattern, pageLimit, parseDateCursor, requireTitle } from "./serializers.ts";
 
 export interface CreateSourceFileInput {
   filename: string;
@@ -89,16 +90,9 @@ export class SourceService {
     const sourceId = generateId();
     const jobId = generateId();
 
-    // Compute total size and combined content hash
-    let totalSize = 0;
-    const combinedBytes: number[] = [];
-    for (const f of files) {
-      totalSize += f.bytes.length;
-      for (let i = 0; i < Math.min(f.bytes.length, 1024); i++) {
-        combinedBytes.push(f.bytes[i]);
-      }
-    }
-    const contentHash = sha256(new Uint8Array(combinedBytes));
+    // Total size, and a hash over the full content of every file (in upload order).
+    const totalSize = files.reduce((sum, f) => sum + f.bytes.length, 0);
+    const contentHash = sha256(files.map((f) => sha256(f.bytes)).join(":"));
 
     const finalTitle = title?.trim() || files[0].filename.replace(/\.[^/.]+$/, "");
 
@@ -235,7 +229,7 @@ export class SourceService {
     const [updated] = await db
       .update(schema.sources)
       .set({
-        title: title.trim(),
+        title: requireTitle(title),
         updatedAt: new Date(),
       })
       .where(and(eq(schema.sources.id, sourceId), eq(schema.sources.userId, userId)))
@@ -267,8 +261,8 @@ export class SourceService {
     if (params.kind) {
       conditions.push(eq(schema.sources.kind, params.kind));
     }
-    if (params.q) {
-      conditions.push(ilike(schema.sources.title, `%${params.q.trim()}%`));
+    if (params.q?.trim()) {
+      conditions.push(ilike(schema.sources.title, containsPattern(params.q)));
     }
     if (params.cursor) {
       conditions.push(lt(schema.sources.createdAt, parseDateCursor(params.cursor)));
@@ -291,6 +285,11 @@ export class SourceService {
   }
 
   public async getSourceFile(userId: string, sourceId: string, index: number) {
+    if (!Number.isInteger(index) || index < 0) {
+      throw new AppError("VALIDATION_ERROR", {
+        message: "File index must be a non-negative integer",
+      });
+    }
     const db = getDb();
     await this.getSource(userId, sourceId); // Verify ownership
 
@@ -361,71 +360,103 @@ export class SourceService {
   }
 
   public async retrySource(userId: string, sourceId: string) {
-    const source = await this.getSource(userId, sourceId);
-    if (source.status !== "failed" && source.status !== "partial") {
-      throw new AppError("JOB_NOT_RETRYABLE", {
-        message: "Only failed or partial sources can be retried",
-      });
-    }
+    await this.getSource(userId, sourceId); // Verify ownership (404 before 409)
 
-    const db = getDb();
-    const jobId = generateId();
+    return getDb().transaction(async (tx) => {
+      // The status guard makes concurrent retries enqueue at most one job.
+      const [updatedSource] = await tx
+        .update(schema.sources)
+        .set({ status: "queued", error: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(schema.sources.id, sourceId),
+            eq(schema.sources.userId, userId),
+            inArray(schema.sources.status, ["failed", "partial"]),
+          ),
+        )
+        .returning();
 
-    const [job] = await db
-      .insert(schema.jobs)
-      .values({
-        id: jobId,
-        userId,
-        type: "source_processing",
-        status: "queued",
-        stage: "validating",
-        progress: 0,
-        attempt: 0,
-        maxAttempts: 3,
-        payload: { sourceId, userId },
-      })
-      .returning();
+      if (!updatedSource) {
+        throw new AppError("JOB_NOT_RETRYABLE", {
+          message: "Only failed or partial sources can be retried",
+        });
+      }
 
-    const [updatedSource] = await db
-      .update(schema.sources)
-      .set({
-        status: "queued",
-        error: null,
-        updatedAt: new Date(),
-      })
-      .where(eq(schema.sources.id, sourceId))
-      .returning();
+      const [job] = await tx
+        .insert(schema.jobs)
+        .values({
+          id: generateId(),
+          userId,
+          type: "source_processing",
+          status: "queued",
+          stage: "validating",
+          progress: 0,
+          attempt: 0,
+          maxAttempts: 3,
+          payload: { sourceId, userId },
+        })
+        .returning();
 
-    return { source: updatedSource, job };
+      return { source: updatedSource, job };
+    });
   }
 
   public async deleteSource(userId: string, sourceId: string, keepMaterials = false) {
     await this.getSource(userId, sourceId); // Verify ownership
-    const db = getDb();
 
-    await storage.deletePrefix(`users/${userId}/sources/${sourceId}`);
+    await getDb().transaction(async (tx) => {
+      // Pending work for this source would only fail once it is gone. A running worker sees the
+      // canceled status and discards its result.
+      await tx
+        .update(schema.jobs)
+        .set({ status: "canceled", lockedBy: null, leaseExpiresAt: null, finishedAt: new Date() })
+        .where(
+          and(
+            eq(schema.jobs.userId, userId),
+            inArray(schema.jobs.status, ["queued", "running"]),
+            sql`${schema.jobs.payload}->>'sourceId' = ${sourceId}`,
+          ),
+        );
 
-    if (keepMaterials) {
-      // Kept materials lose their source link and the quoted source text in their refs.
-      const derived = await db
+      const derived = await tx
         .select()
         .from(schema.materials)
-        .where(eq(schema.materials.sourceId, sourceId));
+        .where(and(eq(schema.materials.sourceId, sourceId), eq(schema.materials.userId, userId)));
 
-      for (const mat of derived) {
-        const content = mat.content;
-        if (content && typeof content === "object") stripQuotesFromRefs(content);
-        await db
-          .update(schema.materials)
-          .set({ sourceId: null, content, updatedAt: new Date() })
-          .where(eq(schema.materials.id, mat.id));
+      if (keepMaterials) {
+        // Kept materials lose their source link and the quoted source text in their refs.
+        for (const mat of derived) {
+          const content = mat.content;
+          if (content && typeof content === "object") stripQuotesFromRefs(content);
+          await tx
+            .update(schema.materials)
+            .set({ sourceId: null, content, updatedAt: new Date() })
+            .where(eq(schema.materials.id, mat.id));
+        }
+      } else if (derived.length > 0) {
+        // Study sessions, answers and card progress cascade with the materials.
+        await tx.delete(schema.materials).where(
+          inArray(
+            schema.materials.id,
+            derived.map((mat) => mat.id),
+          ),
+        );
       }
-    } else {
-      await db.delete(schema.materials).where(eq(schema.materials.sourceId, sourceId));
-    }
 
-    // Files, chunks and source-linked conversations cascade with the source row.
-    await db.delete(schema.sources).where(eq(schema.sources.id, sourceId));
+      // Files, chunks and source-linked conversations cascade with the source row.
+      await tx
+        .delete(schema.sources)
+        .where(and(eq(schema.sources.id, sourceId), eq(schema.sources.userId, userId)));
+    });
+
+    // Remove the uploads only once the rows are gone, so a failed delete leaves a usable source.
+    // A storage failure here just leaves unreachable files behind.
+    await storage.deletePrefix(`users/${userId}/sources/${sourceId}`).catch((error: unknown) => {
+      logger.warn("Failed to delete source uploads", {
+        sourceId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }
 }
 

@@ -20,6 +20,7 @@ let mockRouteParams = { id: "mat-1" };
 jest.mock("expo-router", () => ({
   router: {
     back: jest.fn(),
+    canGoBack: () => true,
     push: (...args: unknown[]) => mockPush(...args),
     replace: (...args: unknown[]) => mockReplace(...args),
   },
@@ -49,6 +50,10 @@ jest.mock("@/api/endpoints/materials", () => ({
   getMaterial: (...args: unknown[]) => mockGetMaterial(...args),
   updateMaterial: (...args: unknown[]) => mockUpdateMaterial(...args),
   deleteMaterial: (...args: unknown[]) => mockDeleteMaterial(...args),
+}));
+
+jest.mock("@/api/endpoints/sources", () => ({
+  getSource: jest.fn().mockResolvedValue({ id: "src-1", title: "ชีทบทที่ 1" }),
 }));
 
 const MaterialScreen = require("../../app/material/[id]").default;
@@ -161,10 +166,13 @@ describe("material render flow", () => {
     await waitFor(() => {
       expect(screen.getAllByText("แฟลชการ์ดบทที่ 1").length).toBeGreaterThan(0);
     });
-    expect(screen.getByText("Q: คำถาม A")).toBeTruthy();
-    expect(screen.getByText("A: คำตอบ A")).toBeTruthy();
-    expect(screen.getByText("Q: คำถาม B")).toBeTruthy();
+    expect(screen.getByText("คำถาม A")).toBeTruthy();
+    expect(screen.getByText("คำตอบ A")).toBeTruthy();
+    expect(screen.getByText("คำถาม B")).toBeTruthy();
     expect(screen.getByText(i18n.t("material.startStudy"))).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("material-start-study"));
+    expect(mockPush).toHaveBeenCalledWith("/study/flashcards/mat-2");
   });
 
   it("renders a quiz material with questions and the study action", async () => {
@@ -175,10 +183,47 @@ describe("material render flow", () => {
     await waitFor(() => {
       expect(screen.getAllByText("แบบทดสอบบทที่ 1").length).toBeGreaterThan(0);
     });
-    expect(screen.getByText("1. อะไรคือ...?")).toBeTruthy();
+    expect(screen.getByText("อะไรคือ...?")).toBeTruthy();
     expect(screen.getByText("ตอบ ก")).toBeTruthy();
     expect(screen.getByText("ตอบ ข")).toBeTruthy();
     expect(screen.getByText(i18n.t("material.startQuiz"))).toBeTruthy();
+    // Answers stay hidden until requested so browsing does not spoil the quiz.
+    expect(screen.queryByText("เพราะ...")).toBeNull();
+    await fireEvent.press(screen.getByTestId("quiz-toggle-answers"));
+    expect(screen.getByText("เพราะ...")).toBeTruthy();
+  });
+
+  it("shows the summary overview and the source title", async () => {
+    mockGetMaterial.mockResolvedValue(makeSummaryMaterial());
+
+    await renderScreen("mat-1");
+
+    await waitFor(() => {
+      expect(screen.getByText("เนื้อหาสรุปโดยย่อ")).toBeTruthy();
+    });
+    await waitFor(() => {
+      expect(
+        screen.getByText(i18n.t("material.createdFrom", { sourceTitle: "ชีทบทที่ 1" })),
+      ).toBeTruthy();
+    });
+  });
+
+  it("toggles saved optimistically and rolls back on failure", async () => {
+    mockGetMaterial.mockResolvedValue(makeSummaryMaterial());
+    mockUpdateMaterial.mockRejectedValue(new Error("offline"));
+
+    await renderScreen("mat-1");
+    await waitFor(() => expect(screen.getByTestId("material-save-toggle")).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId("material-save-toggle"));
+
+    await waitFor(() => {
+      expect(mockUpdateMaterial).toHaveBeenCalledWith("mat-1", { isSaved: true });
+    });
+    await waitFor(() => {
+      expect(screen.getByText("offline")).toBeTruthy();
+    });
+    expect(screen.getByLabelText(i18n.t("material.saveA11y"))).toBeTruthy();
   });
 
   it("shows a retryable error when the material cannot be loaded", async () => {

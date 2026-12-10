@@ -217,6 +217,16 @@ const ERROR_METADATA: Record<
   },
 };
 
+export type ErrorLanguage = "th" | "en";
+
+const THAI_SCRIPT = /[\u0E00-\u0E7F]/;
+
+/** Picks the response language from an Accept-Language header. Thai is the default. */
+export function resolveErrorLanguage(acceptLanguage: string | null | undefined): ErrorLanguage {
+  const first = acceptLanguage?.split(",")[0]?.trim().toLowerCase() ?? "";
+  return first.startsWith("en") ? "en" : "th";
+}
+
 export class AppError extends Error {
   public readonly code: ErrorCode;
   public readonly httpStatus: number;
@@ -226,19 +236,18 @@ export class AppError extends Error {
   constructor(
     code: ErrorCode,
     options?: {
+      /**
+       * Specific explanation. Messages are usually written in English for developers, so they
+       * are shown to English-speaking clients and replaced by the localized default otherwise.
+       */
       message?: string;
       details?: Record<string, any> | null;
       httpStatus?: number;
       retryable?: boolean;
     },
   ) {
-    const meta = ERROR_METADATA[code] || {
-      httpStatus: 500,
-      retryable: true,
-      th: "เกิดข้อผิดพลาด",
-      en: "An error occurred",
-    };
-    super(options?.message || meta.th);
+    const meta = ERROR_METADATA[code] ?? ERROR_METADATA.INTERNAL_ERROR;
+    super(options?.message || meta.en);
     this.name = "AppError";
     this.code = code;
     this.httpStatus = options?.httpStatus ?? meta.httpStatus;
@@ -246,19 +255,22 @@ export class AppError extends Error {
     this.details = options?.details ?? null;
   }
 
-  public toResponse(lang: "th" | "en" = "th", requestId?: string): { error: ErrorBody } {
-    const meta = ERROR_METADATA[this.code];
-    const message =
-      this.message && this.message !== meta.th && this.message !== meta.en
-        ? this.message
-        : lang === "en"
-          ? meta.en
-          : meta.th;
+  /** The client-facing message in the requested language. */
+  public localizedMessage(lang: ErrorLanguage = "th"): string {
+    const meta = ERROR_METADATA[this.code] ?? ERROR_METADATA.INTERNAL_ERROR;
+    const custom = this.message && this.message !== meta.th && this.message !== meta.en;
+    if (!custom) return lang === "en" ? meta.en : meta.th;
+    // A custom message is only shown when it is written in the client's language.
+    const isThai = THAI_SCRIPT.test(this.message);
+    if (lang === "th") return isThai ? this.message : meta.th;
+    return isThai ? meta.en : this.message;
+  }
 
+  public toResponse(lang: ErrorLanguage = "th", requestId?: string): { error: ErrorBody } {
     return {
       error: {
         code: this.code,
-        message,
+        message: this.localizedMessage(lang),
         retryable: this.retryable,
         ...(requestId ? { requestId } : {}),
         details: this.details,
@@ -269,10 +281,10 @@ export class AppError extends Error {
 
 export function formatErrorBody(
   code: ErrorCode,
-  lang: "th" | "en" = "th",
+  lang: ErrorLanguage = "th",
   details: Record<string, any> | null = null,
 ): Omit<ErrorBody, "requestId"> {
-  const meta = ERROR_METADATA[code] || ERROR_METADATA.INTERNAL_ERROR;
+  const meta = ERROR_METADATA[code] ?? ERROR_METADATA.INTERNAL_ERROR;
   return {
     code,
     message: lang === "en" ? meta.en : meta.th,

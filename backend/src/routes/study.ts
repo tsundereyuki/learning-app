@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import { authPlugin } from "../plugins/auth.ts";
 import { studyService } from "../services/study.ts";
+import { idParams, paginationQuery } from "./schemas.ts";
 
 export const studyRoutes = new Elysia({ prefix: "/v1/study-sessions" })
   .use(authPlugin)
@@ -13,88 +14,62 @@ export const studyRoutes = new Elysia({ prefix: "/v1/study-sessions" })
     },
     {
       body: t.Object({
-        materialId: t.String(),
+        materialId: t.String({ minLength: 1, maxLength: 64 }),
         mode: t.Union([t.Literal("flashcards"), t.Literal("quiz")]),
       }),
-      detail: {
-        tags: ["Study"],
-        summary: "Start a new flashcard or quiz study session",
-      },
+      detail: { tags: ["Study"], summary: "Start a new flashcard or quiz study session" },
     },
   )
   .get(
     "",
-    async ({ user, query }) => {
-      return await studyService.listSessions({
+    async ({ user, query }) =>
+      studyService.listSessions({
         userId: user.id,
         materialId: query.materialId,
-        limit: query.limit ? Number.parseInt(query.limit, 10) : undefined,
+        limit: query.limit,
         cursor: query.cursor,
-      });
-    },
+      }),
     {
       query: t.Object({
-        materialId: t.Optional(t.String()),
-        limit: t.Optional(t.String()),
-        cursor: t.Optional(t.String()),
+        materialId: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+        ...paginationQuery,
       }),
-      detail: {
-        tags: ["Study"],
-        summary: "List user study sessions",
-      },
+      detail: { tags: ["Study"], summary: "List user study sessions (newest first)" },
     },
   )
-  .get(
-    "/:id",
-    async ({ user, params }) => {
-      return await studyService.getSession(user.id, params.id);
-    },
-    {
-      params: t.Object({ id: t.String() }),
-      detail: {
-        tags: ["Study"],
-        summary: "Get study session details and answer records",
-      },
-    },
-  )
+  .get("/:id", async ({ user, params }) => studyService.getSession(user.id, params.id), {
+    params: idParams,
+    detail: { tags: ["Study"], summary: "Get study session details and answer records" },
+  })
   .post(
     "/:id/answers",
-    async ({ user, params, body }) => {
-      return await studyService.recordAnswer({
+    async ({ user, params, body }) =>
+      studyService.recordAnswer({
         userId: user.id,
         sessionId: params.id,
         itemId: body.itemId,
         rating: body.rating,
         choiceId: body.choiceId,
         text: body.text,
-      });
-    },
+      }),
     {
-      params: t.Object({ id: t.String() }),
+      params: idParams,
       body: t.Object({
-        itemId: t.String(),
+        itemId: t.String({ minLength: 1, maxLength: 64 }),
         rating: t.Optional(
           t.Union([t.Literal("again"), t.Literal("hard"), t.Literal("good"), t.Literal("easy")]),
         ),
-        choiceId: t.Optional(t.String()),
-        text: t.Optional(t.String()),
+        choiceId: t.Optional(t.String({ maxLength: 64 })),
+        text: t.Optional(t.String({ maxLength: 2000 })),
       }),
-      detail: {
-        tags: ["Study"],
-        summary: "Submit answer for flashcard or quiz question",
-      },
+      detail: { tags: ["Study"], summary: "Submit answer for flashcard or quiz question" },
     },
   )
   .post(
     "/:id/complete",
-    async ({ user, params }) => {
-      return await studyService.completeSession(user.id, params.id);
-    },
+    async ({ user, params }) => studyService.completeSession(user.id, params.id),
     {
-      params: t.Object({ id: t.String() }),
-      detail: {
-        tags: ["Study"],
-        summary: "Complete study session and compute final score",
-      },
+      params: idParams,
+      detail: { tags: ["Study"], summary: "Complete study session and compute final score" },
     },
   );

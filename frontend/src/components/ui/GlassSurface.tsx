@@ -58,22 +58,30 @@ export function GlassSurface({
   intensity = 50,
   borderRadius = tokens.radii.xl,
 }: GlassSurfaceProps) {
-  const isDark = useAppTheme().dark;
+  const theme = useAppTheme();
+  const isDark = theme.dark;
   const [reduceTransparency, setReduceTransparency] = useState(false);
   const liquidGlass = useMemo(() => detectLiquidGlass(), []);
 
   useEffect(() => {
+    let mounted = true;
     AccessibilityInfo.isReduceTransparencyEnabled()
-      .then(setReduceTransparency)
+      .then((enabled) => {
+        if (mounted) setReduceTransparency(enabled);
+      })
       .catch(() => {});
     const sub = AccessibilityInfo.addEventListener(
       "reduceTransparencyChanged",
       setReduceTransparency,
     );
-    return () => sub.remove();
+    return () => {
+      mounted = false;
+      sub.remove();
+    };
   }, []);
 
-  const glassTokens = isDark ? tokens.colors.dark : tokens.colors.light;
+  // Read from the active theme so a custom palette is respected.
+  const glassTokens = theme.colors;
 
   const variant = selectGlassSurfaceVariant({
     platformOS: Platform.OS,
@@ -90,11 +98,11 @@ export function GlassSurface({
         style={[
           styles.base,
           {
+            shadowColor: glassTokens.shadow,
             borderRadius,
             backgroundColor: glassTokens.glassBackground,
             borderColor: glassTokens.glassBorder,
             borderWidth: 1,
-            shadowColor: glassTokens.shadow,
           },
           style,
         ]}
@@ -114,6 +122,7 @@ export function GlassSurface({
         style={[
           styles.base,
           {
+            shadowColor: glassTokens.shadow,
             borderRadius,
             borderColor: glassTokens.glassBorder,
             borderWidth: 1,
@@ -134,6 +143,7 @@ export function GlassSurface({
         styles.base,
         styles.overflowHidden,
         {
+          shadowColor: glassTokens.shadow,
           borderRadius,
           borderColor: glassTokens.glassBorder,
           borderWidth: 1,
@@ -146,18 +156,21 @@ export function GlassSurface({
         tint={isDark ? "dark" : "light"}
         style={StyleSheet.absoluteFill}
       />
-      <View style={{ backgroundColor: glassTokens.glassBackground }}>{children}</View>
+      {/* A light tint over the blur keeps text legible without hiding the effect. */}
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: glassTokens.glassBackground, opacity: 0.6 },
+        ]}
+      />
+      {children}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  base: {
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
-    elevation: 3,
-  },
+  base: tokens.elevation.md,
   overflowHidden: {
     overflow: "hidden",
   },

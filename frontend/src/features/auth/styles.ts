@@ -1,3 +1,4 @@
+import { tokens } from "@/theme/tokens";
 import type { AppTheme } from "@/theme/useAppTheme";
 import { StyleSheet } from "react-native";
 
@@ -5,39 +6,64 @@ export const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      backgroundColor: "transparent",
+      backgroundColor: theme.colors.background,
+    },
+    topBar: {
+      flexDirection: "row",
+      justifyContent: "flex-end",
+      paddingHorizontal: tokens.layout.screenPadding,
+      paddingTop: tokens.spacing.sm,
     },
     scrollContent: {
       flexGrow: 1,
-      paddingHorizontal: 24,
-      paddingVertical: 40,
       justifyContent: "center",
+      paddingHorizontal: tokens.layout.screenPadding,
+      paddingVertical: tokens.spacing["3xl"],
+    },
+    content: {
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
     },
     header: {
       alignItems: "center",
-      marginBottom: 32,
-    },
-    brand: {
-      fontSize: 36,
-      lineHeight: 40,
-      fontWeight: "700",
-      marginBottom: 24,
+      marginBottom: tokens.spacing["3xl"],
     },
     title: {
-      fontSize: 28,
-      fontWeight: "800",
-      marginBottom: 8,
+      marginTop: tokens.spacing["2xl"],
+      textAlign: "center",
+      color: theme.colors.onBackground,
     },
     subtitle: {
-      fontSize: 16,
-      lineHeight: 24,
+      marginTop: tokens.spacing.sm,
       textAlign: "center",
     },
-    submitButton: {
-      marginTop: 8,
+    error: {
+      marginBottom: tokens.spacing.lg,
+    },
+    methods: {
+      marginTop: tokens.spacing.md,
+      textAlign: "center",
     },
     switchButton: {
-      marginTop: 24,
-      paddingVertical: 12,
+      marginTop: tokens.spacing["2xl"],
+    },
+    footer: {
+      alignItems: "center",
+      gap: tokens.spacing.md,
+      paddingHorizontal: tokens.layout.screenPadding,
+      paddingBottom: tokens.spacing.lg,
+    },
+    modeRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      justifyContent: "center",
+      alignItems: "center",
+      gap: tokens.spacing.xs,
+    },
+    secureRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing.xs,
     },
   });

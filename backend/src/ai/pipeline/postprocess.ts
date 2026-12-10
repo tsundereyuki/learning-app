@@ -4,6 +4,31 @@ import type { Flashcard, FlashcardsContent } from "../schemas/flashcards.ts";
 import type { QuizContent, QuizQuestion } from "../schemas/quiz.ts";
 import type { SourceRef, SummaryContent } from "../schemas/summary.ts";
 
+const MAX_QUOTE_CHARS = 200;
+const MAX_FRONT_CHARS = 400;
+const MAX_BACK_CHARS = 800;
+const MIN_QUIZ_RATIO = 0.6;
+
+const EMOJI_PATTERN =
+  /\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F|\uFE0F|\u200D|\u20E3/gu;
+
+/** Removes emoji (the app shows none) and collapses the whitespace left behind. */
+export function stripEmoji(text: string): string {
+  return text
+    .replace(EMOJI_PATTERN, "")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ +\n/g, "\n");
+}
+
+/** Trims and strips emoji from model text; non-strings become "". */
+function clean(value: unknown): string {
+  return typeof value === "string" ? stripEmoji(value).trim() : "";
+}
+
+function cleanList(values: unknown): string[] {
+  return Array.isArray(values) ? values.map(clean).filter((v) => v.length > 0) : [];
+}
+
 export function resolveSourceRefs(
   refs: SourceRef[] | undefined,
   chunksMap: Map<string, ChunkItem>,
@@ -11,32 +36,31 @@ export function resolveSourceRefs(
   if (!refs || !Array.isArray(refs)) return [];
 
   const resolved: SourceRef[] = [];
+  const seen = new Set<string>();
   for (const ref of refs) {
-    if (!ref.chunkId || !chunksMap.has(ref.chunkId)) {
-      continue;
-    }
-
-    const chunk = chunksMap.get(ref.chunkId)!;
+    const chunkId = typeof ref?.chunkId === "string" ? ref.chunkId.trim() : "";
+    const chunk = chunkId ? chunksMap.get(chunkId) : undefined;
+    if (!chunk) continue;
 
     let validQuote: string | null = null;
-    if (ref.quote && typeof ref.quote === "string") {
+    if (typeof ref.quote === "string") {
       const normalizedQuote = ref.quote.replace(/\s+/g, " ").trim();
       const normalizedChunk = chunk.text.replace(/\s+/g, " ");
-
       if (
         normalizedQuote.length > 0 &&
-        normalizedQuote.length <= 200 &&
+        normalizedQuote.length <= MAX_QUOTE_CHARS &&
         normalizedChunk.includes(normalizedQuote)
       ) {
         validQuote = normalizedQuote;
       }
     }
 
-    resolved.push({
-      chunkId: ref.chunkId,
-      page: chunk.page,
-      quote: validQuote,
-    });
+    // One reference per chunk and quote is enough.
+    const key = `${chunkId}\u0000${validQuote ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    resolved.push({ chunkId, page: chunk.page, quote: validQuote });
   }
 
   return resolved;
@@ -46,40 +70,42 @@ export function postprocessSummary(
   summary: SummaryContent,
   chunksMap: Map<string, ChunkItem>,
 ): SummaryContent {
-  const overview = summary.overview?.trim() || "";
+  const overview = clean(summary.overview);
   if (!overview) {
     throw new AppError("AI_OUTPUT_INVALID", { message: "Summary overview cannot be empty" });
   }
 
   const keyPoints = (summary.keyPoints || [])
-    .filter((kp) => kp.text && kp.text.trim().length > 0)
     .map((kp) => ({
-      text: kp.text.trim(),
+      text: clean(kp.text),
       sourceRefs: resolveSourceRefs(kp.sourceRefs, chunksMap),
-    }));
+    }))
+    .filter((kp) => kp.text.length > 0);
 
   const sections = (summary.sections || [])
-    .filter((sec) => sec.heading && sec.heading.trim().length > 0)
     .map((sec) => ({
-      heading: sec.heading.trim(),
-      body: sec.body.trim(),
+      heading: clean(sec.heading),
+      body: clean(sec.body),
       sourceRefs: resolveSourceRefs(sec.sourceRefs, chunksMap),
-    }));
+    }))
+    .filter((sec) => sec.heading.length > 0 && sec.body.length > 0);
 
+  const seenTerms = new Set<string>();
   const glossary = (summary.glossary || [])
-    .filter((g) => g.term && g.term.trim().length > 0)
-    .map((g) => ({ term: g.term.trim(), definition: g.definition.trim() }));
-
-  const limitations = (summary.limitations || [])
-    .filter((l) => typeof l === "string" && l.trim().length > 0)
-    .map((l) => l.trim());
+    .map((g) => ({ term: clean(g.term), definition: clean(g.definition) }))
+    .filter((g) => {
+      const key = g.term.toLowerCase();
+      if (!g.term || !g.definition || seenTerms.has(key)) return false;
+      seenTerms.add(key);
+      return true;
+    });
 
   return {
     overview,
     keyPoints,
     sections,
     glossary,
-    limitations,
+    limitations: cleanList(summary.limitations),
   };
 }
 
@@ -88,19 +114,17 @@ export function postprocessFlashcards(
   chunksMap: Map<string, ChunkItem>,
   targetCount: number,
 ): FlashcardsContent {
-  const rawCards = content.cards || [];
   const processedCards: Flashcard[] = [];
   const seenFronts = new Set<string>();
 
-  for (const card of rawCards) {
-    const front = card.front?.trim() || "";
-    const back = card.back?.trim() || "";
+  for (const card of content.cards || []) {
+    const front = clean(card.front);
+    const back = clean(card.back);
 
     if (!front || !back) continue;
-    if (front.length > 400 || back.length > 800) continue;
+    if (front.length > MAX_FRONT_CHARS || back.length > MAX_BACK_CHARS) continue;
 
-    // Deduplication by normalized front
-    const normalizedFront = front.toLowerCase().replace(/\s+/g, "");
+    const normalizedFront = front.toLowerCase().replace(/[\s?？.!]+/g, "");
     if (seenFronts.has(normalizedFront)) continue;
     seenFronts.add(normalizedFront);
 
@@ -108,8 +132,8 @@ export function postprocessFlashcards(
       id: `card-${processedCards.length + 1}`,
       front,
       back,
-      hint: card.hint?.trim() || null,
-      tags: (card.tags || []).map((t) => t.trim()).filter((t) => t.length > 0),
+      hint: clean(card.hint) || null,
+      tags: [...new Set(cleanList(card.tags))].slice(0, 5),
       sourceRefs: resolveSourceRefs(card.sourceRefs, chunksMap),
     });
 
@@ -123,69 +147,95 @@ export function postprocessFlashcards(
   return { cards: processedCards };
 }
 
+const TRUE_FALSE_LABELS = {
+  th: { true: "จริง", false: "เท็จ" },
+  en: { true: "True", false: "False" },
+} as const;
+
+const CHOICE_IDS = ["a", "b", "c", "d", "e"];
+
+/**
+ * Validates and normalizes quiz questions. Multiple-choice options are shuffled and then
+ * relabelled a, b, c, ... in display order, with the answer key remapped to match.
+ * `language` selects the true/false labels (Thai unless "en").
+ */
 export function postprocessQuiz(
   content: QuizContent,
   chunksMap: Map<string, ChunkItem>,
   targetCount: number,
+  language = "th",
 ): QuizContent {
-  const rawQuestions = content.questions || [];
   const validQuestions: QuizQuestion[] = [];
+  const seenPrompts = new Set<string>();
+  const tfLabels = language === "en" ? TRUE_FALSE_LABELS.en : TRUE_FALSE_LABELS.th;
 
-  for (const q of rawQuestions) {
-    const prompt = q.prompt?.trim();
+  for (const q of content.questions || []) {
+    const prompt = clean(q.prompt);
     if (!prompt) continue;
 
-    const explanation = q.explanation?.trim() || "";
+    const promptKey = prompt.toLowerCase().replace(/\s+/g, "");
+    if (seenPrompts.has(promptKey)) continue;
+
+    const explanation = clean(q.explanation);
+    const sourceRefs = resolveSourceRefs(q.sourceRefs, chunksMap);
+    const id = `q-${validQuestions.length + 1}`;
 
     if (q.type === "multiple_choice") {
-      const choices = (q.choices || []).filter((c) => c.text && c.text.trim().length > 0);
-      if (choices.length < 3 || choices.length > 5) continue;
+      const choices = (q.choices || [])
+        .map((c) => ({ id: typeof c?.id === "string" ? c.id.trim() : "", text: clean(c?.text) }))
+        .filter((c) => c.id && c.text);
+      if (choices.length < 3 || choices.length > CHOICE_IDS.length) continue;
 
-      const choiceIds = new Set(choices.map((c) => c.id));
-      if (!q.correctChoiceId || !choiceIds.has(q.correctChoiceId)) continue;
+      // Duplicate ids or texts make the answer key ambiguous.
+      if (new Set(choices.map((c) => c.id)).size !== choices.length) continue;
+      if (new Set(choices.map((c) => c.text.toLowerCase())).size !== choices.length) continue;
+
+      const correct = choices.find((c) => c.id === q.correctChoiceId?.trim());
+      if (!correct) continue;
 
       // Shuffle so the correct answer's position is not always the model's favourite slot.
-      const shuffledChoices = shuffleChoices(choices);
+      const shuffled = shuffle(choices);
+      const relabelled = shuffled.map((c, i) => ({ id: CHOICE_IDS[i], text: c.text }));
 
       validQuestions.push({
-        id: `q-${validQuestions.length + 1}`,
+        id,
         type: "multiple_choice",
         prompt,
-        choices: shuffledChoices,
-        correctChoiceId: q.correctChoiceId,
+        choices: relabelled,
+        correctChoiceId: CHOICE_IDS[shuffled.indexOf(correct)],
         acceptedAnswers: null,
         modelAnswer: null,
         explanation,
         difficulty: q.difficulty || "medium",
-        sourceRefs: resolveSourceRefs(q.sourceRefs, chunksMap),
+        sourceRefs,
       });
     } else if (q.type === "true_false") {
       // An unknown answer key would silently grade every response against a guess; drop it.
-      const correctChoiceId = q.correctChoiceId;
-      if (correctChoiceId !== "true" && correctChoiceId !== "false") continue;
+      const key = q.correctChoiceId?.trim().toLowerCase();
+      if (key !== "true" && key !== "false") continue;
 
       validQuestions.push({
-        id: `q-${validQuestions.length + 1}`,
+        id,
         type: "true_false",
         prompt,
         choices: [
-          { id: "true", text: "จริง" },
-          { id: "false", text: "เท็จ" },
+          { id: "true", text: tfLabels.true },
+          { id: "false", text: tfLabels.false },
         ],
-        correctChoiceId,
+        correctChoiceId: key,
         acceptedAnswers: null,
         modelAnswer: null,
         explanation,
         difficulty: q.difficulty || "easy",
-        sourceRefs: resolveSourceRefs(q.sourceRefs, chunksMap),
+        sourceRefs,
       });
     } else if (q.type === "short_answer") {
-      const accepted = (q.acceptedAnswers || []).map((a) => a.trim()).filter((a) => a.length > 0);
-      const modelAnswer = q.modelAnswer?.trim() || accepted[0];
+      const accepted = [...new Set(cleanList(q.acceptedAnswers))];
+      const modelAnswer = clean(q.modelAnswer) || accepted[0];
       if (!modelAnswer) continue;
 
       validQuestions.push({
-        id: `q-${validQuestions.length + 1}`,
+        id,
         type: "short_answer",
         prompt,
         choices: null,
@@ -194,15 +244,17 @@ export function postprocessQuiz(
         modelAnswer,
         explanation,
         difficulty: q.difficulty || "medium",
-        sourceRefs: resolveSourceRefs(q.sourceRefs, chunksMap),
+        sourceRefs,
       });
+    } else {
+      continue;
     }
 
+    seenPrompts.add(promptKey);
     if (validQuestions.length >= targetCount) break;
   }
 
-  // Check 60% threshold rule
-  const minRequired = Math.ceil(targetCount * 0.6);
+  const minRequired = Math.max(1, Math.ceil(targetCount * MIN_QUIZ_RATIO));
   if (validQuestions.length < minRequired) {
     throw new AppError("AI_OUTPUT_INVALID", {
       message: `Only ${validQuestions.length} valid questions generated out of ${targetCount} requested`,
@@ -212,7 +264,7 @@ export function postprocessQuiz(
   return { questions: validQuestions };
 }
 
-function shuffleChoices<T>(array: T[]): T[] {
+function shuffle<T>(array: T[]): T[] {
   const result = [...array];
   for (let i = result.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -222,14 +274,16 @@ function shuffleChoices<T>(array: T[]): T[] {
 }
 
 const MATERIAL_TITLE_LABELS = {
-  summary: "สรุป",
-  flashcards: "แฟลชการ์ด",
-  quiz: "แบบทดสอบ",
+  th: { summary: "สรุป", flashcards: "แฟลชการ์ด", quiz: "แบบทดสอบ" },
+  en: { summary: "Summary", flashcards: "Flashcards", quiz: "Quiz" },
 } as const;
 
+/** Default material title in the material's language (Thai unless "en"). */
 export function buildDefaultMaterialTitle(
-  type: keyof typeof MATERIAL_TITLE_LABELS,
+  type: keyof (typeof MATERIAL_TITLE_LABELS)["th"],
   sourceTitle: string,
+  language = "th",
 ): string {
-  return `${MATERIAL_TITLE_LABELS[type]} - ${sourceTitle}`;
+  const labels = language === "en" ? MATERIAL_TITLE_LABELS.en : MATERIAL_TITLE_LABELS.th;
+  return `${labels[type]} - ${sourceTitle}`;
 }

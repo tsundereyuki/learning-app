@@ -1,35 +1,32 @@
-import { createSource } from "@/api/endpoints/sources";
-import { localizeError } from "@/api/errors";
-import { PrimaryButton } from "@/components/ui/Buttons";
-import { Text, TextInput } from "@/components/ui/Typography";
+import { EmptyState } from "@/components/ui/EmptyState";
+import {
+  type LanguageHint,
+  SourceDetailsForm,
+} from "@/features/sources/components/SourceDetailsForm";
+import { TopBar } from "@/features/sources/components/TopBar";
+import { UploadFooter } from "@/features/sources/components/UploadFooter";
+import { useSourceUpload } from "@/features/sources/hooks/useSourceUpload";
+import { useUploadLimits } from "@/features/sources/hooks/useUploadLimits";
 import i18n from "@/i18n";
-import { haptics } from "@/lib/haptics";
-import { prepareImagesForUpload } from "@/lib/imageUtils";
-import { generateUuid } from "@/lib/uuid";
-import { createStyles } from "./CaptureReviewScreen.styles";
-import { discardCapturedPhoto } from "./captureEvents";
-
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { tokens } from "@/theme/tokens";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Image,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-  ScrollView,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { discardCapturedPhoto, finishCaptureSession } from "./captureEvents";
+import { ReviewPageActions } from "./components/ReviewPageActions";
+import { ReviewPhotoPager } from "./components/ReviewPhotoPager";
 
-function parsePhotos(param: string | undefined): string[] {
-  if (!param) return [];
+export function parsePhotos(param: string | string[] | undefined): string[] {
+  const raw = Array.isArray(param) ? param[0] : param;
+  if (!raw) return [];
   try {
-    const parsed: unknown = JSON.parse(param);
+    const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.filter((uri): uri is string => typeof uri === "string")
+      ? parsed.filter((uri): uri is string => typeof uri === "string" && uri.length > 0)
       : [];
   } catch {
     return [];
@@ -38,278 +35,169 @@ function parsePhotos(param: string | undefined): string[] {
 
 export default function CaptureReviewScreen() {
   const { photos: photosParam } = useLocalSearchParams<{ photos?: string }>();
-  const theme = useTheme();
+  const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
+  const { maxImages, maxImageBytes } = useUploadLimits();
+  const { upload, cancel, phase, busy, error } = useSourceUpload();
   const [photos, setPhotos] = useState<string[]>(() => parsePhotos(photosParam));
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [pageWidth, setPageWidth] = useState(0);
+  const [index, setIndex] = useState(0);
   const [title, setTitle] = useState("");
-  const [languageHint, setLanguageHint] = useState<"th" | "en" | "">("");
-  const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const [error, setError] = useState<unknown>(null);
+  const [language, setLanguage] = useState<LanguageHint>(null);
 
   useEffect(() => {
     setPhotos(parsePhotos(photosParam));
-    setCurrentIndex(0);
+    setIndex(0);
   }, [photosParam]);
 
-  const handleAddPage = useCallback(() => {
-    router.back();
-  }, []);
+  // Keep the index valid after a page is removed.
+  useEffect(() => {
+    if (index > 0 && index >= photos.length) setIndex(photos.length - 1);
+  }, [index, photos.length]);
 
-  // Drop the visible page (also from the camera screen's list) and go back to retake it.
+  const backToCamera = useCallback(() => router.back(), []);
+
   const handleRetake = useCallback(() => {
-    const uri = photos[currentIndex];
+    const uri = photos[index];
     if (!uri) return;
     discardCapturedPhoto(uri);
     router.back();
-  }, [photos, currentIndex]);
+  }, [photos, index]);
 
-  const handlePageScroll = useCallback(
-    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (pageWidth <= 0) return;
-      const index = Math.round(event.nativeEvent.contentOffset.x / pageWidth);
-      setCurrentIndex(Math.min(Math.max(index, 0), photos.length - 1));
-    },
-    [pageWidth, photos.length],
-  );
-
-  const handleUpload = useCallback(async () => {
-    if (photos.length === 0 || uploading) return;
-    haptics.medium();
-    setUploading(true);
-    setUploadProgress(0);
-    setError(null);
-
-    try {
-      const idempotencyKey = generateUuid();
-      const preparedFiles = await prepareImagesForUpload(photos);
-
-      const res = await createSource({
-        files: preparedFiles,
-        title: title.trim() || undefined,
-        language: languageHint || undefined,
-        idempotencyKey,
-        onUploadProgress: (progressEvent) => {
-          if (progressEvent.total) {
-            setUploadProgress(Math.round((progressEvent.loaded / progressEvent.total) * 100));
-          }
-        },
-      });
-
-      setUploadProgress(100);
-
-      haptics.success();
-      router.push(`/source/${res.source.id}`);
-    } catch (err) {
-      setUploading(false);
-      setError(err);
-      haptics.error();
-    }
-  }, [photos, title, languageHint, uploading]);
-
-  const handleClose = useCallback(() => {
-    if (photos.length > 0) {
-      Alert.alert(
-        i18n.t("common.cancel"),
-        i18n.t("capture.reviewAction", { count: photos.length }),
-        [
-          { text: i18n.t("common.cancel"), style: "cancel" },
-          { text: i18n.t("common.delete"), onPress: () => router.back(), style: "destructive" },
-        ],
-      );
-    } else {
+  const handleRemove = useCallback(() => {
+    const uri = photos[index];
+    if (!uri) return;
+    discardCapturedPhoto(uri);
+    const remaining = photos.filter((photo) => photo !== uri);
+    if (remaining.length === 0) {
       router.back();
+      return;
     }
-  }, [photos.length]);
+    setPhotos(remaining);
+  }, [photos, index]);
 
-  const header = (
-    <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.closeButton}
-        onPress={handleClose}
-        accessibilityLabel={i18n.t("common.close")}
-      >
-        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-      </TouchableOpacity>
-      <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-        {i18n.t("review.title")}
-      </Text>
-      <View style={{ width: 40 }} />
-    </View>
+  const handleSubmit = useCallback(async () => {
+    const created = await upload(
+      { type: "images", uris: photos, maxImageBytes },
+      { title, language: language ?? undefined },
+    );
+    if (created) finishCaptureSession();
+  }, [upload, photos, maxImageBytes, title, language]);
+
+  const handleBack = useCallback(() => {
+    if (!busy) {
+      backToCamera();
+      return;
+    }
+    Alert.alert(i18n.t("review.cancelUploadTitle"), i18n.t("review.cancelUploadDesc"), [
+      { text: i18n.t("review.keepUploading"), style: "cancel" },
+      {
+        text: i18n.t("review.stopUpload"),
+        style: "destructive",
+        onPress: () => {
+          cancel();
+          backToCamera();
+        },
+      },
+    ]);
+  }, [busy, cancel, backToCamera]);
+
+  const topBar = (
+    <TopBar
+      title={i18n.t("review.title")}
+      subtitle={
+        photos.length > 0 ? i18n.t("capture.pageCount", { count: photos.length }) : undefined
+      }
+      leading={{
+        icon: "arrow-left",
+        accessibilityLabel: i18n.t("review.backToCamera"),
+        onPress: handleBack,
+      }}
+      bordered
+    />
   );
 
   if (photos.length === 0) {
     return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        {header}
-        <View
-          style={{ flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 32 }}
-        >
-          <Text
-            style={[{ fontSize: 18, color: theme.colors.onSurfaceVariant, textAlign: "center" }]}
-          >
-            {i18n.t("review.title")}
-          </Text>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+        {topBar}
+        <View style={styles.centered}>
+          <EmptyState
+            icon={
+              <MaterialCommunityIcons
+                name="image-off-outline"
+                size={tokens.iconSize["2xl"]}
+                color={theme.colors.outline}
+              />
+            }
+            title={i18n.t("review.emptyTitle")}
+            description={i18n.t("review.emptyDesc")}
+            actionLabel={i18n.t("review.backToCamera")}
+            onAction={backToCamera}
+          />
         </View>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-      {header}
-
-      <View style={styles.content}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+      {topBar}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
         <ScrollView
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          style={styles.photoPager}
-          onLayout={(event) => setPageWidth(event.nativeEvent.layout.width)}
-          onMomentumScrollEnd={handlePageScroll}
+          style={styles.flex}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          {photos.map((uri) => (
-            <View key={uri} style={[styles.photoPage, pageWidth > 0 && { width: pageWidth }]}>
-              <Image source={{ uri }} style={styles.photoImage} resizeMode="contain" />
-            </View>
-          ))}
-        </ScrollView>
-
-        <View style={styles.pageIndicator}>
-          {photos.map((uri, index) => (
-            <View
-              key={`photo-${uri}`}
-              style={[styles.pageDot, index === currentIndex && styles.pageDotActive]}
-            />
-          ))}
-        </View>
-
-        <View style={styles.bottomSection}>
-          <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.actionButtonSecondary]}
-              onPress={handleRetake}
-              activeOpacity={0.9}
-              accessibilityLabel={i18n.t("review.retake")}
-            >
-              <Text style={[styles.actionButtonText, { color: theme.colors.error }]}>
-                {i18n.t("review.retake")}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.actionButton, styles.actionButtonSecondary]}
-              onPress={handleAddPage}
-              activeOpacity={0.9}
-              accessibilityLabel={i18n.t("review.addPage")}
-            >
-              <Text style={[styles.actionButtonText, { color: theme.colors.primary }]}>
-                {i18n.t("review.addPage")}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.formSection}>
-            <Text style={[{ color: theme.colors.onSurface }, styles.label]}>
-              {i18n.t("review.sourceTitlePlaceholder")}
-            </Text>
-            <TextInput
-              style={[{ color: theme.colors.onSurface }, styles.textInput]}
-              placeholder={i18n.t("review.sourceTitlePlaceholder")}
-              value={title}
-              onChangeText={setTitle}
-              placeholderTextColor={theme.colors.onSurfaceVariant}
-              autoCapitalize="sentences"
-              accessibilityLabel={i18n.t("review.sourceTitlePlaceholder")}
-            />
-          </View>
-
-          <View style={styles.formSection}>
-            <Text style={[{ color: theme.colors.onSurface }, styles.label]}>
-              {i18n.t("review.langHint")}
-            </Text>
-            <View style={styles.langChips}>
-              <TouchableOpacity
-                style={[
-                  styles.langChip,
-                  languageHint === "th" ? styles.langChipActive : styles.langChipInactive,
-                ]}
-                onPress={() => setLanguageHint(languageHint === "th" ? "" : "th")}
-              >
-                <Text style={[{ color: theme.colors.onSurface }, styles.langChipText]}>🇹🇭</Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    styles.langChipText,
-                    {
-                      color:
-                        languageHint === "th"
-                          ? theme.colors.surface
-                          : theme.colors.onSurfaceVariant,
-                    },
-                  ]}
-                >
-                  Thai
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[
-                  styles.langChip,
-                  languageHint === "en" ? styles.langChipActive : styles.langChipInactive,
-                ]}
-                onPress={() => setLanguageHint(languageHint === "en" ? "" : "en")}
-              >
-                <Text style={[{ color: theme.colors.onSurface }, styles.langChipText]}>🇺🇸</Text>
-                <Text
-                  style={[
-                    { color: theme.colors.onSurface },
-                    styles.langChipText,
-                    {
-                      color:
-                        languageHint === "en"
-                          ? theme.colors.surface
-                          : theme.colors.onSurfaceVariant,
-                    },
-                  ]}
-                >
-                  English
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {uploading && (
-            <View style={styles.uploadProgressContainer}>
-              <View style={styles.uploadProgressBar}>
-                <View style={[styles.uploadProgressFill, { width: `${uploadProgress}%` }]} />
-              </View>
-              <Text style={[{ color: theme.colors.onSurface }, styles.uploadProgressText]}>
-                {i18n.t("review.uploading")} {uploadProgress}%
-              </Text>
-            </View>
-          )}
-
-          <PrimaryButton
-            label={uploading ? i18n.t("review.uploading") : i18n.t("review.submit")}
-            style={{ ...styles.uploadButton, ...(uploading && styles.uploadButtonDisabled) }}
-            onPress={handleUpload}
-            disabled={uploading || photos.length === 0}
-            loading={uploading}
-            accessibilityLabel={i18n.t("review.submit")}
+          <ReviewPhotoPager photos={photos} index={index} onIndexChange={setIndex} />
+          <ReviewPageActions
+            disabled={busy}
+            canAddPage={photos.length < maxImages}
+            onRetake={handleRetake}
+            onRemove={handleRemove}
+            onAddPage={backToCamera}
           />
-
-          {error ? (
-            <Text
-              style={[
-                { color: theme.colors.error, textAlign: "center", marginTop: 12, fontSize: 14 },
-              ]}
-            >
-              {localizeError(error)}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+          <SourceDetailsForm
+            title={title}
+            onTitleChange={setTitle}
+            language={language}
+            onLanguageChange={setLanguage}
+            disabled={busy}
+          />
+        </ScrollView>
+        <UploadFooter
+          phase={phase}
+          error={error}
+          disabled={photos.length === 0}
+          hint={i18n.t("review.submitHint")}
+          onSubmit={() => void handleSubmit()}
+          onCancel={cancel}
+        />
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    flex: {
+      flex: 1,
+    },
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+    },
+    content: {
+      gap: tokens.spacing.xl,
+      padding: tokens.layout.screenPadding,
+      width: "100%",
+      maxWidth: tokens.layout.maxContentWidth,
+      alignSelf: "center",
+    },
+  });

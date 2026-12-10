@@ -1,28 +1,35 @@
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import { GhostButton, PrimaryButton } from "@/components/ui/Buttons";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
-import i18n from "@/i18n";
-import { createStyles } from "./WelcomeScreen.styles";
-
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { BrandMark } from "@/features/auth/BrandMark";
+import { useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { createStyles } from "./WelcomeScreen.styles";
 
 /** Contract 9.1: the intro has at most three slides. */
-const INTRO_SLIDES = [
-  { title: "onboarding.step1Title", description: "onboarding.step1Desc" },
-  { title: "onboarding.step2Title", description: "onboarding.step2Desc" },
-  { title: "onboarding.step3Title", description: "onboarding.step3Desc" },
-] as const;
+const INTRO_SLIDES: readonly { title: string; description: string; icon: IconName }[] = [
+  { title: "onboarding.step1Title", description: "onboarding.step1Desc", icon: "camera-outline" },
+  {
+    title: "onboarding.step2Title",
+    description: "onboarding.step2Desc",
+    icon: "text-box-search-outline",
+  },
+  { title: "onboarding.step3Title", description: "onboarding.step3Desc", icon: "cards-outline" },
+];
 
 export default function WelcomeScreen() {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
+  const { t } = useTranslation();
   const router = useRouter();
   const [slide, setSlide] = useState(0);
   const isLastSlide = slide === INTRO_SLIDES.length - 1;
+  const current = INTRO_SLIDES[slide];
 
   const goToLanguage = useCallback(() => {
     router.replace("/(onboarding)/language");
@@ -33,63 +40,56 @@ export default function WelcomeScreen() {
       goToLanguage();
       return;
     }
-    setSlide((current) => current + 1);
+    setSlide((index) => index + 1);
   }, [goToLanguage, isLastSlide]);
 
+  const nextLabel = isLastSlide ? t("onboarding.getStarted") : t("common.next");
+
   return (
-    <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-      <View style={{ alignItems: "center", marginBottom: 16 }}>
-        <Text style={[styles.title, { color: theme.colors.onSurface }]}>
-          {i18n.t("onboarding.welcomeTitle")}
-        </Text>
-        <Text style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
-          {i18n.t("onboarding.welcomeSubtitle")}
-        </Text>
-      </View>
-
-      <View style={styles.step}>
-        <View style={styles.stepNumber}>
-          <Text style={[{ color: theme.colors.onSurface }, styles.stepNumberText]}>
-            {slide + 1}
-          </Text>
-        </View>
-        <View style={styles.stepText}>
-          <Text style={[styles.stepTitle, { color: theme.colors.onSurface }]}>
-            {i18n.t(INTRO_SLIDES[slide].title)}
-          </Text>
-          <Text style={[styles.stepDescription, { color: theme.colors.onSurfaceVariant }]}>
-            {i18n.t(INTRO_SLIDES[slide].description)}
-          </Text>
-        </View>
-      </View>
-
-      <View style={styles.dots}>
-        {INTRO_SLIDES.map((introSlide) => (
-          <View
-            key={introSlide.title}
-            style={[
-              styles.dot,
-              INTRO_SLIDES[slide].title === introSlide.title ? styles.dotActive : null,
-            ]}
-            testID={`intro-dot-${introSlide.title}`}
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View style={styles.topBar}>
+        <BrandMark size={32} showName={false} />
+        {isLastSlide ? null : (
+          <GhostButton
+            label={t("onboarding.skip")}
+            onPress={goToLanguage}
+            size="sm"
+            testID="intro-skip"
           />
-        ))}
+        )}
       </View>
 
-      <View style={styles.buttonGroup}>
+      <View style={styles.body}>
+        <View style={styles.illustration}>
+          <Icon name={current.icon} size={56} color="primary" />
+        </View>
+        <Text variant="overline" tone="primary" style={styles.counter}>
+          {t("onboarding.stepCounter", { current: slide + 1, total: INTRO_SLIDES.length })}
+        </Text>
+        <Text variant="headline" style={styles.title} accessibilityRole="header">
+          {t(current.title)}
+        </Text>
+        <Text variant="body" tone="muted" style={styles.description}>
+          {t(current.description)}
+        </Text>
+      </View>
+
+      <View style={styles.footer}>
+        <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no">
+          {INTRO_SLIDES.map((introSlide, index) => (
+            <View
+              key={introSlide.title}
+              style={[styles.dot, index === slide ? styles.dotActive : null]}
+              testID={`intro-dot-${introSlide.title}`}
+            />
+          ))}
+        </View>
         <PrimaryButton
-          label={isLastSlide ? i18n.t("common.start") : i18n.t("common.next")}
-          style={styles.button}
+          label={nextLabel}
+          trailingIcon={isLastSlide ? undefined : "arrow-right"}
           onPress={handleNext}
-          accessibilityLabel={isLastSlide ? i18n.t("common.start") : i18n.t("common.next")}
+          fullWidth
           testID="intro-next"
-        />
-        <SecondaryButton
-          label={i18n.t("onboarding.skip")}
-          style={styles.button}
-          onPress={goToLanguage}
-          accessibilityLabel={i18n.t("onboarding.skip")}
-          testID="intro-skip"
         />
       </View>
     </SafeAreaView>

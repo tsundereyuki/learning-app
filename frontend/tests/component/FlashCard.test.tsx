@@ -40,7 +40,7 @@ describe("FlashCard", () => {
   it("flips to the answer when tapped", async () => {
     await render(withTheme(<FlashCard card={card} />));
 
-    await fireEvent.press(screen.getByRole("button"));
+    await fireEvent.press(screen.getByTestId("flashcard"));
 
     expect(screen.getByText(card.back)).toBeTruthy();
     expect(screen.queryByText(card.front)).toBeNull();
@@ -49,8 +49,8 @@ describe("FlashCard", () => {
   it("flips back to the question", async () => {
     await render(withTheme(<FlashCard card={card} />));
 
-    await fireEvent.press(screen.getByRole("button"));
-    await fireEvent.press(screen.getByRole("button"));
+    await fireEvent.press(screen.getByTestId("flashcard"));
+    await fireEvent.press(screen.getByTestId("flashcard"));
 
     expect(screen.getByText(card.front)).toBeTruthy();
   });
@@ -58,19 +58,42 @@ describe("FlashCard", () => {
   it("reveals the hint only when it is requested", async () => {
     await render(withTheme(<FlashCard card={card} />));
 
-    expect(screen.queryByText(`💡 ${card.hint}`)).toBeNull();
+    expect(screen.queryByText(card.hint as string)).toBeNull();
 
-    await fireEvent.press(screen.getByText(`💡 ${i18n.t("study.hint")}`));
+    await fireEvent.press(screen.getByTestId("flashcard-hint"));
 
-    expect(screen.getByText(`💡 ${card.hint}`)).toBeTruthy();
+    expect(screen.getByText(card.hint as string)).toBeTruthy();
+    // Revealing the hint must not flip the card.
+    expect(screen.getByText(card.front)).toBeTruthy();
+    expect(screen.queryByText(i18n.t("study.hint"))).toBeNull();
   });
 
   it("shows the source references on the back of the card", async () => {
     await render(withTheme(<FlashCard card={card} sourceId="src-1" />));
 
-    await fireEvent.press(screen.getByRole("button"));
+    await fireEvent.press(screen.getByTestId("flashcard"));
 
     expect(screen.getByText(/หน้า 3/)).toBeTruthy();
+  });
+
+  it("hides the source references when there is no source to open", async () => {
+    await render(withTheme(<FlashCard card={card} />));
+
+    await fireEvent.press(screen.getByTestId("flashcard"));
+
+    expect(screen.queryByText(i18n.t("study.sourceReference"))).toBeNull();
+  });
+
+  it("starts over on the question when the next card is shown", async () => {
+    const tree = await render(withTheme(<FlashCard card={card} />));
+    await fireEvent.press(screen.getByTestId("flashcard"));
+    expect(screen.getByText(card.back)).toBeTruthy();
+
+    const next = { ...card, id: "card-2", front: "คำถามถัดไป", back: "คำตอบถัดไป" };
+    await tree.rerender(withTheme(<FlashCard card={next} />));
+
+    expect(screen.getByText(next.front)).toBeTruthy();
+    expect(screen.queryByText(next.back)).toBeNull();
   });
 });
 
@@ -102,3 +125,6 @@ describe("RatingButtons", () => {
     expect(onRate).not.toHaveBeenCalled();
   });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);

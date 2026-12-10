@@ -1,9 +1,11 @@
 import { getClerkAvailability } from "@/api/endpoints/auth";
+import { localizeError } from "@/api/errors";
 import { useAuth } from "@/auth/AuthProvider";
+import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
-import { ErrorState } from "@/components/ui/ErrorState";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
-import i18n from "@/i18n";
+import { LanguageToggle } from "@/features/onboarding/LanguageToggle";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useClerk } from "@clerk/expo";
@@ -13,13 +15,22 @@ import { makeRedirectUri } from "expo-auth-session";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { BrandMark } from "./BrandMark";
 import { createStyles } from "./styles";
 
-export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
+export type AccountMode = "sign-in" | "register";
+
+/**
+ * Sign-in and registration. Both go through Clerk's hosted pages in the system
+ * browser; the app then exchanges the Clerk session for the local account.
+ */
+export function ClerkAccountScreen({ mode }: { mode: AccountMode }) {
   const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
+  const { t } = useTranslation();
   const clerk = useClerk();
   const { startHostedAuth } = useHostedAuth();
   const { signInClerk } = useAuth();
@@ -27,6 +38,7 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const submitting = useRef(false);
+  const isRegister = mode === "register";
 
   const authenticate = async () => {
     if (submitting.current || !clerk.loaded) return;
@@ -36,16 +48,17 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
     try {
       // Check the deployed backend before changing any browser session.
       if (!(await getClerkAvailability()).enabled)
-        throw new Error(i18n.t("auth.clerkBackendUnavailable"));
+        throw new Error(t("auth.clerkBackendUnavailable"));
       if (!clerk.session) {
         const result = await startHostedAuth({
-          mode: mode === "register" ? "sign-up" : "sign-in",
+          mode: isRegister ? "sign-up" : "sign-in",
           // Installed builds use the callback registered by the Clerk Expo plugin.
           redirectUrl:
             Constants.executionEnvironment === "storeClient"
               ? makeRedirectUri({ path: "auth/callback" })
               : undefined,
         });
+        // The student closed the browser: stay here without an error.
         if (!result.createdSessionId) return;
       }
       await signInClerk();
@@ -75,35 +88,84 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
     }
   };
 
+  const switchMode = () => {
+    if (busy) return;
+    router.replace(isRegister ? "/auth/sign-in" : "/auth/register");
+  };
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.header}>
-          <Text style={[styles.brand, { color: theme.colors.primary }]}>NoteSpark</Text>
-          <Text style={[styles.title, { color: theme.colors.onSurface }]}>
-            {i18n.t(mode === "register" ? "auth.registerTitle" : "auth.signInTitle")}
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View style={styles.topBar}>
+        <LanguageToggle />
+      </View>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <BrandMark size={64} showName={false} />
+            <Text variant="headline" style={styles.title} accessibilityRole="header">
+              {t(isRegister ? "auth.registerTitle" : "auth.signInTitle")}
+            </Text>
+            <Text variant="body" tone="muted" style={styles.subtitle}>
+              {t(isRegister ? "auth.registerSubtitle" : "auth.signInSubtitle")}
+            </Text>
+          </View>
+
+          {error ? (
+            <Banner variant="error" message={localizeError(error)} style={styles.error} />
+          ) : null}
+
+          <PrimaryButton
+            label={t(isRegister ? "auth.registerButton" : "auth.signInButton")}
+            icon="login-variant"
+            loading={busy}
+            disabled={!clerk.loaded}
+            onPress={authenticate}
+            accessibilityHint={t("auth.clerkMethods")}
+            testID="auth-submit"
+          />
+          <Text variant="caption" tone="muted" style={styles.methods}>
+            {t("auth.clerkMethods")}
           </Text>
-          <Text style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
-            {i18n.t("auth.clerkMethods")}
+
+          {clerk.session ? (
+            <SecondaryButton
+              label={t("auth.useAnotherAccount")}
+              disabled={busy}
+              onPress={switchClerkAccount}
+              style={styles.switchButton}
+              testID="auth-switch-account"
+            />
+          ) : null}
+        </View>
+      </ScrollView>
+
+      <View style={styles.footer}>
+        <View style={styles.modeRow}>
+          <Text variant="bodySmall" tone="muted">
+            {t(isRegister ? "auth.haveAccount" : "auth.noAccount")}
+          </Text>
+          <Pressable
+            accessibilityRole="link"
+            onPress={switchMode}
+            hitSlop={8}
+            testID="auth-switch-mode"
+          >
+            <Text variant="label" tone="primary">
+              {t(isRegister ? "auth.toSignIn" : "auth.toRegister")}
+            </Text>
+          </Pressable>
+        </View>
+        <View style={styles.secureRow}>
+          <Icon name="shield-lock-outline" size="sm" />
+          <Text variant="caption" tone="muted">
+            {t("auth.securedBy")}
           </Text>
         </View>
-        {error ? <ErrorState error={error} /> : null}
-        <PrimaryButton
-          label={i18n.t(mode === "register" ? "auth.registerButton" : "auth.signInButton")}
-          loading={busy}
-          disabled={!clerk.loaded}
-          onPress={authenticate}
-          style={styles.submitButton}
-        />
-        {clerk.session ? (
-          <SecondaryButton
-            label={i18n.t("auth.useAnotherAccount")}
-            disabled={busy}
-            onPress={switchClerkAccount}
-            style={styles.switchButton}
-          />
-        ) : null}
-      </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }

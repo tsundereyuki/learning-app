@@ -5,6 +5,10 @@ import { AppError } from "../lib/errors.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { serializeJob } from "../services/serializers.ts";
 import { worker } from "../worker/loop.ts";
+import { idParams, queryBoolean } from "./schemas.ts";
+
+// Without pagination, cap list responses so long-lived accounts cannot request unbounded rows.
+const MAX_LISTED_JOBS = 100;
 
 async function findOwnedJob(userId: string, jobId: string) {
   const [job] = await getDb()
@@ -15,31 +19,32 @@ async function findOwnedJob(userId: string, jobId: string) {
   return job;
 }
 
+const isActive = () => or(eq(schema.jobs.status, "queued"), eq(schema.jobs.status, "running"))!;
+
 export const jobRoutes = new Elysia({ prefix: "/v1/jobs" })
   .use(authPlugin)
   .get("/:id", async ({ user, params }) => serializeJob(await findOwnedJob(user.id, params.id)), {
-    params: t.Object({ id: t.String() }),
+    params: idParams,
     detail: { tags: ["Jobs"], summary: "Get background job status" },
   })
   .get(
     "",
     async ({ user, query }) => {
       const conditions = [eq(schema.jobs.userId, user.id)];
-      if (query.active === "true") {
-        conditions.push(or(eq(schema.jobs.status, "queued"), eq(schema.jobs.status, "running"))!);
-      }
+      if (query.active === "true") conditions.push(isActive());
 
       const jobs = await getDb()
         .select()
         .from(schema.jobs)
         .where(and(...conditions))
-        .orderBy(desc(schema.jobs.createdAt));
+        .orderBy(desc(schema.jobs.createdAt))
+        .limit(MAX_LISTED_JOBS);
 
       return { items: jobs.map(serializeJob) };
     },
     {
-      query: t.Object({ active: t.Optional(t.String()) }),
-      detail: { tags: ["Jobs"], summary: "List user jobs" },
+      query: t.Object({ active: queryBoolean }),
+      detail: { tags: ["Jobs"], summary: "List user jobs (newest first, at most 100)" },
     },
   )
   .post(
@@ -60,6 +65,7 @@ export const jobRoutes = new Elysia({ prefix: "/v1/jobs" })
           progress: 0,
           error: null,
           runAfter: new Date(),
+          finishedAt: null,
         })
         // The status guard keeps two concurrent retries from both re-queueing the job.
         .where(and(eq(schema.jobs.id, job.id), eq(schema.jobs.status, "failed")))
@@ -72,7 +78,7 @@ export const jobRoutes = new Elysia({ prefix: "/v1/jobs" })
       return serializeJob(updated);
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: idParams,
       detail: { tags: ["Jobs"], summary: "Retry a failed job" },
     },
   )
@@ -86,18 +92,24 @@ export const jobRoutes = new Elysia({ prefix: "/v1/jobs" })
         });
       }
 
-      worker.cancelJob(job.id);
-
+      // Mark the row first and guard on the active state, so a job that finished in the
+      // meantime keeps its result; the worker's own writes only apply while it owns the job.
       const [updated] = await getDb()
         .update(schema.jobs)
         .set({ status: "canceled", finishedAt: new Date() })
-        .where(eq(schema.jobs.id, job.id))
+        .where(and(eq(schema.jobs.id, job.id), isActive()))
         .returning();
+      if (!updated) {
+        throw new AppError("JOB_NOT_RETRYABLE", {
+          message: "Job is not queued or running and cannot be canceled",
+        });
+      }
+      worker.cancelJob(job.id);
 
       return serializeJob(updated);
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: idParams,
       detail: { tags: ["Jobs"], summary: "Cancel a queued or running job" },
     },
   );

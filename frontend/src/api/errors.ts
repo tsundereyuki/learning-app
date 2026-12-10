@@ -41,8 +41,9 @@ export class ApiError extends Error {
     return new ApiError({
       status,
       code: errorBody.code,
-      message: errorBody.message,
-      retryable: errorBody.retryable,
+      message: typeof errorBody.message === "string" ? errorBody.message : "",
+      // Tolerate bodies that omit the flag: server errors are retryable.
+      retryable: typeof errorBody.retryable === "boolean" ? errorBody.retryable : status >= 500,
       requestId: errorBody.requestId,
       details: errorBody.details,
     });

@@ -82,6 +82,39 @@ jest.mock("expo-blur", () => ({
   BlurView: "BlurView",
 }));
 
+// @expo/vector-icons renders an empty <Text> until its font has loaded, which
+// never happens in Jest and drops testIDs and labels. Render a plain Text that
+// keeps every prop (the glyph name is exposed as the `iconName` prop).
+jest.mock("@expo/vector-icons", () => {
+  // Computed access keeps NativeWind's Babel plugin from rewriting the call
+  // to an out-of-scope interop helper, which jest.mock factories reject.
+  const mockCreateElement = require("react")["create" + "Element"];
+  const { Text } = require("react-native");
+  const glyphDir = "@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps";
+  const glyphMaps = {
+    MaterialCommunityIcons: require(`${glyphDir}/MaterialCommunityIcons.json`),
+    MaterialIcons: require(`${glyphDir}/MaterialIcons.json`),
+    Ionicons: require(`${glyphDir}/Ionicons.json`),
+  };
+  const cache = {};
+  const createIcon = (family) => {
+    const IconMock = ({ name, ...props }) => mockCreateElement(Text, { ...props, iconName: name });
+    IconMock.displayName = family;
+    IconMock.glyphMap = glyphMaps[family] ?? {};
+    return IconMock;
+  };
+  return new Proxy(
+    { __esModule: true },
+    {
+      get(target, key) {
+        if (key in target || typeof key !== "string") return target[key];
+        cache[key] ??= createIcon(key);
+        return cache[key];
+      },
+    },
+  );
+});
+
 jest.mock("react-native/Libraries/EventEmitter/NativeEventEmitter");
 
 // React Native Testing Library matchers (toHaveStyle, toBeOnTheScreen, ...)

@@ -78,3 +78,26 @@ export function parseDateCursor(cursor: string): Date {
   }
   return date;
 }
+
+/** Builds an ILIKE pattern matching `query` anywhere, with LIKE wildcards in it escaped. */
+export function containsPattern(query: string): string {
+  return `%${query.trim().replace(/[\\%_]/g, "\\$&")}%`;
+}
+
+/** Trims a title and rejects an empty result. */
+export function requireTitle(title: string, field = "title"): string {
+  const trimmed = title.trim();
+  if (!trimmed) {
+    throw new AppError("VALIDATION_ERROR", {
+      message: `The ${field} must not be empty`,
+      details: { field },
+    });
+  }
+  return trimmed;
+}
+
+/** Truncates text to at most `max` characters without splitting a surrogate pair. */
+export function truncateText(text: string, max: number): string {
+  const chars = Array.from(text);
+  return chars.length <= max ? text : chars.slice(0, max).join("");
+}

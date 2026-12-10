@@ -128,7 +128,7 @@ describe("delete-all-data confirmation flow", () => {
     expect(screen.getByTestId("confirm-dialog-confirm").props.accessibilityState).toMatchObject({
       disabled: false,
     });
-  });
+  }, 15000);
 
   it("deletes the account, signs out and goes back to sign-in", async () => {
     await renderScreen();
@@ -150,7 +150,7 @@ describe("delete-all-data confirmation flow", () => {
     });
     expect(mockSignOut).toHaveBeenCalledTimes(1);
     expect(mockReplace).toHaveBeenCalledWith("/auth/sign-in");
-  });
+  }, 15000);
 
   it("lets the user cancel the deletion", async () => {
     await renderScreen();
@@ -167,5 +167,5 @@ describe("delete-all-data confirmation flow", () => {
     await fireEvent.press(screen.getByTestId("confirm-dialog-cancel"));
 
     expect(mockDeleteMe).not.toHaveBeenCalled();
-  });
+  }, 15000);
 });

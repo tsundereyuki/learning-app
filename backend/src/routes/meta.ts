@@ -1,6 +1,7 @@
 import { Elysia } from "elysia";
 import { PROMPT_VERSION } from "../ai/prompts/system.v1.ts";
 import { env } from "../config/env.ts";
+import { MAX_CHAT_MESSAGE_CHARS } from "./conversations.ts";
 
 export const metaRoutes = new Elysia({ prefix: "/v1" }).get(
   "/meta",
@@ -13,7 +14,7 @@ export const metaRoutes = new Elysia({ prefix: "/v1" }).get(
         maxDocumentBytes: env.MAX_DOCUMENT_BYTES,
         maxImagesPerSource: env.MAX_IMAGES_PER_SOURCE,
         maxPdfPages: env.MAX_PDF_PAGES,
-        maxChatMessageChars: 4000,
+        maxChatMessageChars: MAX_CHAT_MESSAGE_CHARS,
         maxGenerationsPerDay: env.MAX_GENERATIONS_PER_DAY,
         maxChatMessagesPerDay: env.MAX_CHAT_MESSAGES_PER_DAY,
       },

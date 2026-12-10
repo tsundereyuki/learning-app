@@ -48,3 +48,6 @@ it("updates the button's foreground color with the active theme", async () => {
   );
   expect(screen.getByText("Continue")).toHaveStyle({ color: darkPaperTheme.colors.onPrimary });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);

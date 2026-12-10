@@ -2,83 +2,98 @@ import { tokens } from "@/theme/tokens";
 import type { AppTheme } from "@/theme/useAppTheme";
 import { StyleSheet } from "react-native";
 
+const CONTENT_WIDTH = 480;
+
 export const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
-    title: {
-      fontSize: 24,
-      fontWeight: "700",
-      marginBottom: 8,
-      lineHeight: 32,
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      justifyContent: "center",
+      paddingHorizontal: tokens.layout.screenPadding,
+      paddingVertical: tokens.spacing["3xl"],
     },
     content: {
-      marginBottom: 24,
-      lineHeight: 24,
+      width: "100%",
+      maxWidth: CONTENT_WIDTH,
+      alignSelf: "center",
     },
-    privacyButton: {
-      marginBottom: 24,
-    },
-    checkboxContainer: {
-      flexDirection: "row",
-      alignItems: "flex-start",
-      marginBottom: 24,
-      padding: 16,
-      borderRadius: tokens.radii.md,
-      borderWidth: 1,
-    },
-    checkbox: {
-      width: 24,
-      height: 24,
-      borderRadius: 4,
-      borderWidth: 2,
-      marginRight: 12,
-      marginTop: 2,
+    iconCircle: {
+      width: 64,
+      height: 64,
+      borderRadius: tokens.radii.full,
+      backgroundColor: theme.colors.primaryContainer,
       alignItems: "center",
       justifyContent: "center",
+      marginBottom: tokens.spacing["2xl"],
     },
-    checkboxChecked: {
-      backgroundColor: theme.colors.primary,
-      borderColor: theme.colors.primary,
+    title: {
+      color: theme.colors.onBackground,
     },
-    checkboxUnchecked: {
+    description: {
+      marginTop: tokens.spacing.md,
+    },
+    privacyLink: {
+      flexDirection: "row",
+      alignItems: "center",
+      alignSelf: "flex-start",
+      gap: tokens.spacing.xs,
+      minHeight: tokens.layout.minTouchTarget,
+      marginTop: tokens.spacing.sm,
+    },
+    checkboxRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: tokens.spacing.md,
+      marginTop: tokens.spacing.lg,
+      marginBottom: tokens.spacing.lg,
+      padding: tokens.spacing.lg,
+      borderRadius: tokens.radii.lg,
+      borderWidth: 1,
       borderColor: theme.colors.outlineVariant,
-      backgroundColor: "transparent",
+      backgroundColor: theme.colors.surface,
+    },
+    checkboxRowChecked: {
+      borderColor: theme.colors.primary,
     },
     checkboxLabel: {
       flex: 1,
-      lineHeight: 22,
-      fontSize: 15,
     },
-    buttonGroup: {
-      flexDirection: "row",
-      gap: 12,
-      marginTop: 8,
+    versionError: {
+      gap: tokens.spacing.xs,
+      alignItems: "flex-start",
     },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: "rgba(0,0,0,0.5)",
-      justifyContent: "center",
-      paddingHorizontal: 20,
-    },
-    modalContent: {
+    footer: {
       width: "100%",
-      maxWidth: 480,
+      maxWidth: CONTENT_WIDTH,
       alignSelf: "center",
-      backgroundColor: theme.colors.surface,
+      gap: tokens.spacing.sm,
+      paddingHorizontal: tokens.layout.screenPadding,
+      paddingTop: tokens.spacing.md,
+      paddingBottom: tokens.spacing.lg,
+    },
+    sheetOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      paddingHorizontal: tokens.layout.screenPadding,
+      backgroundColor: theme.colors.scrim,
+    },
+    sheet: {
+      width: "100%",
+      maxWidth: CONTENT_WIDTH,
+      maxHeight: "80%",
+      alignSelf: "center",
+      padding: tokens.spacing["2xl"],
       borderRadius: tokens.radii.xl,
-      padding: 24,
-      maxHeight: "85%",
+      backgroundColor: theme.colors.surface,
     },
-    modalTitle: {
-      fontSize: 20,
-      fontWeight: "700",
-      marginBottom: 16,
+    sheetTitle: {
+      marginBottom: tokens.spacing.md,
     },
-    modalText: {
-      lineHeight: 24,
-      marginBottom: 16,
-    },
-    modalClose: {
-      marginTop: 8,
-      alignSelf: "flex-end",
+    sheetBody: {
+      marginBottom: tokens.spacing.xl,
     },
   });

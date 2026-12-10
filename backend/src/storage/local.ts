@@ -1,7 +1,8 @@
 import { existsSync, mkdirSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { rename, rm } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { env } from "../config/env.ts";
+import { AppError } from "../lib/errors.ts";
 import type { StorageProvider } from "./types.ts";
 
 export class LocalDiskStorage implements StorageProvider {
@@ -17,6 +18,7 @@ export class LocalDiskStorage implements StorageProvider {
   public getFilePath(key: string): string {
     // Resolve inside the storage root and reject anything that escapes it.
     const root = resolve(this.baseDir);
+    if (key.includes("\0")) throw new Error("Storage key contains a NUL byte");
     const fullPath = resolve(root, key.replace(/^\/+/, ""));
     if (fullPath !== root && !fullPath.startsWith(`${root}${sep}`)) {
       throw new Error("Storage key resolves outside the storage directory");
@@ -30,24 +32,30 @@ export class LocalDiskStorage implements StorageProvider {
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true });
     }
-    await Bun.write(fullPath, data);
+    // Write to a temporary file and rename it into place, so readers never see a partial file
+    // (the worker rewrites normalised images in place).
+    const temporaryPath = `${fullPath}.${crypto.randomUUID()}.tmp`;
+    try {
+      await Bun.write(temporaryPath, data);
+      await rename(temporaryPath, fullPath);
+    } catch (error) {
+      await rm(temporaryPath, { force: true }).catch(() => {});
+      throw error;
+    }
   }
 
   public async getFile(key: string): Promise<Uint8Array> {
     const fullPath = this.getFilePath(key);
     const file = Bun.file(fullPath);
     if (!(await file.exists())) {
-      throw new Error(`File not found at storage key: ${key}`);
+      throw new AppError("NOT_FOUND", { message: `File not found at storage key: ${key}` });
     }
     return new Uint8Array(await file.arrayBuffer());
   }
 
   public async deleteFile(key: string): Promise<void> {
     const fullPath = this.getFilePath(key);
-    const file = Bun.file(fullPath);
-    if (await file.exists()) {
-      await rm(fullPath, { force: true });
-    }
+    await rm(fullPath, { force: true });
   }
 
   public async deletePrefix(prefix: string): Promise<void> {

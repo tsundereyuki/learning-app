@@ -1,132 +1,70 @@
-import { type CreateMaterialParams, createMaterial } from "@/api/endpoints/materials";
 import { getSource } from "@/api/endpoints/sources";
-import type {
-  ContentLanguage,
-  Difficulty,
-  Level,
-  MaterialType,
-  QuestionType,
-  Source,
-} from "@/api/types";
+import type { MaterialType, QuestionType, Source } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton } from "@/components/ui/Buttons";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { ProgressSteps } from "@/components/ui/ProgressSteps";
 import { Text, TextInput } from "@/components/ui/Typography";
-import { useJob } from "@/features/sources/useJob";
 import i18n from "@/i18n";
-import { haptics } from "@/lib/haptics";
-import { generateUuid } from "@/lib/uuid";
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { tokens } from "@/theme/tokens";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { router, useLocalSearchParams } from "expo-router";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { ScrollView, TouchableOpacity, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { createStyles } from "./GenerateScreen.styles";
+import { GenerationStatus } from "./components/GenerationStatus";
+import { LoadingView } from "./components/LoadingView";
+import {
+  ChipGroup,
+  CountStepper,
+  OptionGroup,
+  SegmentedControl,
+} from "./components/OptionControls";
+import { ScreenHeader } from "./components/ScreenHeader";
+import { SourceSummaryCard } from "./components/SourceSummaryCard";
+import {
+  COUNT_LIMITS,
+  DIFFICULTIES,
+  type GenerateOptions,
+  LANGUAGES,
+  LEVELS,
+  MATERIAL_TYPES,
+  QUESTION_TYPES,
+  SUMMARY_LENGTHS,
+  buildMaterialOptions,
+  defaultGenerateOptions,
+  isMaterialType,
+  validatePageRange,
+} from "./generateOptions";
+import { materialTypeIconName } from "./materialDisplay";
+import { goBackOr } from "./navigation";
+import { useGenerateMaterial } from "./useGenerateMaterial";
 
-type SummaryLength = "short" | "medium" | "detailed";
-type GenerateLevel = Level | "auto";
-type MaterialOptions = NonNullable<CreateMaterialParams["options"]>;
-
-const LANGUAGES: ContentLanguage[] = ["auto", "th", "en"];
-const LEVELS: GenerateLevel[] = [
-  "primary",
-  "lower_secondary",
-  "upper_secondary",
-  "university",
-  "general",
-  "auto",
-];
-const SUMMARY_LENGTHS: SummaryLength[] = ["short", "medium", "detailed"];
-const FLASHCARD_COUNTS = [5, 10, 15, 20, 25, 30, 40, 50];
-const DIFFICULTIES: Difficulty[] = ["easy", "medium", "hard", "mixed"];
-const QUESTION_TYPES: QuestionType[] = ["multiple_choice", "true_false", "short_answer"];
-
-const SUMMARY_LENGTH_KEYS: Record<SummaryLength, string> = {
+const SUMMARY_LENGTH_KEYS = {
   short: "generate.lengthShort",
   medium: "generate.lengthMedium",
   detailed: "generate.lengthDetailed",
-};
-
-interface GenerateOptions {
-  language: ContentLanguage;
-  level: GenerateLevel;
-  pageRange: { from: string; to: string };
-  length: SummaryLength;
-  count: number;
-  quizCount: number;
-  difficulty: Difficulty;
-  questionTypes: QuestionType[];
-}
-
-function isMaterialType(value: string | undefined): value is MaterialType {
-  return value === "summary" || value === "flashcards" || value === "quiz";
-}
-
-/** Returns a page range only when both ends are valid page numbers in order. */
-function parsePageRange(range: GenerateOptions["pageRange"]): { from: number; to: number } | null {
-  const from = Number.parseInt(range.from, 10);
-  const to = Number.parseInt(range.to, 10);
-  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) return null;
-  return { from, to };
-}
-
-function buildMaterialOptions(type: MaterialType, options: GenerateOptions): MaterialOptions {
-  const common: MaterialOptions = {
-    language: options.language,
-    level: options.level,
-    pageRange: parsePageRange(options.pageRange),
-  };
-  switch (type) {
-    case "summary":
-      return { ...common, length: options.length };
-    case "flashcards":
-      return { ...common, count: options.count };
-    case "quiz":
-      return {
-        ...common,
-        count: options.quizCount,
-        difficulty: options.difficulty,
-        questionTypes: options.questionTypes,
-      };
-  }
-}
-
-function levelLabel(level: GenerateLevel): string {
-  // Only the first word fits in a chip ("Primary School (Grades 1-6)" -> "Primary").
-  return i18n.t(`enums.levels.${level}`).split(" ")[0];
-}
+} as const;
 
 export default function GenerateScreen() {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated, user } = useAuth();
   const params = useLocalSearchParams<{ id: string; type?: string }>();
   const sourceId = params.id;
-  const type: MaterialType = isMaterialType(params.type) ? params.type : "summary";
+  const [type, setType] = useState<MaterialType>(
+    isMaterialType(params.type) ? params.type : "summary",
+  );
   const [source, setSource] = useState<Source | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [options, setOptions] = useState<GenerateOptions>(() => ({
-    language: user?.preferences?.contentLanguage ?? "auto",
-    level: user?.preferences?.level ?? "general",
-    pageRange: { from: "", to: "" },
-    length: "medium",
-    count: 15,
-    quizCount: 10,
-    difficulty: "mixed",
-    questionTypes: [...QUESTION_TYPES],
-  }));
-
-  // Poll the generation job (1.5 s, backing off to 4 s after 30 s).
-  const { job, isError: isJobError, error: jobQueryError, refetch: refetchJob } = useJob(jobId);
+  const [loadingSource, setLoadingSource] = useState(true);
+  const [options, setOptions] = useState<GenerateOptions>(() =>
+    defaultGenerateOptions(user?.preferences),
+  );
+  const generation = useGenerateMaterial(sourceId);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoadingSource(true);
     getSource(sourceId)
       .then((result) => {
         if (!cancelled) setSource(result);
@@ -134,23 +72,21 @@ export default function GenerateScreen() {
       // The source card is informational; generation still works without it.
       .catch(() => {})
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setLoadingSource(false);
       });
     return () => {
       cancelled = true;
     };
   }, [sourceId]);
 
-  const updateOption = useCallback(
+  const setOption = useCallback(
     <K extends keyof GenerateOptions>(key: K, value: GenerateOptions[K]) => {
-      haptics.light();
       setOptions((prev) => ({ ...prev, [key]: value }));
     },
     [],
   );
 
   const toggleQuestionType = useCallback((questionType: QuestionType) => {
-    haptics.light();
     setOptions((prev) => {
       const selected = prev.questionTypes.includes(questionType);
       // A quiz needs at least one question type.
@@ -159,326 +95,284 @@ export default function GenerateScreen() {
         ...prev,
         questionTypes: selected
           ? prev.questionTypes.filter((t) => t !== questionType)
-          : [...prev.questionTypes, questionType],
+          : QUESTION_TYPES.filter((t) => t === questionType || prev.questionTypes.includes(t)),
       };
     });
   }, []);
 
-  const handleGenerate = useCallback(async () => {
-    if (generating) return;
-    haptics.medium();
-    setGenerating(true);
-    setError(null);
-    try {
-      const res = await createMaterial({
-        type,
-        sourceId,
-        options: buildMaterialOptions(type, options),
-        idempotencyKey: generateUuid(),
-      });
-      setJobId(res.job.id);
-    } catch (err) {
-      setGenerating(false);
-      setError(err);
-      haptics.error();
-    }
-  }, [generating, type, sourceId, options]);
-
-  // React to the polled job: open the material when it is ready, otherwise
-  // surface the failure (the material id only exists once the job succeeded).
-  useEffect(() => {
-    if (!job || job.id !== jobId) return;
-
-    if (job.status === "succeeded") {
-      const materialId = job.result?.materialId;
-      if (materialId) {
-        haptics.success();
-        router.replace(`/material/${materialId}`);
-      } else {
-        setGenerating(false);
-        setError("errors.GENERIC_FALLBACK");
-      }
-    } else if (job.status === "failed" || job.status === "canceled") {
-      setGenerating(false);
-      // The raw server message is only shown for an unmapped error code
-      // (contract 3.2 + i18n rules).
-      const code = job.error?.code;
-      setError(
-        code && i18n.exists(`errors.${code}`)
-          ? `errors.${code}`
-          : (job.error?.message ?? "errors.GENERIC_FALLBACK"),
-      );
-      haptics.error();
-    }
-  }, [job, jobId]);
-
   if (!isAuthenticated) return null;
 
-  if (loading) {
+  const close = () => goBackOr(`/source/${sourceId}`);
+
+  const header = (
+    <ScreenHeader title={i18n.t("generate.title")} onClose={close} closeVariant="close" bordered />
+  );
+
+  if (generation.phase !== "idle") {
     return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={styles.handle} />
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
-        </View>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+        {header}
+        <GenerationStatus
+          type={type}
+          phase={generation.phase}
+          job={generation.job}
+          error={generation.error}
+          pollError={generation.pollError}
+          onRetry={generation.retry}
+          onRetryPoll={() => void generation.refetchJob()}
+          onEditOptions={generation.reset}
+          onLeave={close}
+        />
       </SafeAreaView>
     );
   }
 
-  const renderChip = (key: string, label: string, selected: boolean, onPress: () => void) => (
-    <TouchableOpacity
-      key={key}
-      style={[styles.chip, selected ? styles.chipActive : styles.chipInactive]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-    >
-      <Text
-        style={[
-          styles.chipText,
-          { color: selected ? theme.colors.surface : theme.colors.onSurface },
-        ]}
-      >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
+  if (loadingSource) {
+    return (
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+        {header}
+        <LoadingView />
+      </SafeAreaView>
+    );
+  }
 
-  const renderCountBar = (value: number, min: number, max: number) => (
-    <View style={styles.sliderContainer}>
-      <View style={styles.sliderLabel}>
-        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>{min}</Text>
-        <Text style={[{ color: theme.colors.onSurface }, styles.sliderValue]}>{value}</Text>
-        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 13 }]}>{max}</Text>
-      </View>
-      <View
-        style={{
-          height: 4,
-          backgroundColor: theme.colors.outlineVariant,
-          borderRadius: 2,
-          marginBottom: 8,
-        }}
-      >
-        <View
-          style={{
-            height: "100%",
-            width: `${((value - min) / (max - min)) * 100}%`,
-            backgroundColor: theme.colors.primary,
-            borderRadius: 2,
-          }}
-        />
-      </View>
-    </View>
-  );
+  const pageCount = source?.pageCount ?? null;
+  const pageRange = validatePageRange(options.pageRange, pageCount);
+  const pageRangeInvalid = pageRange.kind === "invalid";
+
+  const submit = () => {
+    if (pageRangeInvalid) return;
+    void generation.start(type, buildMaterialOptions(type, options, pageCount));
+  };
 
   return (
-    <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-      <View style={styles.handle} />
-      <View style={styles.header}>
-        <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-          {i18n.t("generate.title")}
-        </Text>
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={() => router.back()}
-          accessibilityLabel={i18n.t("common.close")}
-        >
-          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-        </TouchableOpacity>
-      </View>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+      {header}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          {source ? <SourceSummaryCard source={source} /> : null}
 
-      <ScrollView contentContainerStyle={styles.content}>
-        {source && (
-          <View style={styles.sourceInfo}>
-            <View style={styles.sourceIcon}>
-              <Text style={[{ color: theme.colors.onSurface }, { fontSize: 22 }]}>📄</Text>
-            </View>
-            <View>
-              <Text
-                style={[styles.sourceTitle, { color: theme.colors.onSurface }]}
-                numberOfLines={2}
-              >
-                {source.title}
-              </Text>
-              <Text style={[{ color: theme.colors.onSurface }, styles.sourceMeta]}>
-                {i18n.t("source.pagesCount", { count: source.pageCount })} •{" "}
-                {i18n.t(`enums.sourceKinds.${source.kind}`)}
-              </Text>
-            </View>
-          </View>
-        )}
+          <OptionGroup title={i18n.t("generate.typeLabel")}>
+            <SegmentedControl
+              options={MATERIAL_TYPES.map((value) => ({
+                value,
+                label: i18n.t(`enums.materialTypes.${value}`),
+                icon: materialTypeIconName(value),
+              }))}
+              value={type}
+              onChange={setType}
+            />
+            <Text style={styles.typeDescription}>{i18n.t(`generate.typeDescription.${type}`)}</Text>
+          </OptionGroup>
 
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-            {i18n.t("generate.language")}
-          </Text>
-          <View style={styles.chipRow}>
-            {LANGUAGES.map((language) =>
-              renderChip(
-                language,
-                i18n.t(`enums.contentLanguages.${language}`),
-                options.language === language,
-                () => updateOption("language", language),
-              ),
-            )}
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-            {i18n.t("generate.level")}
-          </Text>
-          <View style={styles.chipRow}>
-            {LEVELS.map((level) =>
-              renderChip(level, levelLabel(level), options.level === level, () =>
-                updateOption("level", level),
-              ),
-            )}
-          </View>
-        </View>
-
-        {source && source.pageCount > 1 && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-              {i18n.t("generate.pageRange")}
-            </Text>
-            <View style={styles.rangeRow}>
-              <TextInput
-                style={[{ color: theme.colors.onSurface }, styles.rangeInput]}
-                placeholder={i18n.t("generate.pageFrom")}
-                value={options.pageRange.from}
-                onChangeText={(from: string) =>
-                  setOptions((prev) => ({ ...prev, pageRange: { ...prev.pageRange, from } }))
-                }
-                keyboardType="numeric"
-                placeholderTextColor={theme.colors.onSurfaceVariant}
+          {type === "summary" ? (
+            <OptionGroup title={i18n.t("generate.summaryLength")}>
+              <ChipGroup
+                options={SUMMARY_LENGTHS.map((value) => ({
+                  value,
+                  label: i18n.t(SUMMARY_LENGTH_KEYS[value]),
+                }))}
+                selected={options.length}
+                onToggle={(value) => setOption("length", value)}
               />
-              <Text style={[{ color: theme.colors.onSurface }, styles.rangeSeparator]}>-</Text>
-              <TextInput
-                style={[{ color: theme.colors.onSurface }, styles.rangeInput]}
-                placeholder={i18n.t("generate.pageTo")}
-                value={options.pageRange.to}
-                onChangeText={(to: string) =>
-                  setOptions((prev) => ({ ...prev, pageRange: { ...prev.pageRange, to } }))
-                }
-                keyboardType="numeric"
-                placeholderTextColor={theme.colors.onSurfaceVariant}
+            </OptionGroup>
+          ) : null}
+
+          {type === "flashcards" ? (
+            <OptionGroup title={i18n.t("generate.flashcardCountLabel")}>
+              <CountStepper
+                value={options.flashcardCount}
+                {...COUNT_LIMITS.flashcards}
+                unitLabel={(count) => i18n.t("generate.cardsUnit", { count })}
+                onChange={(value) => setOption("flashcardCount", value)}
+                testID="generate-flashcard-count"
               />
-            </View>
-          </View>
-        )}
+            </OptionGroup>
+          ) : null}
 
-        {type === "summary" && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-              {i18n.t("generate.summaryLength")}
-            </Text>
-            <View style={styles.chipRow}>
-              {SUMMARY_LENGTHS.map((length) =>
-                renderChip(
-                  length,
-                  i18n.t(SUMMARY_LENGTH_KEYS[length]),
-                  options.length === length,
-                  () => updateOption("length", length),
-                ),
-              )}
-            </View>
-          </View>
-        )}
-
-        {type === "flashcards" && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-              {i18n.t("generate.flashcardCount", { count: options.count })}
-            </Text>
-            {renderCountBar(options.count, 5, 50)}
-            <View style={styles.chipRow}>
-              {FLASHCARD_COUNTS.map((count) =>
-                renderChip(String(count), String(count), options.count === count, () =>
-                  updateOption("count", count),
-                ),
-              )}
-            </View>
-          </View>
-        )}
-
-        {type === "quiz" && (
-          <>
-            <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-                {i18n.t("generate.quizCount", { count: options.quizCount })}
-              </Text>
-              {renderCountBar(options.quizCount, 3, 30)}
-            </View>
-
-            <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-                {i18n.t("generate.difficulty")}
-              </Text>
-              <View style={styles.chipRow}>
-                {DIFFICULTIES.map((difficulty) =>
-                  renderChip(
-                    difficulty,
-                    i18n.t(`enums.difficulties.${difficulty}`),
-                    options.difficulty === difficulty,
-                    () => updateOption("difficulty", difficulty),
-                  ),
-                )}
-              </View>
-            </View>
-
-            <View style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: theme.colors.onSurface }]}>
-                {i18n.t("generate.questionTypes")}
-              </Text>
-              <View style={styles.chipRow}>
-                {QUESTION_TYPES.map((questionType) =>
-                  renderChip(
-                    questionType,
-                    i18n.t(`enums.questionTypes.${questionType}`),
-                    options.questionTypes.includes(questionType),
-                    () => toggleQuestionType(questionType),
-                  ),
-                )}
-              </View>
-            </View>
-          </>
-        )}
-
-        {error ? (
-          <ErrorState error={error} onRetry={handleGenerate} style={{ marginBottom: 16 }} />
-        ) : null}
-
-        <PrimaryButton
-          label={generating ? i18n.t("generate.inProgressTitle") : i18n.t("generate.submit")}
-          style={{ ...styles.generateButton, ...(generating && styles.generateButtonDisabled) }}
-          onPress={handleGenerate}
-          disabled={generating}
-          loading={generating}
-          accessibilityLabel={i18n.t("generate.submit")}
-          testID="generate-submit"
-        />
-      </ScrollView>
-
-      {generating && jobId && (
-        <View style={styles.generatingOverlay}>
-          {isJobError ? (
-            <ErrorState error={jobQueryError} onRetry={() => void refetchJob()} />
-          ) : (
+          {type === "quiz" ? (
             <>
-              <ProgressSteps
-                stage={job?.stage ?? "preparing_context"}
-                progress={job?.progress ?? 0}
-                detail={job?.detail ?? null}
-                type="generate"
-              />
-              <Text style={[{ color: theme.colors.onSurface }, styles.generatingTitle]}>
-                {i18n.t("generate.inProgressTitle")}
-              </Text>
+              <OptionGroup title={i18n.t("generate.quizCountLabel")}>
+                <CountStepper
+                  value={options.quizCount}
+                  {...COUNT_LIMITS.quiz}
+                  unitLabel={(count) => i18n.t("generate.questionsUnit", { count })}
+                  onChange={(value) => setOption("quizCount", value)}
+                  testID="generate-quiz-count"
+                />
+              </OptionGroup>
+              <OptionGroup title={i18n.t("generate.difficulty")}>
+                <ChipGroup
+                  options={DIFFICULTIES.map((value) => ({
+                    value,
+                    label: i18n.t(`enums.difficulties.${value}`),
+                  }))}
+                  selected={options.difficulty}
+                  onToggle={(value) => setOption("difficulty", value)}
+                />
+              </OptionGroup>
+              <OptionGroup
+                title={i18n.t("generate.questionTypes")}
+                hint={i18n.t("generate.questionTypesHint")}
+              >
+                <ChipGroup
+                  multiple
+                  options={QUESTION_TYPES.map((value) => ({
+                    value,
+                    label: i18n.t(`enums.questionTypes.${value}`),
+                  }))}
+                  selected={options.questionTypes}
+                  onToggle={toggleQuestionType}
+                  testIDPrefix="generate-question-type"
+                />
+              </OptionGroup>
             </>
-          )}
+          ) : null}
+
+          <OptionGroup title={i18n.t("generate.language")}>
+            <ChipGroup
+              options={LANGUAGES.map((value) => ({
+                value,
+                label: i18n.t(`enums.contentLanguages.${value}`),
+              }))}
+              selected={options.language}
+              onToggle={(value) => setOption("language", value)}
+            />
+          </OptionGroup>
+
+          <OptionGroup title={i18n.t("generate.level")}>
+            <ChipGroup
+              options={LEVELS.map((value) => ({
+                value,
+                label: i18n.t(`generate.levelShort.${value}`),
+              }))}
+              selected={options.level}
+              onToggle={(value) => setOption("level", value)}
+            />
+          </OptionGroup>
+
+          {pageCount && pageCount > 1 ? (
+            <OptionGroup
+              title={i18n.t("generate.pageRange")}
+              hint={i18n.t("generate.pageRangeHint", { count: pageCount })}
+            >
+              <View style={styles.rangeRow}>
+                <TextInput
+                  style={[styles.rangeInput, pageRangeInvalid && styles.rangeInputInvalid]}
+                  placeholder={i18n.t("generate.pageFrom")}
+                  accessibilityLabel={i18n.t("generate.pageFrom")}
+                  value={options.pageRange.from}
+                  onChangeText={(from: string) =>
+                    setOption("pageRange", { ...options.pageRange, from: from.replace(/\D/g, "") })
+                  }
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  testID="generate-page-from"
+                />
+                <MaterialCommunityIcons
+                  name="arrow-right"
+                  size={18}
+                  color={theme.colors.onSurfaceVariant}
+                />
+                <TextInput
+                  style={[styles.rangeInput, pageRangeInvalid && styles.rangeInputInvalid]}
+                  placeholder={i18n.t("generate.pageTo")}
+                  accessibilityLabel={i18n.t("generate.pageTo")}
+                  value={options.pageRange.to}
+                  onChangeText={(to: string) =>
+                    setOption("pageRange", { ...options.pageRange, to: to.replace(/\D/g, "") })
+                  }
+                  keyboardType="number-pad"
+                  maxLength={4}
+                  placeholderTextColor={theme.colors.onSurfaceVariant}
+                  testID="generate-page-to"
+                />
+              </View>
+              {pageRangeInvalid ? (
+                <Text style={styles.fieldError} accessibilityRole="alert">
+                  {i18n.t("generate.pageRangeInvalid", { count: pageCount })}
+                </Text>
+              ) : null}
+            </OptionGroup>
+          ) : null}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <PrimaryButton
+            label={i18n.t("generate.submit")}
+            icon={
+              <MaterialCommunityIcons
+                name="creation-outline"
+                size={20}
+                color={theme.colors.onPrimary}
+              />
+            }
+            onPress={submit}
+            disabled={pageRangeInvalid}
+            accessibilityLabel={i18n.t("generate.submit")}
+            testID="generate-submit"
+          />
         </View>
-      )}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    flex: {
+      flex: 1,
+    },
+    content: {
+      paddingHorizontal: 20,
+      paddingTop: 16,
+      paddingBottom: 32,
+    },
+    typeDescription: {
+      marginTop: 10,
+      fontSize: 13,
+      lineHeight: 19,
+      color: theme.colors.onSurfaceVariant,
+    },
+    rangeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    rangeInput: {
+      flex: 1,
+      minHeight: 48,
+      paddingHorizontal: 14,
+      borderRadius: tokens.radii.md,
+      borderWidth: 1,
+      borderColor: theme.colors.outlineVariant,
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.onSurface,
+      fontSize: 15,
+      textAlign: "center",
+    },
+    rangeInputInvalid: {
+      borderColor: theme.colors.error,
+    },
+    fieldError: {
+      marginTop: 8,
+      fontSize: 13,
+      color: theme.colors.error,
+    },
+    footer: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.outlineVariant,
+      backgroundColor: theme.colors.background,
+    },
+  });

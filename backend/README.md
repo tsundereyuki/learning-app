@@ -1,73 +1,86 @@
-# Thai AI Study - Backend API
+# NoteSpark Backend API
 
-ElysiaJS + Bun API for accounts, sources, generated materials, study sessions, and chat.
+Bun + ElysiaJS API for NoteSpark: accounts (Clerk), uploaded sources, AI-generated study
+materials, study sessions and tutor chat.
 
-## Read the code
+## Code map
 
-1. `src/index.ts` starts the server, housekeeping, and worker.
-2. `src/app.ts` assembles middleware and routes; `src/plugins/openapi.ts` holds API documentation metadata.
-3. `src/routes/` validates requests and calls `src/services/` for application operations.
-4. `src/worker/loop.ts` runs queued jobs; its `handlers/` use `src/processing/` and `src/ai/` for extraction and generation.
-5. `src/db/client.ts` exposes storage; `src/db/json/` implements this checkout's adapter. `src/storage/` handles uploaded files.
+| Path | Responsibility |
+| --- | --- |
+| `src/index.ts` | Process entry: starts the HTTP server, hourly housekeeping and the job worker; graceful shutdown. |
+| `src/app.ts` | Assembles cross-cutting plugins and mounts the route modules (`createServerApp`). |
+| `src/config/env.ts` | Typed, validated environment configuration and defaults. |
+| `src/plugins/` | Request ID, security headers, access log, CORS, rate limiting, error mapping, Clerk auth, OpenAPI. |
+| `src/routes/` | HTTP controllers: request validation, status codes, idempotency; `schemas.ts` holds shared request schemas. |
+| `src/services/` | Application logic with per-user isolation. |
+| `src/worker/` | Database-backed job queue; `handlers/` use `src/processing/` and `src/ai/`. |
+| `src/db/` | Schema and the JSON storage adapter. `src/storage/` stores uploaded files. |
+| `src/lib/` | Errors, IDs, hashing, logging and small utilities. |
 
-See the [code map](../docs/ARCHITECTURE.md) and [Google/LINE setup](../docs/SOCIAL-LOGIN.md).
+See also the repository-level [architecture notes](../docs/ARCHITECTURE.md),
+[Clerk setup](../docs/CLERK-SETUP.md) and [storage notes](../docs/BACKEND-STORAGE.md).
+
+## HTTP conventions
+
+- All application endpoints live under `/v1`. `GET /health`, `GET /ready`, `GET /v1/meta` and
+  `GET /v1/auth/clerk/config` are public; everything else needs `Authorization: Bearer <Clerk session token>`.
+- Errors always use one shape, with a stable `code` and a message localized from
+  `Accept-Language` (Thai by default, English for `en*`):
+  ```json
+  { "error": { "code": "VALIDATION_ERROR", "message": "...", "retryable": false, "requestId": "...", "details": { "fields": [{ "path": "/title", "message": "..." }] } } }
+  ```
+  Codes and HTTP statuses are defined in `src/lib/errors.ts`. Malformed JSON returns 400,
+  schema violations 422, unknown routes 404.
+- Every response carries `X-Request-Id` (a client-supplied UUID is kept, otherwise one is generated).
+- `POST /v1/sources`, `POST /v1/materials` and `POST /v1/conversations/:id/messages` require an
+  `Idempotency-Key` UUID header. Retries with the same key and body replay the stored response;
+  the same key with a different body returns `IDEMPOTENCY_KEY_REUSED`.
+- List endpoints use cursor pagination: `?limit=<n>&cursor=<nextCursor>`; responses are
+  `{ items, nextCursor }`, and pages are capped at 50 items.
+- Rate limiting is per client address and per minute (`RATE_LIMIT_GENERAL_PER_MIN`,
+  `RATE_LIMIT_AUTH_PER_MIN`). Responses include `RateLimit-Limit/Remaining/Reset`; a 429 includes
+  `Retry-After`. Set `TRUST_PROXY=true` only when a reverse proxy sets `X-Forwarded-For`.
+- CORS: `CORS_ORIGINS` is a comma-separated allow-list; empty allows any origin. Credentials
+  (cookies) are never allowed, since authentication uses the bearer header.
+- Swagger UI is served at `/docs` (OpenAPI JSON at `/docs/json`) unless `DOCS_ENABLED=false`;
+  it is off by default in production.
 
 ## Storage in this checkout
 
-The active adapter uses JSON. `JSON_DB_PATH` selects the data file, and
-`STORAGE_DIR` selects uploaded-file storage. Setting `DATABASE_URL` does not
-activate PostgreSQL. `bun run db:migrate` initializes the JSON store; it does not
-apply SQL migrations. The separately maintained PostgreSQL deployment must retain
-its own adapter and migration runner when integrating changes. See
-[storage notes](../docs/BACKEND-STORAGE.md).
+The active adapter uses JSON. `JSON_DB_PATH` selects the data file, and `STORAGE_DIR` selects
+uploaded-file storage. Setting `DATABASE_URL` does not activate PostgreSQL. `bun run db:migrate`
+initializes the JSON store; it does not apply SQL migrations.
 
-## Prerequisites
-- [Bun](https://bun.sh/) 1.2+ (or Docker Compose)
+## Quick start (Docker Compose)
 
-## Quick Start (Docker Compose)
-1. For a new checkout, copy the environment template (preserve an existing `.env`):
+1. Copy the environment template for a new checkout (keep an existing `.env`):
    ```bash
    cp .env.example .env
    ```
-2. Generate a secure JWT secret:
-   ```bash
-   openssl rand -base64 48
-   ```
-   Paste the generated secret into `JWT_SECRET` in `.env`.
-3. Add AI provider credentials in `.env`:
-   - Configure generation and OCR settings using `.env.example`; `src/config/env.ts` defines supported settings and defaults.
-   - Use `AI_MODE=fixture` for development without provider credentials. Fixture mode is forbidden in production.
-   - Keep secrets in backend environment variables, outside source control and frontend configuration.
-4. Start with Docker Compose:
+2. Fill in `CLERK_SECRET_KEY` and `CLERK_ISSUER` (see `../docs/CLERK-SETUP.md`) and the AI provider
+   keys. `AI_MODE=fixture` runs without provider credentials for development; it is refused in
+   production. Keep secrets in backend environment variables only.
+3. Start and check health:
    ```bash
    docker compose up -d --build
-   ```
-5. Check health:
-   ```bash
    curl -fsS http://localhost:3000/health
    curl -fsS http://localhost:3000/ready
    ```
-6. Open Swagger API documentation:
-   [http://localhost:3000/docs](http://localhost:3000/docs)
 
-## Local Development (Bun directly)
-1. Install dependencies:
-   ```bash
-   bun install --frozen-lockfile
-   ```
-2. Configure `.env` as above, then initialize this checkout's JSON store:
-   ```bash
-   bun run db:migrate
-   ```
-3. Start the dev server:
-   ```bash
-   bun run dev
-   ```
+## Local development
 
-## Testing & Quality Gates
 ```bash
-bun run check       # runs Biome check, TypeScript check, and bun test
-bun test            # runs all unit & integration tests
-bun run lint        # runs Biome linter
-bun run format      # formats code with Biome
+bun install --frozen-lockfile
+bun run db:migrate   # initialize the JSON store
+bun run dev          # watch mode on PORT (default 3000)
+```
+
+## Quality gates
+
+```bash
+bun run check              # Biome, TypeScript and the full test suite
+bun test                   # unit and integration tests
+bun run lint               # Biome lint only
+bun run format             # format with Biome
+bun run verify:providers   # live smoke test of the configured AI providers
 ```

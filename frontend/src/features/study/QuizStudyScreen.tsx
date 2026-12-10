@@ -1,396 +1,330 @@
-import { completeStudySession, submitQuizAnswer } from "@/api/endpoints/study";
-import type { AnswerResult, QuizContent } from "@/api/types";
+import type { Material, QuizContent } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton } from "@/components/ui/Buttons";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { QuizVerdict } from "@/components/ui/QuizVerdict";
 import { Text, TextInput } from "@/components/ui/Typography";
+import { LoadingView } from "@/features/materials/components/LoadingView";
+import { choiceLetter } from "@/features/materials/components/QuizContentView";
+import { goBackOr } from "@/features/materials/navigation";
 import i18n from "@/i18n";
-import { haptics } from "@/lib/haptics";
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { tokens } from "@/theme/tokens";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { Modal, ScrollView, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { createStyles } from "./QuizStudyScreen.styles";
+import { useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { StudyCompleteView } from "./StudyCompleteView";
+import { ChoiceOption, type ChoiceState } from "./components/ChoiceOption";
+import { StudyFrame } from "./components/StudyFrame";
+import { StudyProgressBar } from "./components/StudyProgressBar";
+import { verdictTiles } from "./studyDisplay";
+import { tallyVerdicts } from "./studyScore";
+import { useQuizSession } from "./useQuizSession";
 import { useStudySession } from "./useStudySession";
 
 export default function QuizStudyScreen() {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated } = useAuth();
   const { materialId } = useLocalSearchParams<{ materialId: string }>();
-  const { material, sessionId, loading, error, reload } = useStudySession(materialId, "quiz");
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const [actionError, setActionError] = useState<unknown>(null);
-  const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const [completed, setCompleted] = useState(false);
-  const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
-  const [shortAnswer, setShortAnswer] = useState("");
-  const [lastResult, setLastResult] = useState<AnswerResult | null>(null);
-  const [showFeedback, setShowFeedback] = useState(false);
-
-  const questions = (material?.content as QuizContent | undefined)?.questions ?? [];
-  const currentQuestion = questions[currentIndex];
-  const progress = questions.length > 0 ? (currentIndex + 1) / questions.length : 0;
-  const canSubmit = currentQuestion
-    ? currentQuestion.type === "short_answer"
-      ? shortAnswer.trim().length > 0
-      : selectedChoice !== null
-    : false;
-
-  const handleChoiceSelect = useCallback(
-    (choiceId: string) => {
-      if (submitting || showFeedback) return;
-      setSelectedChoice(choiceId);
-      haptics.light();
-    },
-    [submitting, showFeedback],
-  );
-
-  /** Runs one server action at a time; a failure is shown inline and can be retried. */
-  const runAction = useCallback(async (action: () => Promise<void>) => {
-    if (submittingRef.current) return;
-    submittingRef.current = true;
-    setSubmitting(true);
-    setActionError(null);
-    try {
-      await action();
-    } catch (cause) {
-      setActionError(cause);
-    } finally {
-      submittingRef.current = false;
-      setSubmitting(false);
-    }
-  }, []);
-
-  const handleSubmit = useCallback(() => {
-    if (!sessionId || !currentQuestion || !canSubmit) return;
-    return runAction(async () => {
-      const result = await submitQuizAnswer(
-        sessionId,
-        currentQuestion.type === "short_answer"
-          ? { itemId: currentQuestion.id, text: shortAnswer }
-          : { itemId: currentQuestion.id, choiceId: selectedChoice ?? undefined },
-      );
-      setLastResult(result);
-      setShowFeedback(true);
-      haptics.medium();
-    });
-  }, [sessionId, currentQuestion, canSubmit, shortAnswer, selectedChoice, runAction]);
-
-  const handleNext = useCallback(() => {
-    if (!sessionId) return;
-    const nextIndex = currentIndex + 1;
-    if (nextIndex >= questions.length) {
-      return runAction(async () => {
-        await completeStudySession(sessionId);
-        setCompleted(true);
-      });
-    }
-    setActionError(null);
-    setCurrentIndex(nextIndex);
-    setSelectedChoice(null);
-    setShortAnswer("");
-    setLastResult(null);
-    setShowFeedback(false);
-  }, [currentIndex, questions.length, sessionId, runAction]);
-
-  const handleExit = useCallback(() => {
-    if (completed || currentIndex === 0) {
-      router.back();
-    } else {
-      setShowExitConfirm(true);
-    }
-  }, [completed, currentIndex]);
-
-  const confirmExit = useCallback(() => {
-    setShowExitConfirm(false);
-    router.back();
-  }, []);
+  const session = useStudySession(materialId, "quiz");
 
   if (!isAuthenticated) return null;
 
-  const renderHeader = (title: string, closable = true) => (
-    <View style={styles.header}>
-      {closable ? (
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={handleExit}
-          accessibilityLabel={i18n.t("common.close")}
-        >
-          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-        </TouchableOpacity>
-      ) : (
-        <View style={{ width: 40 }} />
-      )}
-      <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]} numberOfLines={2}>
-        {title}
-      </Text>
-      <View style={{ width: 40 }} />
-    </View>
-  );
+  const leave = () => goBackOr(materialId ? `/material/${materialId}` : "/");
+  const eyebrow = i18n.t("material.quizTitle");
 
-  const screenStyle = [{ backgroundColor: theme.colors.background }, styles.container];
-
-  if (loading) {
+  if (session.loading) {
     return (
-      <SafeAreaView style={screenStyle}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
+      <StudyFrame eyebrow={eyebrow} onClose={leave}>
+        <LoadingView />
+      </StudyFrame>
+    );
+  }
+
+  if (session.error || !session.material || !session.sessionId) {
+    return (
+      <StudyFrame eyebrow={eyebrow} onClose={leave}>
+        <View style={layout.centered}>
+          <ErrorState error={session.error ?? "errors.GENERIC_FALLBACK"} onRetry={session.reload} />
         </View>
-      </SafeAreaView>
+      </StudyFrame>
     );
   }
 
-  if (error) {
+  const questions = (session.material.content as QuizContent | undefined)?.questions ?? [];
+  if (questions.length === 0) {
     return (
-      <SafeAreaView style={screenStyle}>
-        {renderHeader(i18n.t("material.quizTitle"))}
-        <ErrorState error={error} onRetry={reload} />
-      </SafeAreaView>
-    );
-  }
-
-  if (!material || !sessionId || !currentQuestion) {
-    return (
-      <SafeAreaView style={screenStyle}>
-        {renderHeader(i18n.t("material.quizTitle"))}
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (completed) {
-    return (
-      <SafeAreaView style={screenStyle}>
-        {renderHeader(i18n.t("study.completedTitle"), false)}
-        <StudyCompleteView
-          summary={i18n.t("material.questionsCount", { count: questions.length })}
+      <StudyFrame eyebrow={eyebrow} title={session.material.title} onClose={leave}>
+        <EmptyState
+          title={i18n.t("study.emptyQuiz")}
+          actionLabel={i18n.t("study.backToMaterial")}
+          onAction={leave}
         />
-      </SafeAreaView>
+      </StudyFrame>
     );
   }
-
-  const isMultipleChoice = currentQuestion.type !== "short_answer";
-
-  const getChoiceStyle = (choiceId: string) => {
-    if (!showFeedback) {
-      return selectedChoice === choiceId
-        ? [
-            styles.choiceItemSelected,
-            { borderColor: theme.colors.primary, backgroundColor: theme.colors.primaryContainer },
-          ]
-        : styles.choiceItem;
-    }
-    if (choiceId === currentQuestion.correctChoiceId) return styles.choiceItemCorrect;
-    if (selectedChoice === choiceId && choiceId !== currentQuestion.correctChoiceId)
-      return styles.choiceItemIncorrect;
-    return styles.choiceItem;
-  };
-
-  const getChoiceLabelStyle = (choiceId: string) => {
-    if (!showFeedback) {
-      return selectedChoice === choiceId
-        ? [
-            styles.choiceLabelSelected,
-            {
-              borderColor: theme.colors.primary,
-              color: theme.colors.primary,
-              backgroundColor: theme.colors.primaryContainer,
-            },
-          ]
-        : [
-            styles.choiceLabelDefault,
-            { borderColor: theme.colors.outline, color: theme.colors.onSurface },
-          ];
-    }
-    if (choiceId === currentQuestion.correctChoiceId) return styles.choiceLabelCorrect;
-    if (selectedChoice === choiceId && choiceId !== currentQuestion.correctChoiceId)
-      return styles.choiceLabelIncorrect;
-    return [
-      styles.choiceLabelDefault,
-      { borderColor: theme.colors.outline, color: theme.colors.onSurface },
-    ];
-  };
-
-  const getChoiceTextStyle = (choiceId: string) => {
-    if (!showFeedback) return [styles.choiceTextDefault, { color: theme.colors.onSurface }];
-    if (choiceId === currentQuestion.correctChoiceId) return styles.choiceTextCorrect;
-    if (selectedChoice === choiceId && choiceId !== currentQuestion.correctChoiceId)
-      return styles.choiceTextIncorrect;
-    return [styles.choiceTextDefault, { color: theme.colors.onSurface }];
-  };
 
   return (
-    <SafeAreaView style={screenStyle}>
-      {renderHeader(material.title)}
+    <QuizSession
+      key={session.sessionId}
+      material={session.material}
+      sessionId={session.sessionId}
+      onLeave={leave}
+      onRestart={session.reload}
+    />
+  );
+}
 
-      <View style={styles.progressBar}>
-        <View
-          style={[
-            styles.progressFill,
-            { backgroundColor: theme.colors.primary, width: `${progress * 100}%` },
+function QuizSession({
+  material,
+  sessionId,
+  onLeave,
+  onRestart,
+}: {
+  material: Material;
+  sessionId: string;
+  onLeave: () => void;
+  onRestart: () => void;
+}) {
+  const theme = useAppTheme();
+  const styles = useThemedStyles(createStyles, theme);
+  const questions = (material.content as QuizContent).questions;
+  const quiz = useQuizSession(sessionId, questions);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const eyebrow = i18n.t("material.quizTitle");
+
+  const handleClose = () => {
+    if (quiz.phase === "done" || quiz.answeredCount === 0) onLeave();
+    else setConfirmExit(true);
+  };
+
+  if (quiz.phase === "done") {
+    return (
+      <StudyFrame eyebrow={eyebrow} title={material.title} onClose={onLeave}>
+        <StudyCompleteView
+          title={i18n.t("study.quizDoneTitle")}
+          summary={i18n.t("study.quizDoneSummary", { count: quiz.answeredCount })}
+          percent={quiz.percent}
+          tiles={verdictTiles(theme, tallyVerdicts(Object.values(quiz.verdicts)))}
+          primaryAction={{
+            label: i18n.t("study.reviewAnswers"),
+            onPress: () => router.replace(`/study/result/${sessionId}`),
+            testID: "study-review",
+          }}
+          secondaryActions={[
+            { label: i18n.t("study.retakeQuiz"), onPress: onRestart, testID: "study-again" },
+            { label: i18n.t("common.done"), onPress: onLeave, testID: "study-done" },
           ]}
         />
-      </View>
-      <Text style={[styles.progressText, { color: theme.colors.onSurfaceVariant }]}>
-        {i18n.t("study.questionProgress", { current: currentIndex + 1, total: questions.length })}
-      </Text>
+      </StudyFrame>
+    );
+  }
 
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <View
-          style={[
-            styles.questionCard,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
-          ]}
-        >
-          <Text style={[{ color: theme.colors.onSurface }, styles.questionNumber]}>
-            {i18n.t("study.questionProgress", {
-              current: currentIndex + 1,
-              total: questions.length,
-            })}
+  if (quiz.phase === "finishing" || quiz.phase === "finishFailed") {
+    return (
+      <StudyFrame eyebrow={eyebrow} title={material.title} onClose={onLeave}>
+        <View style={layout.centered}>
+          {quiz.phase === "finishing" ? (
+            <LoadingView label={i18n.t("study.finishing")} />
+          ) : (
+            <ErrorState error={quiz.error} onRetry={quiz.retryFinish} />
+          )}
+        </View>
+      </StudyFrame>
+    );
+  }
+
+  const question = quiz.question;
+  if (!question) return null;
+  const correctChoiceId = quiz.result?.correctChoiceId ?? question.correctChoiceId;
+
+  const choiceState = (choiceId: string): ChoiceState => {
+    if (!quiz.answered) return quiz.selectedChoice === choiceId ? "selected" : "idle";
+    if (choiceId === correctChoiceId) return "correct";
+    if (choiceId === quiz.selectedChoice) return "incorrect";
+    return "dimmed";
+  };
+
+  const progressLabel = i18n.t("study.questionProgress", {
+    current: quiz.index + 1,
+    total: quiz.total,
+  });
+  const isLast = quiz.index + 1 >= quiz.total;
+
+  return (
+    <StudyFrame eyebrow={eyebrow} title={material.title} onClose={handleClose}>
+      <StudyProgressBar
+        completed={quiz.index + (quiz.answered ? 1 : 0)}
+        total={quiz.total}
+        label={progressLabel}
+      />
+      <KeyboardAvoidingView
+        style={layout.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <Text style={styles.typeLabel}>{i18n.t(`enums.questionTypes.${question.type}`)}</Text>
+          <Text accessibilityRole="header" style={styles.prompt} testID="quiz-prompt">
+            {question.prompt}
           </Text>
-          <Text style={[{ color: theme.colors.onSurface }, styles.questionPrompt]}>
-            {currentQuestion.prompt}
-          </Text>
 
-          {isMultipleChoice &&
-            currentQuestion.choices &&
-            currentQuestion.choices.map((choice, choiceIndex) => (
-              <TouchableOpacity
-                key={choice.id}
-                style={getChoiceStyle(choice.id) as any}
-                onPress={() => handleChoiceSelect(choice.id)}
-                activeOpacity={0.9}
-                disabled={submitting || showFeedback}
-              >
-                <View style={getChoiceLabelStyle(choice.id) as any}>
-                  <Text style={{ color: theme.colors.onSurface }}>
-                    {String.fromCharCode(65 + choiceIndex)}
-                  </Text>
-                </View>
-                <Text
-                  style={[{ color: theme.colors.onSurface }, getChoiceTextStyle(choice.id) as any]}
-                >
-                  {choice.text}
-                </Text>
-                {showFeedback && choice.id === currentQuestion.correctChoiceId && (
-                  <Text style={[{ color: theme.colors.success, fontSize: 20 }]}>✓</Text>
-                )}
-                {showFeedback &&
-                  selectedChoice === choice.id &&
-                  choice.id !== currentQuestion.correctChoiceId && (
-                    <Text style={[{ color: theme.colors.error, fontSize: 20 }]}>✗</Text>
-                  )}
-              </TouchableOpacity>
-            ))}
-
-          {!isMultipleChoice && (
+          {quiz.isShortAnswer ? (
             <TextInput
-              style={[
-                styles.shortAnswerInput,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.outline,
-                  color: theme.colors.onSurface,
-                },
-              ]}
+              style={[styles.input, quiz.answered && styles.inputLocked]}
               placeholder={i18n.t("study.typeAnswerPlaceholder")}
-              value={shortAnswer}
-              onChangeText={setShortAnswer}
+              accessibilityLabel={i18n.t("study.yourAnswer")}
+              value={quiz.shortAnswer}
+              onChangeText={quiz.setShortAnswer}
               multiline
-              placeholderTextColor={theme.colors.outlineVariant}
-              editable={!(submitting || showFeedback)}
-              autoFocus
-              blurOnSubmit={false}
+              textAlignVertical="top"
+              placeholderTextColor={theme.colors.onSurfaceVariant}
+              editable={!quiz.answered && !quiz.submitting}
+              testID="quiz-short-answer"
             />
+          ) : (
+            <View accessibilityRole="radiogroup">
+              {(question.choices ?? []).map((choice, choiceIndex) => (
+                <ChoiceOption
+                  key={choice.id}
+                  letter={choiceLetter(choiceIndex)}
+                  text={choice.text}
+                  state={choiceState(choice.id)}
+                  disabled={quiz.answered || quiz.submitting}
+                  onPress={() => quiz.selectChoice(choice.id)}
+                  testID={`quiz-choice-${choice.id}`}
+                />
+              ))}
+            </View>
           )}
 
-          {showFeedback && lastResult?.verdict && (
+          {quiz.answered && quiz.result?.verdict ? (
             <QuizVerdict
-              verdict={lastResult.verdict}
-              explanation={lastResult.explanation}
-              questionExplanation={currentQuestion.explanation}
+              verdict={quiz.result.verdict}
+              explanation={quiz.result.feedback}
+              questionExplanation={quiz.result.explanation ?? question.explanation}
             />
-          )}
+          ) : null}
 
-          {actionError ? <ErrorState error={actionError} /> : null}
+          {quiz.answered && quiz.isShortAnswer && question.modelAnswer ? (
+            <View style={styles.modelAnswer}>
+              <Text style={styles.modelAnswerLabel}>{i18n.t("study.modelAnswer")}</Text>
+              <Text style={styles.modelAnswerText}>{question.modelAnswer}</Text>
+            </View>
+          ) : null}
 
-          {showFeedback && (
+          {quiz.error ? <ErrorState error={quiz.error} style={styles.inlineError} /> : null}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          {quiz.answered ? (
+            <PrimaryButton
+              label={isLast ? i18n.t("study.finishQuiz") : i18n.t("study.nextQuestion")}
+              onPress={quiz.next}
+              testID="quiz-next"
+            />
+          ) : (
             <PrimaryButton
               label={
-                currentIndex + 1 < questions.length
-                  ? i18n.t("study.nextQuestion")
-                  : i18n.t("common.done")
+                quiz.submitting ? i18n.t("study.feedbackLoading") : i18n.t("study.submitAnswer")
               }
-              onPress={handleNext}
-              style={styles.nextButton}
-              loading={submitting}
-            />
-          )}
-
-          {!showFeedback && (
-            <PrimaryButton
-              label={i18n.t("study.submitAnswer")}
-              onPress={handleSubmit}
-              style={styles.submitButton}
-              loading={submitting}
-              disabled={!canSubmit}
+              onPress={quiz.submit}
+              loading={quiz.submitting}
+              disabled={!quiz.canSubmit}
+              testID="quiz-submit"
             />
           )}
         </View>
-      </ScrollView>
+      </KeyboardAvoidingView>
 
-      {showExitConfirm && (
-        <Modal
-          visible={showExitConfirm}
-          animationType="slide"
-          transparent
-          onRequestClose={() => setShowExitConfirm(false)}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
-                {i18n.t("common.close")}
-              </Text>
-              <Text style={[styles.modalText, { color: theme.colors.onSurface }]}>
-                {i18n.t("study.questionProgress", {
-                  current: currentIndex + 1,
-                  total: questions.length,
-                })}{" "}
-                {i18n.t("common.cancel")}?
-              </Text>
-              <View style={styles.modalButtons}>
-                <TouchableOpacity
-                  style={styles.modalButtonCancel}
-                  onPress={() => setShowExitConfirm(false)}
-                  activeOpacity={0.9}
-                >
-                  <Text style={[{ color: theme.colors.onSurface }, styles.modalButtonTextCancel]}>
-                    {i18n.t("common.cancel")}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.modalButtonConfirm}
-                  onPress={confirmExit}
-                  activeOpacity={0.9}
-                >
-                  <Text style={[{ color: theme.colors.onSurface }, styles.modalButtonTextConfirm]}>
-                    {i18n.t("common.close")}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      )}
-    </SafeAreaView>
+      <ConfirmDialog
+        visible={confirmExit}
+        title={i18n.t("study.exitTitle")}
+        message={i18n.t("study.exitMessage")}
+        confirmLabel={i18n.t("study.exitConfirm")}
+        cancelLabel={i18n.t("study.keepStudying")}
+        onConfirm={() => {
+          setConfirmExit(false);
+          onLeave();
+        }}
+        onCancel={() => setConfirmExit(false)}
+      />
+    </StudyFrame>
   );
 }
+
+const layout = StyleSheet.create({
+  flex: { flex: 1 },
+  centered: {
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+});
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    content: {
+      paddingHorizontal: 20,
+      paddingTop: 8,
+      paddingBottom: 24,
+    },
+    typeLabel: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: theme.colors.primary,
+      marginBottom: 8,
+    },
+    prompt: {
+      fontSize: 19,
+      lineHeight: 28,
+      fontWeight: "600",
+      color: theme.colors.onSurface,
+      marginBottom: 20,
+    },
+    input: {
+      minHeight: 120,
+      padding: 14,
+      borderRadius: tokens.radii.lg,
+      borderWidth: 1.5,
+      borderColor: theme.colors.outline,
+      backgroundColor: theme.colors.surface,
+      color: theme.colors.onSurface,
+      fontSize: 16,
+      lineHeight: 23,
+    },
+    inputLocked: {
+      borderColor: theme.colors.outlineVariant,
+      color: theme.colors.onSurfaceVariant,
+    },
+    modelAnswer: {
+      marginTop: 12,
+      padding: 14,
+      borderRadius: tokens.radii.lg,
+      backgroundColor: theme.colors.surfaceVariant,
+    },
+    modelAnswerLabel: {
+      fontSize: 12,
+      fontWeight: "700",
+      color: theme.colors.onSurfaceVariant,
+      marginBottom: 4,
+    },
+    modelAnswerText: {
+      fontSize: 15,
+      lineHeight: 22,
+      color: theme.colors.onSurface,
+    },
+    inlineError: {
+      marginTop: 16,
+      padding: 12,
+    },
+    footer: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.outlineVariant,
+      backgroundColor: theme.colors.background,
+    },
+  });

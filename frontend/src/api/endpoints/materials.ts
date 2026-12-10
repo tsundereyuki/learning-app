@@ -53,7 +53,7 @@ export async function getMaterials(params?: {
 }
 
 export async function getMaterial(id: string): Promise<Material> {
-  const response = await apiClient.get<Material>(`/materials/${id}`);
+  const response = await apiClient.get<Material>(`/materials/${encodeURIComponent(id)}`);
   return response.data;
 }
 
@@ -61,19 +61,19 @@ export async function updateMaterial(
   id: string,
   params: { title?: string; isSaved?: boolean },
 ): Promise<Material> {
-  const response = await apiClient.patch<Material>(`/materials/${id}`, params);
+  const response = await apiClient.patch<Material>(`/materials/${encodeURIComponent(id)}`, params);
   return response.data;
 }
 
 export async function deleteMaterial(id: string): Promise<void> {
-  await apiClient.delete(`/materials/${id}`);
+  await apiClient.delete(`/materials/${encodeURIComponent(id)}`);
 }
 
 export async function getFlashcardProgress(
   id: string,
 ): Promise<{ items: FlashcardProgressItem[] }> {
   const response = await apiClient.get<{ items: FlashcardProgressItem[] }>(
-    `/materials/${id}/flashcard-progress`,
+    `/materials/${encodeURIComponent(id)}/flashcard-progress`,
   );
   return response.data;
 }

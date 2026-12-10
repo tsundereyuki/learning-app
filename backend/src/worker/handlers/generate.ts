@@ -31,11 +31,15 @@ export async function processGenerateJob(
   }
 
   const [source] = await db.select().from(schema.sources).where(eq(schema.sources.id, sourceId));
-  if (!source) {
+  if (!source || source.userId !== userId) {
     throw new AppError("NOT_FOUND", { message: "Source not found" });
   }
   if (source.status !== "ready" && source.status !== "partial") {
-    throw new AppError("SOURCE_NOT_READY", { message: "Source is not ready for generation" });
+    // Not retryable inside this job: the source will not become ready by waiting a few seconds.
+    throw new AppError("SOURCE_NOT_READY", {
+      message: "Source is not ready for generation",
+      retryable: false,
+    });
   }
 
   const rows = await db
@@ -50,8 +54,12 @@ export async function processGenerateJob(
     text: c.text,
     charCount: c.charCount,
   }));
+  if (chunks.length === 0) {
+    throw new AppError("NO_EXTRACTABLE_CONTENT", { message: "Source has no extracted text" });
+  }
+  throwIfAborted(signal);
 
-  await updateProgress("generating", 45);
+  await updateProgress("generating", 35);
 
   const result = await generateMaterial(
     {
@@ -66,7 +74,8 @@ export async function processGenerateJob(
     signal,
   );
 
-  await updateProgress("validating_output", 80);
+  throwIfAborted(signal);
+  await updateProgress("validating_output", 85);
   await updateProgress("saving", 95);
 
   const finalTitle = title?.trim() || result.title;
@@ -93,3 +102,8 @@ export async function processGenerateJob(
 }
 
 type GenerateUserPreferences = { contentLanguage?: string; level?: string };
+
+/** Stops before writing results once the job has been canceled or the worker is stopping. */
+function throwIfAborted(signal: AbortSignal): void {
+  if (signal.aborted) throw new AppError("AI_TIMEOUT", { message: "Generation was interrupted" });
+}

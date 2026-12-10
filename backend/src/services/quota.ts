@@ -4,72 +4,59 @@ import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { getBangkokDateString, getBangkokMidnightIso } from "../lib/time.ts";
 
-export async function checkAndIncrementGenerationQuota(userId: string): Promise<void> {
-  const db = getDb();
+type QuotaKind = "generations" | "chatMessages";
+
+const LIMITS: Record<QuotaKind, { limit: () => number; message: string }> = {
+  generations: {
+    limit: () => env.MAX_GENERATIONS_PER_DAY,
+    message: "Daily generation quota exceeded",
+  },
+  chatMessages: {
+    limit: () => env.MAX_CHAT_MESSAGES_PER_DAY,
+    message: "Daily chat quota exceeded",
+  },
+};
+
+/**
+ * Checks the user's daily (Asia/Bangkok) counter and increments it. The read and the increment
+ * run in one transaction, so concurrent requests cannot both take the last unit of quota.
+ */
+async function checkAndIncrement(userId: string, kind: QuotaKind): Promise<void> {
+  const { limit, message } = LIMITS[kind];
   const today = getBangkokDateString();
 
-  const [counter] = await db
-    .select()
-    .from(schema.usageCounters)
-    .where(and(eq(schema.usageCounters.userId, userId), eq(schema.usageCounters.day, today)));
+  await getDb().transaction(async (tx) => {
+    const [counter] = await tx
+      .select()
+      .from(schema.usageCounters)
+      .where(and(eq(schema.usageCounters.userId, userId), eq(schema.usageCounters.day, today)));
 
-  if (counter && counter.generations >= env.MAX_GENERATIONS_PER_DAY) {
-    throw new AppError("QUOTA_EXCEEDED", {
-      message: "Daily generation quota exceeded",
-      details: {
-        limit: env.MAX_GENERATIONS_PER_DAY,
-        resetsAt: getBangkokMidnightIso(),
-      },
-    });
-  }
+    if ((counter?.[kind] ?? 0) >= limit()) {
+      throw new AppError("QUOTA_EXCEEDED", {
+        message,
+        details: { limit: limit(), resetsAt: getBangkokMidnightIso() },
+      });
+    }
 
-  await db
-    .insert(schema.usageCounters)
-    .values({
-      userId,
-      day: today,
-      generations: 1,
-      chatMessages: 0,
-    })
-    .onConflictDoUpdate({
-      target: [schema.usageCounters.userId, schema.usageCounters.day],
-      set: {
-        generations: sql`${schema.usageCounters.generations} + 1`,
-      },
-    });
+    await tx
+      .insert(schema.usageCounters)
+      .values({
+        userId,
+        day: today,
+        generations: kind === "generations" ? 1 : 0,
+        chatMessages: kind === "chatMessages" ? 1 : 0,
+      })
+      .onConflictDoUpdate({
+        target: [schema.usageCounters.userId, schema.usageCounters.day],
+        set: { [kind]: sql`${schema.usageCounters[kind]} + 1` },
+      });
+  });
 }
 
-export async function checkAndIncrementChatQuota(userId: string): Promise<void> {
-  const db = getDb();
-  const today = getBangkokDateString();
+export function checkAndIncrementGenerationQuota(userId: string): Promise<void> {
+  return checkAndIncrement(userId, "generations");
+}
 
-  const [counter] = await db
-    .select()
-    .from(schema.usageCounters)
-    .where(and(eq(schema.usageCounters.userId, userId), eq(schema.usageCounters.day, today)));
-
-  if (counter && counter.chatMessages >= env.MAX_CHAT_MESSAGES_PER_DAY) {
-    throw new AppError("QUOTA_EXCEEDED", {
-      message: "Daily chat quota exceeded",
-      details: {
-        limit: env.MAX_CHAT_MESSAGES_PER_DAY,
-        resetsAt: getBangkokMidnightIso(),
-      },
-    });
-  }
-
-  await db
-    .insert(schema.usageCounters)
-    .values({
-      userId,
-      day: today,
-      generations: 0,
-      chatMessages: 1,
-    })
-    .onConflictDoUpdate({
-      target: [schema.usageCounters.userId, schema.usageCounters.day],
-      set: {
-        chatMessages: sql`${schema.usageCounters.chatMessages} + 1`,
-      },
-    });
+export function checkAndIncrementChatQuota(userId: string): Promise<void> {
+  return checkAndIncrement(userId, "chatMessages");
 }

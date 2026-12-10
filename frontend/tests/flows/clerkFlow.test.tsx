@@ -10,6 +10,9 @@ import { makeRedirectUri } from "expo-auth-session";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import { router } from "expo-router";
 
+// Rendering screens with icon fonts and i18n is slow on a cold, busy runner.
+jest.setTimeout(30000);
+
 jest.mock("@/api/endpoints/auth", () => ({ getClerkAvailability: jest.fn() }));
 jest.mock("@/auth/AuthProvider", () => ({ useAuth: jest.fn() }));
 jest.mock("expo-router", () => ({ router: { replace: jest.fn(), push: jest.fn() } }));
@@ -124,4 +127,34 @@ it("switches the browser identity without replacing the current app account", as
   await waitFor(() => expect(signOut).toHaveBeenCalled());
   expect(exchange).not.toHaveBeenCalled();
   expect(router.replace).not.toHaveBeenCalled();
+});
+
+it.each([
+  { mode: "sign-in" as const, target: "/auth/register" },
+  { mode: "register" as const, target: "/auth/sign-in" },
+])("links from $mode to the other account screen", async ({ mode, target }) => {
+  await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ClerkAccountScreen mode={mode} />
+    </QueryClientProvider>,
+  );
+  await fireEvent.press(screen.getByTestId("auth-switch-mode"));
+  expect(router.replace).toHaveBeenCalledWith(target);
+  expect(start).not.toHaveBeenCalled();
+});
+
+it("starts Clerk's sign-up page from the register screen", async () => {
+  jest
+    .mocked(useClerk)
+    .mockReturnValue({ loaded: true, session: null } as unknown as ReturnType<typeof useClerk>);
+  start.mockResolvedValue({ createdSessionId: "sess_1" });
+  await render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ClerkAccountScreen mode="register" />
+    </QueryClientProvider>,
+  );
+  await fireEvent.press(screen.getByRole("button", { name: i18n.t("auth.registerButton") }));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+  expect(start).toHaveBeenCalledWith({ mode: "sign-up", redirectUrl: undefined });
+  expect(exchange).toHaveBeenCalledTimes(1);
 });

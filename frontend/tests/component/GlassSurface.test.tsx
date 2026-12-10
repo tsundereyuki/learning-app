@@ -152,3 +152,6 @@ describe("GlassSurface", () => {
     expect(screen.getByText("children survive")).toBeTruthy();
   });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);

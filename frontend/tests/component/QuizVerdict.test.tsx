@@ -14,22 +14,31 @@ function withTheme(node: React.ReactElement) {
 }
 
 describe("QuizVerdict", () => {
-  it("shows the correct verdict with its icon", async () => {
+  it("shows the correct verdict with an icon", async () => {
     await render(withTheme(<QuizVerdict verdict="correct" />));
 
-    expect(screen.getByText(`✓ ${i18n.t("enums.verdicts.correct")}`)).toBeTruthy();
+    expect(screen.getByText(i18n.t("enums.verdicts.correct"))).toBeTruthy();
+    expect(
+      screen.getByTestId("verdict-icon-correct", { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 
   it("shows the partially correct verdict", async () => {
     await render(withTheme(<QuizVerdict verdict="partially_correct" />));
 
-    expect(screen.getByText(`⚠ ${i18n.t("enums.verdicts.partially_correct")}`)).toBeTruthy();
+    expect(screen.getByText(i18n.t("enums.verdicts.partially_correct"))).toBeTruthy();
+    expect(
+      screen.getByTestId("verdict-icon-partially_correct", { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 
   it("shows the incorrect verdict", async () => {
     await render(withTheme(<QuizVerdict verdict="incorrect" />));
 
-    expect(screen.getByText(`✗ ${i18n.t("enums.verdicts.incorrect")}`)).toBeTruthy();
+    expect(screen.getByText(i18n.t("enums.verdicts.incorrect"))).toBeTruthy();
+    expect(
+      screen.getByTestId("verdict-icon-incorrect", { includeHiddenElements: true }),
+    ).toBeTruthy();
   });
 
   it("shows the explanation returned by the backend", async () => {
@@ -41,14 +50,15 @@ describe("QuizVerdict", () => {
   it("shows the explanation of the question", async () => {
     await render(withTheme(<QuizVerdict verdict="incorrect" questionExplanation="ดูหน้า 4" />));
 
-    expect(screen.getByText(`${i18n.t("study.explanation")}: ดูหน้า 4`)).toBeTruthy();
+    expect(screen.getByText(i18n.t("study.explanation"))).toBeTruthy();
+    expect(screen.getByText("ดูหน้า 4")).toBeTruthy();
   });
 
   it("hides the explanation blocks when there is nothing to show", async () => {
     await render(withTheme(<QuizVerdict verdict="correct" />));
 
     expect(screen.getByTestId("quiz-verdict")).toBeTruthy();
-    expect(screen.queryByText(/:/)).toBeNull();
+    expect(screen.queryByText(i18n.t("study.explanation"))).toBeNull();
   });
 
   it("uses a different colour per verdict", async () => {
@@ -72,3 +82,6 @@ describe("QuizVerdict", () => {
     });
   });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);

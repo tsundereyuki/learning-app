@@ -1,10 +1,14 @@
-import { Text, TextInput } from "@/components/ui/Typography";
-import i18n from "@/i18n";
+import { Text } from "@/components/ui/Typography";
+import { elevationStyle } from "@/theme/elevation";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
+import { useAppTheme } from "@/theme/useAppTheme";
 import { useEffect, useState } from "react";
-import { Modal, StyleSheet, TouchableOpacity, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Button } from "./Buttons";
+import { Icon, type IconName } from "./Icon";
+import { TextField } from "./TextField";
+import { useKeyboardHeight } from "./useKeyboardHeight";
 
 interface ConfirmDialogProps {
   visible: boolean;
@@ -18,100 +22,129 @@ interface ConfirmDialogProps {
    * becomes active (contract Section 8: type-to-confirm "DELETE").
    */
   requiredConfirmText?: string;
+  /** Overrides the "Type X to confirm" prompt shown above the input. */
+  confirmTextPrompt?: string;
+  /** Shows a spinner on the confirm button and blocks both actions. */
+  loading?: boolean;
+  /** Icon shown above the title. Defaults to a warning icon for destructive dialogs. */
+  icon?: IconName;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
+/** A modal asking the user to confirm (or cancel) an action. */
 export function ConfirmDialog({
   visible,
   title,
   message,
-  confirmLabel = i18n.t("common.ok"),
-  cancelLabel = i18n.t("common.cancel"),
+  confirmLabel,
+  cancelLabel,
   isDestructive = false,
   requiredConfirmText,
+  confirmTextPrompt,
+  loading = false,
+  icon,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
+  const theme = useAppTheme();
+  const { colors } = theme;
+  const { t } = useTranslation();
   const [typedText, setTypedText] = useState("");
+  const keyboardHeight = useKeyboardHeight(visible && Boolean(requiredConfirmText));
 
   useEffect(() => {
     if (!visible) setTypedText("");
   }, [visible]);
 
-  const canConfirm = !requiredConfirmText || typedText === requiredConfirmText;
+  // Trim so a stray trailing space from the keyboard does not block the action.
+  const canConfirm = !requiredConfirmText || typedText.trim() === requiredConfirmText;
+  const headerIcon = icon ?? (isDestructive ? "alert-outline" : undefined);
 
-  const handleConfirm = () => {
-    if (!canConfirm) return;
-    onConfirm();
+  const cancel = () => {
+    if (!loading) onCancel();
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <View style={styles.backdrop}>
-        <View style={[styles.dialog, { backgroundColor: theme.colors.surface }]}>
-          <Text style={[styles.title, { color: theme.colors.onSurface }]}>{title}</Text>
-          <Text style={[styles.message, { color: theme.colors.onSurfaceVariant }]}>{message}</Text>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={cancel}
+      statusBarTranslucent
+    >
+      <View
+        style={[
+          styles.backdrop,
+          { backgroundColor: colors.scrim, paddingBottom: tokens.spacing["2xl"] + keyboardHeight },
+        ]}
+      >
+        {/* Tapping outside the dialog cancels it, like a native alert sheet. */}
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={cancel}
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+        />
+        <View
+          accessibilityViewIsModal
+          accessibilityRole="alert"
+          style={[styles.dialog, { backgroundColor: colors.surface }, elevationStyle("lg", theme)]}
+        >
+          {headerIcon ? (
+            <View
+              style={[
+                styles.iconCircle,
+                {
+                  backgroundColor: isDestructive ? colors.errorContainer : colors.primaryContainer,
+                },
+              ]}
+            >
+              <Icon
+                name={headerIcon}
+                size="lg"
+                color={isDestructive ? colors.error : colors.primary}
+              />
+            </View>
+          ) : null}
+          <Text variant="title" accessibilityRole="header">
+            {title}
+          </Text>
+          <Text variant="body" tone="muted">
+            {message}
+          </Text>
 
           {requiredConfirmText ? (
-            <>
-              <Text style={[styles.hint, { color: theme.colors.onSurfaceVariant }]}>
-                {i18n.t("settings.deleteTypePrompt")}
-              </Text>
-              <TextInput
-                value={typedText}
-                onChangeText={setTypedText}
-                placeholder={requiredConfirmText}
-                placeholderTextColor={theme.colors.outline}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                style={[
-                  styles.input,
-                  {
-                    color: theme.colors.onSurface,
-                    borderColor: theme.colors.outline,
-                    backgroundColor: theme.colors.background,
-                  },
-                ]}
-                testID="confirm-dialog-input"
-              />
-            </>
+            <TextField
+              label={confirmTextPrompt ?? t("ui.typeToConfirm", { text: requiredConfirmText })}
+              value={typedText}
+              onChangeText={setTypedText}
+              placeholder={requiredConfirmText}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              editable={!loading}
+              testID="confirm-dialog-input"
+            />
           ) : null}
 
           <View style={styles.actions}>
-            <TouchableOpacity
-              style={styles.button}
-              onPress={onCancel}
+            <Button
+              variant="ghost"
+              label={cancelLabel ?? t("common.cancel")}
+              onPress={cancel}
+              disabled={loading}
               testID="confirm-dialog-cancel"
-            >
-              <Text style={[styles.cancelText, { color: theme.colors.onSurfaceVariant }]}>
-                {cancelLabel}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.button}
-              onPress={handleConfirm}
+              style={styles.action}
+            />
+            <Button
+              variant={isDestructive ? "destructive" : "primary"}
+              label={confirmLabel ?? t("common.ok")}
+              onPress={onConfirm}
               disabled={!canConfirm}
-              accessibilityState={{ disabled: !canConfirm }}
+              loading={loading}
               testID="confirm-dialog-confirm"
-            >
-              <Text
-                style={[
-                  styles.confirmText,
-                  {
-                    color: canConfirm
-                      ? isDestructive
-                        ? theme.colors.error
-                        : theme.colors.primary
-                      : theme.colors.outline,
-                  },
-                ]}
-              >
-                {confirmLabel}
-              </Text>
-            </TouchableOpacity>
+              style={styles.action}
+            />
           </View>
         </View>
       </View>
@@ -119,63 +152,32 @@ export function ConfirmDialog({
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: "rgba(0, 0, 0, 0.5)",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: 24,
-    },
-    dialog: {
-      width: "100%",
-      maxWidth: 340,
-      borderRadius: tokens.radii.xl,
-      padding: 24,
-      shadowColor: theme.colors.shadow,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.15,
-      shadowRadius: 12,
-      elevation: 5,
-    },
-    title: {
-      fontSize: 18,
-      fontWeight: "700",
-      marginBottom: 8,
-    },
-    message: {
-      fontSize: 14,
-      lineHeight: 22,
-      marginBottom: 20,
-    },
-    hint: {
-      fontSize: 13,
-      marginBottom: 8,
-    },
-    input: {
-      borderWidth: 1,
-      borderRadius: tokens.radii.md,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      fontSize: 15,
-      marginBottom: 20,
-    },
-    actions: {
-      flexDirection: "row",
-      justifyContent: "flex-end",
-      gap: 16,
-    },
-    button: {
-      paddingVertical: 8,
-      paddingHorizontal: 12,
-    },
-    cancelText: {
-      fontSize: 16,
-      fontWeight: "600",
-    },
-    confirmText: {
-      fontSize: 16,
-      fontWeight: "700",
-    },
-  });
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: tokens.spacing["2xl"],
+  },
+  dialog: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: tokens.radii.xl,
+    padding: tokens.spacing["2xl"],
+    gap: tokens.spacing.md,
+  },
+  iconCircle: {
+    width: 44,
+    height: 44,
+    borderRadius: tokens.radii.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actions: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    gap: tokens.spacing.sm,
+    marginTop: tokens.spacing.sm,
+  },
+  action: { minWidth: 96 },
+});

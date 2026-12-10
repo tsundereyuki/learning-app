@@ -35,7 +35,14 @@ export function sourceFileUrl(sourceId: string, index: number): string {
 
 /** Headers for endpoints that are loaded outside of the Axios client. */
 export async function authHeaders(): Promise<Record<string, string>> {
-  const token = await getClerkInstance().session?.getToken();
+  let token: string | null | undefined;
+  try {
+    token = await getClerkInstance().session?.getToken();
+  } catch {
+    // Clerk not loaded yet or the session could not be refreshed: send the
+    // request without a token and let the backend answer 401.
+    token = null;
+  }
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -80,6 +87,29 @@ function isErrorBody(value: unknown): value is ErrorBody {
   );
 }
 
+/** Fallback code for an error response without a contract error body. */
+function codeForStatus(status: number): string {
+  if (status === 401) return "UNAUTHENTICATED";
+  if (status === 403) return "FORBIDDEN";
+  if (status === 404) return "NOT_FOUND";
+  if (status === 408) return "CLIENT_TIMEOUT";
+  if (status === 413) return "FILE_TOO_LARGE";
+  if (status === 415) return "UNSUPPORTED_MEDIA_TYPE";
+  if (status === 422 || status === 400) return "VALIDATION_ERROR";
+  if (status === 429) return "RATE_LIMITED";
+  return "INTERNAL_ERROR";
+}
+
+function headerRequestId(headers: unknown): string | undefined {
+  if (!headers || typeof headers !== "object") return undefined;
+  const h = headers as { get?: (name: string) => unknown } & Record<string, unknown>;
+  const value =
+    (typeof h.get === "function" ? h.get("x-request-id") : undefined) ??
+    h["x-request-id"] ??
+    h["X-Request-Id"];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
 /** Normalize every Axios failure into an {@link ApiError} (contract 3.2). */
 function toApiError(error: AxiosError<unknown>): ApiError {
   if (axios.isCancel?.(error) || error.code === "ERR_CANCELED") {
@@ -97,19 +127,25 @@ function toApiError(error: AxiosError<unknown>): ApiError {
     return ApiError.networkError();
   }
 
-  const { status, data } = error.response;
-  const body = (data as { error?: unknown; message?: unknown } | null | undefined) ?? undefined;
+  const { status, data, headers } = error.response;
+  const body =
+    data && typeof data === "object" ? (data as { error?: unknown; message?: unknown }) : undefined;
+  const requestId = headerRequestId(headers);
 
   if (isErrorBody(body?.error)) {
-    return ApiError.fromErrorBody(body.error, status);
+    const apiError = ApiError.fromErrorBody(body.error, status);
+    if (apiError.requestId || !requestId) return apiError;
+    return ApiError.fromErrorBody({ ...body.error, requestId }, status);
   }
 
+  // Non-contract body (proxy error page, plain text, empty body).
   return new ApiError({
     status,
-    code: "INTERNAL_ERROR",
+    code: codeForStatus(status),
     message:
       (typeof body?.message === "string" && body.message) || error.message || "Unknown error",
-    retryable: status >= 500,
+    retryable: status >= 500 || status === 408 || status === 429,
+    requestId,
   });
 }
 

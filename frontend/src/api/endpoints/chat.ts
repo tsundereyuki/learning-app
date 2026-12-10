@@ -21,7 +21,7 @@ export async function getConversations(params?: {
 }
 
 export async function getConversation(id: string): Promise<Conversation> {
-  const response = await apiClient.get<Conversation>(`/conversations/${id}`);
+  const response = await apiClient.get<Conversation>(`/conversations/${encodeURIComponent(id)}`);
   return response.data;
 }
 
@@ -29,21 +29,27 @@ export async function updateConversation(
   id: string,
   params: { title: string },
 ): Promise<Conversation> {
-  const response = await apiClient.patch<Conversation>(`/conversations/${id}`, params);
+  const response = await apiClient.patch<Conversation>(
+    `/conversations/${encodeURIComponent(id)}`,
+    params,
+  );
   return response.data;
 }
 
 export async function deleteConversation(id: string): Promise<void> {
-  await apiClient.delete(`/conversations/${id}`);
+  await apiClient.delete(`/conversations/${encodeURIComponent(id)}`);
 }
 
 export async function getMessages(
   id: string,
   params?: { limit?: number; cursor?: string },
 ): Promise<PaginatedResult<Message>> {
-  const response = await apiClient.get<PaginatedResult<Message>>(`/conversations/${id}/messages`, {
-    params,
-  });
+  const response = await apiClient.get<PaginatedResult<Message>>(
+    `/conversations/${encodeURIComponent(id)}/messages`,
+    {
+      params,
+    },
+  );
   return response.data;
 }
 
@@ -58,7 +64,7 @@ export async function sendMessage(params: {
 }): Promise<{ userMessage: Message; assistantMessage: Message }> {
   const { conversationId, idempotencyKey, signal, ...body } = params;
   const response = await apiClient.post<{ userMessage: Message; assistantMessage: Message }>(
-    `/conversations/${conversationId}/messages`,
+    `/conversations/${encodeURIComponent(conversationId)}/messages`,
     body,
     {
       headers: {
