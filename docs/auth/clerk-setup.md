@@ -13,8 +13,8 @@ The installed SDK is `@clerk/expo` 4.16.1 with Expo SDK 58.
 
 ## Environment
 
-Frontend requires `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` and
-`EXPO_PUBLIC_API_URL=https://learning-app-api.rynni.cc`. Backend requires
+Frontend requires `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`; the API is fixed at
+`https://notespark.yuki.in.th`. Backend requires
 `CLERK_SECRET_KEY` and `CLERK_ISSUER` from the same Clerk instance.
 `CLERK_AUTHORIZED_PARTIES` optionally restricts the token origin (`azp`). Leave it
 empty for native sessions without an origin claim. Never put a secret key in
@@ -71,7 +71,7 @@ testing. Update that exact allowlist entry when Metro's host/port changes. The o
 cancellation does not sign in a user.
 
 Production was deployed with Docker Compose on 2026-11-15. The API runs with
-`NODE_ENV=production` and `PUBLIC_BASE_URL=https://learning-app-api.rynni.cc`.
+`NODE_ENV=production` and `PUBLIC_BASE_URL=https://notespark.yuki.in.th`.
 The additive migration
 and import of one registered account completed successfully, preserving its local
 UUID. API health, PostgreSQL schema/history, Clerk availability, missing-token

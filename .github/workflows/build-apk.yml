@@ -18,7 +18,6 @@ jobs:
       EAS_NO_VCS: '1'
       EAS_PROJECT_ROOT: ${{ github.workspace }}/frontend
       EAS_SKIP_AUTO_FINGERPRINT: '1'
-      EXPO_PUBLIC_API_URL: https://learning-app-api.rynni.cc
       EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +59,7 @@ jobs:
       - name: Verify Android package and signature
         run: |
           python tools/verify_apk.py "$RUNNER_TEMP/studyapp.apk" \
-            --package cc.rynni.studyapp --api-url "$EXPO_PUBLIC_API_URL" \
+            --package cc.rynni.studyapp --api-url https://notespark.yuki.in.th \
             --require-android-tools \
             --certificate-sha256 5ca2c8673e0a1330026b0c4f6c67b2b31d2e3cbb2b362ce2e8766956556e195a
       - uses: actions/upload-artifact@v4
