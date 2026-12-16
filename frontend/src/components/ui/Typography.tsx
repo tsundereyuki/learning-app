@@ -4,12 +4,20 @@ import { useAppTheme } from "@/theme/useAppTheme";
 import { Children, type ComponentProps, type ComponentRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Platform,
   Text as NativeText,
   TextInput as NativeTextInput,
   type TextProps as NativeTextProps,
   StyleSheet,
   type TextStyle,
 } from "react-native";
+
+/**
+ * Android adds extra top/bottom font padding by default, which pushes custom
+ * fonts (especially Noto Sans Thai) off-center inside buttons, chips and tabs.
+ */
+const androidMetrics: TextStyle =
+  Platform.OS === "android" ? { includeFontPadding: false, textAlignVertical: "center" } : {};
 
 /** Semantic text colors. `default` is the regular on-surface color. */
 export type TextTone =
@@ -39,7 +47,7 @@ export interface TextProps extends NativeTextProps {
  * weights for custom fonts, so the weight is folded into the family name.
  */
 function fontStyle(text: string, style: TextStyle | null | undefined, language: string): TextStyle {
-  if (style?.fontFamily) return {};
+  if (style?.fontFamily) return androidMetrics;
   const family = /[฀-๿]/.test(text)
     ? "NotoSansThai"
     : /^\s*[\d.,:%+−/()\s-]+\s*$/.test(text)
@@ -56,7 +64,7 @@ function fontStyle(text: string, style: TextStyle | null | undefined, language: 
         : Number(weight) >= 500
           ? "500Medium"
           : "400Regular";
-  return { fontFamily: `${family}_${face}`, fontWeight: "normal" };
+  return { fontFamily: `${family}_${face}`, fontWeight: "normal", ...androidMetrics };
 }
 
 function toneColor(tone: TextTone, colors: ReturnType<typeof useAppTheme>["colors"]): string {
