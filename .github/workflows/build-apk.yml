@@ -18,7 +18,7 @@ jobs:
       EAS_NO_VCS: '1'
       EAS_PROJECT_ROOT: ${{ github.workspace }}/frontend
       EAS_SKIP_AUTO_FINGERPRINT: '1'
-      EXPO_PUBLIC_API_URL: https://learning-app-api.rynni.cc
+      EXPO_PUBLIC_API_URL: https://notespark.yuki.in.th
       EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY }}
     steps:
       - uses: actions/checkout@v4
