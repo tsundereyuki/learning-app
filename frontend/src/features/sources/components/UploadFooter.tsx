@@ -1,11 +1,11 @@
 import { localizeError } from "@/api/errors";
 import { PrimaryButton } from "@/components/ui/Buttons";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import { type UploadPhase, uploadPhaseLabel, uploadPhaseProgress } from "../hooks/useSourceUpload";
 import { Notice } from "./Notice";
@@ -56,11 +56,7 @@ export function UploadFooter({
               hitSlop={tokens.spacing.sm}
               style={styles.cancel}
             >
-              <MaterialCommunityIcons
-                name="close"
-                size={tokens.iconSize.sm}
-                color={theme.colors.onSurfaceVariant}
-              />
+              <Icon name="close" size={tokens.iconSize.sm} color={theme.colors.onSurfaceVariant} />
               <Text style={styles.cancelLabel}>{i18n.t("common.cancel")}</Text>
             </Pressable>
           </View>
@@ -80,7 +76,7 @@ export function UploadFooter({
         accessibilityLabel={i18n.t("review.submit")}
         icon={
           busy ? undefined : (
-            <MaterialCommunityIcons
+            <Icon
               name="arrow-up-circle-outline"
               size={tokens.iconSize.md}
               color={disabled ? theme.colors.onSurfaceVariant : theme.colors.onPrimary}

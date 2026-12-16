@@ -1,7 +1,7 @@
 import type { Message } from "@/api/types";
 import { ChatBubble } from "@/components/ui/ChatBubble";
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Chat bubble component tests (contract Section 9.10 / 13):
  *  - sent bubble: text, grounding badge, citations and follow-up chips
@@ -11,14 +11,13 @@ import { lightPaperTheme } from "@/theme/paperTheme";
  */
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type React from "react";
-import { PaperProvider } from "react-native-paper";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
 }));
 
 function withTheme(node: React.ReactElement) {
-  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
+  return <AppThemeProvider theme={lightTheme}>{node}</AppThemeProvider>;
 }
 
 const userMessage: Message = {

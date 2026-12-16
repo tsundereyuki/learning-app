@@ -1,8 +1,8 @@
 import { getClerkAvailability } from "@/api/endpoints/auth";
 import { localizeError } from "@/api/errors";
-import { useAuth } from "@/auth/AuthProvider";
+import { SIGN_IN_BYPASS_AVAILABLE, useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
-import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import { GhostButton, PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
 import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { LanguageToggle } from "@/features/onboarding/LanguageToggle";
@@ -33,7 +33,7 @@ export function ClerkAccountScreen({ mode }: { mode: AccountMode }) {
   const { t } = useTranslation();
   const clerk = useClerk();
   const { startHostedAuth } = useHostedAuth();
-  const { signInClerk } = useAuth();
+  const { signInClerk, bypassSignIn } = useAuth();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -134,6 +134,20 @@ export function ClerkAccountScreen({ mode }: { mode: AccountMode }) {
           <Text variant="caption" tone="muted" style={styles.methods}>
             {t("auth.clerkMethods")}
           </Text>
+
+          {SIGN_IN_BYPASS_AVAILABLE ? (
+            <GhostButton
+              label={t("auth.devBypass")}
+              icon="debug-step-over"
+              disabled={busy}
+              onPress={() => {
+                bypassSignIn();
+                router.replace("/");
+              }}
+              style={styles.switchButton}
+              testID="auth-dev-bypass"
+            />
+          ) : null}
 
           {clerk.session ? (
             <SecondaryButton

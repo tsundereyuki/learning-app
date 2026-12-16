@@ -39,7 +39,7 @@ export function ProgressBar({
       }
       style={[
         styles.track,
-        { height, borderRadius: height / 2, backgroundColor: colors.surfaceVariant },
+        { height, borderRadius: height / 2, backgroundColor: `${colors.primary}33` },
         style,
       ]}
     >

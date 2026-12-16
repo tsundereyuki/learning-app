@@ -1,11 +1,11 @@
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { tokens } from "@/theme/tokens";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { cameraChrome } from "./cameraChrome";
 
 interface ChromeButtonProps {
-  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  icon: IconName;
   accessibilityLabel: string;
   onPress: () => void;
   disabled?: boolean;
@@ -27,11 +27,7 @@ export function ChromeButton({ icon, accessibilityLabel, onPress, disabled }: Ch
         disabled && styles.disabled,
       ]}
     >
-      <MaterialCommunityIcons
-        name={icon}
-        size={tokens.iconSize.lg}
-        color={cameraChrome.foreground}
-      />
+      <Icon name={icon} size={tokens.iconSize.lg} color={cameraChrome.foreground} />
     </Pressable>
   );
 }

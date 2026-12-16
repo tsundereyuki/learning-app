@@ -1,6 +1,6 @@
+import { Separator } from "@/components/reusables/ui/separator";
 import { type Spacing, tokens } from "@/theme/tokens";
-import { useAppTheme } from "@/theme/useAppTheme";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import type { StyleProp, ViewStyle } from "react-native";
 
 interface DividerProps {
   /** Vertical space around the line. */
@@ -10,25 +10,17 @@ interface DividerProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** A hairline separator (Reusables `Separator`). */
 export function Divider({ spacing = "none", inset = 0, style }: DividerProps) {
-  const { colors } = useAppTheme();
   return (
-    <View
+    <Separator
+      decorative
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[
-        styles.line,
-        {
-          backgroundColor: colors.outlineVariant,
-          marginVertical: tokens.spacing[spacing],
-          marginLeft: inset,
-        },
+        { marginVertical: tokens.spacing[spacing], marginLeft: inset, alignSelf: "stretch" },
         style,
       ]}
     />
   );
 }
-
-const styles = StyleSheet.create({
-  line: { height: StyleSheet.hairlineWidth * 2, alignSelf: "stretch" },
-});

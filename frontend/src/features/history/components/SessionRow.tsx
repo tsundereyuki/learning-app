@@ -1,4 +1,5 @@
 import type { StudySession } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { IconTile, RowCard } from "@/features/library/components/ListPrimitives";
 import { materialTypeIconName, materialTypeTone } from "@/features/library/itemIcons";
@@ -7,7 +8,6 @@ import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 
 /**
@@ -66,7 +66,7 @@ export function SessionRow({ session, onPress }: { session: StudySession; onPres
           </Text>
         </View>
       ) : (
-        <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.outline} />
+        <Icon name="chevron-right" size={20} color={theme.colors.outline} />
       )}
     </RowCard>
   );

@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Delete-all-data confirmation flow (contract Section 8).
  *
@@ -8,7 +8,6 @@ import { lightPaperTheme } from "@/theme/paperTheme";
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 
 const mockDeleteMe = jest.fn();
 const mockGetMe = jest.fn();
@@ -74,9 +73,9 @@ const SettingsScreen = require("../../app/(tabs)/settings").default;
 
 function renderScreen() {
   return render(
-    <PaperProvider theme={lightPaperTheme}>
+    <AppThemeProvider theme={lightTheme}>
       <SettingsScreen />
-    </PaperProvider>,
+    </AppThemeProvider>,
   );
 }
 

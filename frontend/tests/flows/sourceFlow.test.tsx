@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Source processing / preview flow (contract Section 9.4 + 9.5).
  *
@@ -9,7 +9,6 @@ import { lightPaperTheme } from "@/theme/paperTheme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 
 const mockGetSource = jest.fn();
 const mockRetrySource = jest.fn();
@@ -101,9 +100,9 @@ function renderScreen() {
   });
   return render(
     <QueryClientProvider client={client}>
-      <PaperProvider theme={lightPaperTheme}>
+      <AppThemeProvider theme={lightTheme}>
         <SourceScreen />
-      </PaperProvider>
+      </AppThemeProvider>
     </QueryClientProvider>,
   );
 }

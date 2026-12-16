@@ -1,10 +1,10 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import type { IconName } from "../materialDisplay";
@@ -77,11 +77,7 @@ export function ChipGroup<T extends string>({
             testID={testIDPrefix ? `${testIDPrefix}-${option.value}` : undefined}
           >
             {multiple && active ? (
-              <MaterialCommunityIcons
-                name="check"
-                size={16}
-                color={theme.colors.onSecondaryContainer}
-              />
+              <Icon name="check" size={16} color={theme.colors.onSecondaryContainer} />
             ) : null}
             <Text style={[styles.chipText, active && styles.chipTextActive]}>{option.label}</Text>
           </TouchableOpacity>
@@ -129,7 +125,7 @@ export function SegmentedControl<T extends string>({
             style={[styles.segment, active && styles.segmentActive]}
             testID={`generate-type-${option.value}`}
           >
-            <MaterialCommunityIcons
+            <Icon
               name={option.icon}
               size={18}
               color={active ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}
@@ -187,7 +183,7 @@ export function CountStepper({
         style={[styles.stepButton, !enabled && styles.stepButtonDisabled]}
         testID={testID ? `${testID}-${direction < 0 ? "minus" : "plus"}` : undefined}
       >
-        <MaterialCommunityIcons
+        <Icon
           name={direction < 0 ? "minus" : "plus"}
           size={20}
           color={enabled ? theme.colors.primary : theme.colors.outline}

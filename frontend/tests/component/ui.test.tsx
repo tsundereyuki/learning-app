@@ -2,7 +2,7 @@ import { Banner } from "@/components/ui/Banner";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ProgressSteps } from "@/components/ui/ProgressSteps";
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Component tests for the shared UI kit (contract Section 13):
  *  - ProgressSteps renders the stage list and the progress
@@ -11,10 +11,9 @@ import { lightPaperTheme } from "@/theme/paperTheme";
  */
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type React from "react";
-import { PaperProvider } from "react-native-paper";
 
 function withTheme(node: React.ReactElement) {
-  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
+  return <AppThemeProvider theme={lightTheme}>{node}</AppThemeProvider>;
 }
 
 describe("ProgressSteps", () => {
@@ -145,20 +144,20 @@ describe("Banner", () => {
   it("renders the fixture variant with its own colours", async () => {
     await render(withTheme(<Banner message="fixture data" variant="fixture" />));
 
-    expect(screen.getByRole("alert")).toHaveStyle({ backgroundColor: "#FEF3C7" });
+    expect(screen.getByRole("alert")).toHaveStyle({ backgroundColor: "#F7F0E1" });
   });
 
   it("renders the error variant with the error colours", async () => {
     await render(withTheme(<Banner message="bad" variant="error" />));
 
-    expect(screen.getByRole("alert")).toHaveStyle({ borderColor: lightPaperTheme.colors.error });
+    expect(screen.getByRole("alert")).toHaveStyle({ borderColor: lightTheme.colors.error });
   });
 
   it("renders the info variant with the primary colours", async () => {
     await render(withTheme(<Banner message="info" />));
 
     const banner = screen.getByRole("alert");
-    expect(banner).toHaveStyle({ borderColor: lightPaperTheme.colors.primary });
+    expect(banner).toHaveStyle({ borderColor: lightTheme.colors.primary });
   });
 });
 

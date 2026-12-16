@@ -1,4 +1,4 @@
-export { type AppTheme, darkPaperTheme, lightPaperTheme } from "./paperTheme";
+export { type AppTheme, AppThemeProvider, darkTheme, lightTheme } from "./appTheme";
 export {
   type ColorToken,
   type ElevationLevel,

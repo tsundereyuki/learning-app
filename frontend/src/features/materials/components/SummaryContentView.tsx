@@ -1,10 +1,10 @@
 import type { SummaryContent } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { SectionHeading } from "./SectionHeading";
 import { SourceRefList } from "./SourceRefList";
@@ -91,7 +91,7 @@ export function SummaryContentView({ content, sourceId }: SummaryContentViewProp
           <View style={styles.notice}>
             {limitations.map((limitation, index) => (
               <View key={`limitation-${index}-${limitation}`} style={styles.noticeRow}>
-                <MaterialCommunityIcons
+                <Icon
                   name="alert-circle-outline"
                   size={18}
                   color={theme.colors.onWarningContainer}

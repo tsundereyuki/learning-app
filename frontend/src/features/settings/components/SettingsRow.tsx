@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import type { IconName } from "@/features/library/itemIcons";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -38,7 +38,7 @@ export function SettingsRow({
   const content = (
     <>
       <View style={[styles.icon, destructive && styles.iconDestructive]}>
-        <MaterialCommunityIcons name={icon} size={tokens.iconSize.md} color={iconColor} />
+        <Icon name={icon} size={tokens.iconSize.md} color={iconColor} />
       </View>
       <View style={styles.body}>
         <Text variant="bodyStrong" tone={destructive ? "error" : "default"}>
@@ -57,11 +57,7 @@ export function SettingsRow({
       ) : null}
       {trailing}
       {onPress && !trailing ? (
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={tokens.iconSize.md}
-          color={theme.colors.outline}
-        />
+        <Icon name="chevron-right" size={tokens.iconSize.md} color={theme.colors.outline} />
       ) : null}
     </>
   );

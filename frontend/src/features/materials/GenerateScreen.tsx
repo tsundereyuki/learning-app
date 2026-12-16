@@ -2,12 +2,12 @@ import { getSource } from "@/api/endpoints/sources";
 import type { MaterialType, QuestionType, Source } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { PrimaryButton } from "@/components/ui/Buttons";
+import { Icon } from "@/components/ui/Icon";
 import { Text, TextInput } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
@@ -273,11 +273,7 @@ export default function GenerateScreen() {
                   placeholderTextColor={theme.colors.onSurfaceVariant}
                   testID="generate-page-from"
                 />
-                <MaterialCommunityIcons
-                  name="arrow-right"
-                  size={18}
-                  color={theme.colors.onSurfaceVariant}
-                />
+                <Icon name="arrow-right" size={18} color={theme.colors.onSurfaceVariant} />
                 <TextInput
                   style={[styles.rangeInput, pageRangeInvalid && styles.rangeInputInvalid]}
                   placeholder={i18n.t("generate.pageTo")}
@@ -305,11 +301,7 @@ export default function GenerateScreen() {
           <PrimaryButton
             label={i18n.t("generate.submit")}
             icon={
-              <MaterialCommunityIcons
-                name="creation-outline"
-                size={20}
-                color={theme.colors.onPrimary}
-              />
+              <Icon name="file-document-edit-outline" size={20} color={theme.colors.onPrimary} />
             }
             onPress={submit}
             disabled={pageRangeInvalid}

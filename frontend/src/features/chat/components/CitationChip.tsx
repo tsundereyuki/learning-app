@@ -1,10 +1,10 @@
 import type { SourceRef } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet } from "react-native";
 
@@ -44,7 +44,7 @@ export function CitationChip({ sourceRef, sourceId, index }: CitationChipProps) 
         },
       ]}
     >
-      <MaterialCommunityIcons name="file-document-outline" size={14} color={colors.primary} />
+      <Icon name="file-document-outline" size={14} color={colors.primary} />
       <Text style={[styles.text, { color: colors.primary }]}>{label}</Text>
     </Pressable>
   );

@@ -1,11 +1,11 @@
 import type { Message, SourceRef } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { MarkdownLiteText } from "@/components/ui/MarkdownLiteText";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { memo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { groundingMeta } from "../chatDisplay";
@@ -64,11 +64,7 @@ export const UserMessage = memo(function UserMessage({
       ) : null}
       {failed ? (
         <View style={styles.statusRow} accessibilityLiveRegion="polite">
-          <MaterialCommunityIcons
-            name="alert-circle-outline"
-            size={16}
-            color={theme.colors.error}
-          />
+          <Icon name="alert-circle-outline" size={16} color={theme.colors.error} />
           <Text style={[styles.statusText, styles.failedText]}>{i18n.t("chat.failedToSend")}</Text>
           {onRetry ? (
             <Pressable
@@ -79,7 +75,7 @@ export const UserMessage = memo(function UserMessage({
               onPress={onRetry}
               style={({ pressed }) => [styles.statusAction, pressed && styles.statusActionPressed]}
             >
-              <MaterialCommunityIcons name="refresh" size={14} color={theme.colors.primary} />
+              <Icon name="refresh" size={14} color={theme.colors.primary} />
               <Text style={styles.statusActionText}>{i18n.t("common.retry")}</Text>
             </Pressable>
           ) : null}
@@ -128,11 +124,7 @@ export const AssistantMessage = memo(function AssistantMessage({
         accessibilityElementsHidden
         importantForAccessibility="no"
       >
-        <MaterialCommunityIcons
-          name="school-outline"
-          size={16}
-          color={theme.colors.onPrimaryContainer}
-        />
+        <Icon name="school-outline" size={16} color={theme.colors.onPrimaryContainer} />
       </View>
       <View style={styles.assistantBody}>
         <Text style={styles.assistantName}>{i18n.t("chat.assistantName")}</Text>
@@ -142,7 +134,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 
         {grounding ? (
           <View style={[styles.groundingTag, { backgroundColor: grounding.background }]}>
-            <MaterialCommunityIcons name={grounding.icon} size={14} color={grounding.foreground} />
+            <Icon name={grounding.icon} size={14} color={grounding.foreground} />
             <Text style={[styles.groundingText, { color: grounding.foreground }]}>
               {i18n.t(grounding.labelKey)}
             </Text>
@@ -177,11 +169,7 @@ export const AssistantMessage = memo(function AssistantMessage({
                   style={({ pressed }) => [styles.followUp, pressed && styles.followUpPressed]}
                 >
                   <Text style={styles.followUpText}>{suggestion}</Text>
-                  <MaterialCommunityIcons
-                    name="arrow-top-right"
-                    size={16}
-                    color={theme.colors.primary}
-                  />
+                  <Icon name="arrow-top-right" size={16} color={theme.colors.primary} />
                 </Pressable>
               ))}
             </View>

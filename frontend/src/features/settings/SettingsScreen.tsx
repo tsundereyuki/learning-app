@@ -3,11 +3,11 @@ import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { SecondaryButton } from "@/components/ui/Buttons";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Icon } from "@/components/ui/Icon";
 import { ScreenHeader } from "@/features/library/components/ListPrimitives";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type Option, OptionGroup } from "./components/OptionGroup";
@@ -71,7 +71,7 @@ export default function SettingsScreen() {
             disabled={actions.signingOut || actions.deleting}
             icon={
               actions.signingOut ? undefined : (
-                <MaterialCommunityIcons name="logout" size={18} color={theme.colors.primary} />
+                <Icon name="logout" size={18} color={theme.colors.primary} />
               )
             }
             testID="settings-logout"

@@ -1,8 +1,8 @@
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { ScoreBadge } from "./components/ScoreBadge";
 import { type StatTile, StatTiles } from "./components/StatTiles";
@@ -42,11 +42,7 @@ export function StudyCompleteView({
           <ScoreBadge percent={percent} />
         ) : (
           <View style={styles.iconCircle}>
-            <MaterialCommunityIcons
-              name="check-decagram-outline"
-              size={40}
-              color={theme.colors.onPrimaryContainer}
-            />
+            <Icon name="check-decagram-outline" size={40} color={theme.colors.onPrimaryContainer} />
           </View>
         )}
         <Text accessibilityRole="header" style={styles.title}>

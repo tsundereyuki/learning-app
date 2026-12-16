@@ -1,10 +1,10 @@
 import type { Source } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import type { IconName } from "../materialDisplay";
 
@@ -29,7 +29,7 @@ export function SourceSummaryCard({ source }: { source: Source }) {
   return (
     <View style={styles.card}>
       <View style={styles.icon}>
-        <MaterialCommunityIcons
+        <Icon
           name={SOURCE_KIND_ICONS[source.kind] ?? "file-document-outline"}
           size={22}
           color={theme.colors.onSurfaceVariant}

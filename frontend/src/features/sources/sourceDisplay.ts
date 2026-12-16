@@ -1,10 +1,11 @@
 import type { ExtractionQuality, SourceKind, SourceStatus } from "@/api/types";
+import type { IconName } from "@/components/ui/Icon";
 import type { AppTheme } from "@/theme/useAppTheme";
-import type { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 
+export type { IconName };
+
 /** Glyph name from the MaterialCommunityIcons set used across the app. */
-export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 const SOURCE_KIND_ICON_NAMES: Record<SourceKind, IconName> = {
   images: "image-multiple-outline",

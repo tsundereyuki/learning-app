@@ -1,10 +1,10 @@
 import type { Conversation } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { conversationTitle, formatConversationTime } from "../chatDisplay";
@@ -33,7 +33,7 @@ export const ConversationRow = memo(function ConversationRow({
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <View style={[styles.avatar, hasSource ? styles.avatarSource : styles.avatarGeneral]}>
-        <MaterialCommunityIcons
+        <Icon
           name={hasSource ? "file-document-outline" : "message-text-outline"}
           size={20}
           color={hasSource ? theme.colors.onTertiaryContainer : theme.colors.onPrimaryContainer}

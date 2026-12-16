@@ -1,8 +1,8 @@
 import type { MaterialSummary } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { materialTypeIconName, materialTypeTone } from "../itemIcons";
 import { materialMetaLine } from "../itemMeta";
@@ -68,7 +68,7 @@ export function MaterialRow({
           testID={`material-save-${material.id}`}
         />
       ) : material.isSaved ? (
-        <MaterialCommunityIcons name="bookmark" size={18} color={theme.colors.primary} />
+        <Icon name="bookmark" size={18} color={theme.colors.primary} />
       ) : null}
       {onDelete ? (
         <RowAction
@@ -78,9 +78,7 @@ export function MaterialRow({
           testID={`material-delete-${material.id}`}
         />
       ) : null}
-      {hasActions ? null : (
-        <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.outline} />
-      )}
+      {hasActions ? null : <Icon name="chevron-right" size={20} color={theme.colors.outline} />}
     </RowCard>
   );
 }

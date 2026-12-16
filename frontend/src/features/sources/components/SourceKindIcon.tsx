@@ -1,6 +1,6 @@
+import { Icon } from "@/components/ui/Icon";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { type StyleProp, View, type ViewStyle } from "react-native";
 import { sourceKindIconName } from "../sourceDisplay";
 
@@ -30,7 +30,7 @@ export function SourceKindIcon({ kind, size = 48, style }: SourceKindIconProps) 
         style,
       ]}
     >
-      <MaterialCommunityIcons
+      <Icon
         name={sourceKindIconName(kind)}
         size={Math.round(size * 0.5)}
         color={colors.onPrimaryContainer}

@@ -1,8 +1,8 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 
 export interface Option<V extends string> {
@@ -50,7 +50,7 @@ export function OptionGroup<V extends string>({
               ]}
             >
               {selected ? (
-                <MaterialCommunityIcons
+                <Icon
                   name="check"
                   size={tokens.iconSize.sm}
                   color={theme.colors.onPrimaryContainer}

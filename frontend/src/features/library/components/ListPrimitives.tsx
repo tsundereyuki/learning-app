@@ -1,10 +1,10 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { sourceStatusColors } from "@/features/sources/sourceDisplay";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type React from "react";
 import {
   ActivityIndicator,
@@ -79,11 +79,7 @@ export function SectionHeader({
           <Text variant="label" tone="primary">
             {actionLabel}
           </Text>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={tokens.iconSize.md}
-            color={theme.colors.primary}
-          />
+          <Icon name="chevron-right" size={tokens.iconSize.md} color={theme.colors.primary} />
         </Pressable>
       ) : null}
     </View>
@@ -128,7 +124,7 @@ export function IconTile({
         { width: size, height: size, backgroundColor: bg, borderRadius: tokens.radii.md },
       ]}
     >
-      <MaterialCommunityIcons name={icon} size={Math.round(size * 0.5)} color={fg} />
+      <Icon name={icon} size={Math.round(size * 0.5)} color={fg} />
     </View>
   );
 }
@@ -234,7 +230,7 @@ export function RowAction({
       {busy ? (
         <ActivityIndicator size="small" color={theme.colors.primary} />
       ) : (
-        <MaterialCommunityIcons
+        <Icon
           name={icon}
           size={tokens.iconSize.md + 2}
           color={inactive ? theme.colors.outline : (color ?? theme.colors.onSurfaceVariant)}

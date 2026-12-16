@@ -1,8 +1,8 @@
 import { IconButton } from "@/components/ui/Buttons";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type { IconName } from "../materialDisplay";
@@ -50,7 +50,7 @@ export function ScreenHeader({
       <View style={[styles.slot, styles.slotStart]}>
         {onClose ? (
           <IconButton
-            icon={<MaterialCommunityIcons name={icon} size={22} color={colors.onSurface} />}
+            icon={<Icon name={icon} size={22} color={colors.onSurface} />}
             onPress={onClose}
             accessibilityLabel={label}
             testID="screen-header-close"

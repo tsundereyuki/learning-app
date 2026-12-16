@@ -1,9 +1,8 @@
 import type { Message } from "@/api/types";
 import { ChatBubble } from "@/components/ui/ChatBubble";
-import { darkPaperTheme, lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, darkTheme, lightTheme } from "@/theme/appTheme";
 import { render, screen } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
@@ -31,7 +30,7 @@ function contrast(a: string, b: string) {
 }
 
 describe("light/dark theme", () => {
-  it.each([lightPaperTheme, darkPaperTheme])(
+  it.each([lightTheme, darkTheme])(
     "keeps text readable on matching semantic surfaces (dark=$dark)",
     (theme) => {
       for (const [background, foreground] of [
@@ -50,20 +49,20 @@ describe("light/dark theme", () => {
 
   it("updates existing chat text when the theme changes", async () => {
     const tree = await render(
-      <PaperProvider theme={lightPaperTheme}>
+      <AppThemeProvider theme={lightTheme}>
         <ChatBubble message={message} />
-      </PaperProvider>,
+      </AppThemeProvider>,
     );
     expect(screen.getByText(message.content)).toHaveStyle({
-      color: lightPaperTheme.colors.onSurface,
+      color: lightTheme.colors.onSurface,
     });
     await tree.rerender(
-      <PaperProvider theme={darkPaperTheme}>
+      <AppThemeProvider theme={darkTheme}>
         <ChatBubble message={message} />
-      </PaperProvider>,
+      </AppThemeProvider>,
     );
     expect(screen.getByText(message.content)).toHaveStyle({
-      color: darkPaperTheme.colors.onSurface,
+      color: darkTheme.colors.onSurface,
     });
   });
 });

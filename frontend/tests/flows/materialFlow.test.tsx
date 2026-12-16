@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Material render flow (contract Section 9.7).
  *
@@ -8,7 +8,6 @@ import { lightPaperTheme } from "@/theme/paperTheme";
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 
 const mockGetMaterial = jest.fn();
 const mockUpdateMaterial = jest.fn();
@@ -134,9 +133,9 @@ function makeQuizMaterial() {
 function renderScreen(id: string) {
   mockRouteParams = { id };
   return render(
-    <PaperProvider theme={lightPaperTheme}>
+    <AppThemeProvider theme={lightTheme}>
       <MaterialScreen />
-    </PaperProvider>,
+    </AppThemeProvider>,
   );
 }
 

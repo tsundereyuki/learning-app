@@ -2,12 +2,12 @@ import { authHeaders, sourceFileUrl } from "@/api/client";
 import { getSourceText } from "@/api/endpoints/sources";
 import { queryKeys } from "@/api/queryKeys";
 import type { Source } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -43,17 +43,13 @@ export function SourcePreview({ source }: { source: Source }) {
         onPress={() => router.push(`/source/${source.id}/text`)}
         style={({ pressed }) => [styles.linkRow, pressed && styles.linkRowPressed]}
       >
-        <MaterialCommunityIcons
+        <Icon
           name="text-box-search-outline"
           size={tokens.iconSize.md}
           color={theme.colors.primary}
         />
         <Text style={styles.linkLabel}>{i18n.t("source.fullTextAction")}</Text>
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={tokens.iconSize.md}
-          color={theme.colors.primary}
-        />
+        <Icon name="chevron-right" size={tokens.iconSize.md} color={theme.colors.primary} />
       </Pressable>
     </SectionCard>
   );
@@ -104,7 +100,7 @@ function ImagePager({ source }: { source: Source }) {
               <View key={index} style={[styles.page, { width }]}>
                 {failed[index] ? (
                   <View style={styles.placeholder}>
-                    <MaterialCommunityIcons
+                    <Icon
                       name="image-broken-variant"
                       size={tokens.iconSize.xl}
                       color={theme.colors.outline}

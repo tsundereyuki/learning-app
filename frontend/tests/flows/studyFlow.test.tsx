@@ -1,12 +1,11 @@
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Study flows: quiz grading + scoring, retake reset and flashcard completion.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
 import { Keyboard } from "react-native";
-import { PaperProvider } from "react-native-paper";
 
 const mockGetMaterial = jest.fn();
 const mockCreateSession = jest.fn();
@@ -103,9 +102,9 @@ const flashMaterial = {
 
 function renderWith(Screen: React.ComponentType) {
   return render(
-    <PaperProvider theme={lightPaperTheme}>
+    <AppThemeProvider theme={lightTheme}>
       <Screen />
-    </PaperProvider>,
+    </AppThemeProvider>,
   );
 }
 

@@ -455,6 +455,7 @@
     "registerTitle": "Create your account",
     "registerSubtitle": "Save your notes, flashcards and progress across devices.",
     "signInButton": "Sign in",
+    "devBypass": "Skip sign-in (dev only)",
     "registerButton": "Create account",
     "clerkMethods": "Continue with Google, LINE or email",
     "clerkBackendUnavailable": "Sign-in is temporarily unavailable on this server. Please try again later.",

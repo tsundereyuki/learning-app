@@ -1,11 +1,11 @@
 import type { QuizContent, QuizQuestion } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { SectionHeading } from "./SectionHeading";
@@ -45,7 +45,7 @@ export function QuizContentView({ content, sourceId }: QuizContentViewProps) {
             style={styles.toggle}
             testID="quiz-toggle-answers"
           >
-            <MaterialCommunityIcons
+            <Icon
               name={showAnswers ? "eye-off-outline" : "eye-outline"}
               size={16}
               color={theme.colors.primary}
@@ -113,11 +113,7 @@ function QuestionItem({
             </View>
             <Text style={[styles.choiceText, correct && styles.onCorrect]}>{choice.text}</Text>
             {correct ? (
-              <MaterialCommunityIcons
-                name="check-circle"
-                size={18}
-                color={theme.colors.onSuccessContainer}
-              />
+              <Icon name="check-circle" size={18} color={theme.colors.onSuccessContainer} />
             ) : null}
           </View>
         );

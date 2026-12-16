@@ -1,8 +1,8 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet } from "react-native";
 import type { IconName } from "../itemIcons";
 
@@ -24,7 +24,7 @@ export function FilterChip({ label, selected, onPress, icon }: FilterChipProps) 
       accessibilityState={{ selected }}
       style={[styles.chip, selected && styles.chipSelected]}
     >
-      {icon ? <MaterialCommunityIcons name={icon} size={tokens.iconSize.sm} color={color} /> : null}
+      {icon ? <Icon name={icon} size={tokens.iconSize.sm} color={color} /> : null}
       <Text variant="label" style={{ color }}>
         {label}
       </Text>
@@ -40,7 +40,7 @@ const createStyles = (theme: AppTheme) =>
       gap: tokens.spacing.xs,
       minHeight: 34,
       paddingHorizontal: tokens.spacing.md,
-      borderRadius: tokens.radii.full,
+      borderRadius: tokens.radii.md,
       borderWidth: 1,
       borderColor: theme.colors.outlineVariant,
       backgroundColor: theme.colors.surface,

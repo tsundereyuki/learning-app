@@ -1,10 +1,10 @@
 import type { FlashcardsContent } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { SectionHeading } from "./SectionHeading";
 import { SourceRefList } from "./SourceRefList";
@@ -40,7 +40,7 @@ export function FlashcardsContentView({ content, sourceId }: FlashcardsContentVi
           <Text style={styles.back}>{card.back}</Text>
           {card.hint ? (
             <View style={styles.hintRow}>
-              <MaterialCommunityIcons
+              <Icon
                 name="lightbulb-outline"
                 size={16}
                 color={theme.colors.onSurfaceVariant}

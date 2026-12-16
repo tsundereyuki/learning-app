@@ -1,8 +1,8 @@
+import { Icon, type IconName } from "@/components/ui/Icon";
 import "@/i18n";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import type { ComponentProps } from "react";
@@ -10,7 +10,6 @@ import { useTranslation } from "react-i18next";
 import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 type SfSymbol = NonNullable<
   Extract<ComponentProps<typeof NativeTabs.Trigger.Icon>, { sf?: unknown }>["sf"]
 >;
@@ -60,7 +59,7 @@ const TABS: readonly TabDefinition[] = [
 ];
 
 export default function TabsLayout() {
-  return Platform.OS === "ios" ? <IOSNativeTabs /> : <MaterialTabs />;
+  return Platform.OS === "ios" ? <IOSNativeTabs /> : <AndroidTabs />;
 }
 
 function IOSNativeTabs() {
@@ -91,7 +90,7 @@ function IOSNativeTabs() {
 
 const BAR_HEIGHT = 64;
 
-function MaterialTabs() {
+function AndroidTabs() {
   const theme = useAppTheme();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -129,18 +128,11 @@ function MaterialTabs() {
               title: label,
               tabBarAccessibilityLabel: label,
               tabBarIcon: ({ focused }) => (
-                <View
-                  style={[
-                    styles.indicator,
-                    focused && { backgroundColor: theme.colors.secondaryContainer },
-                  ]}
-                >
-                  <MaterialCommunityIcons
+                <View style={styles.indicator}>
+                  <Icon
                     name={focused ? tab.icon.active : tab.icon.inactive}
                     size={tokens.iconSize.md + 2}
-                    color={
-                      focused ? theme.colors.onSecondaryContainer : theme.colors.onSurfaceVariant
-                    }
+                    color={focused ? theme.colors.onSurface : theme.colors.outline}
                   />
                 </View>
               ),
@@ -150,8 +142,8 @@ function MaterialTabs() {
                   style={[
                     styles.label,
                     {
-                      color: focused ? theme.colors.onSurface : theme.colors.onSurfaceVariant,
-                      fontWeight: focused ? "600" : "500",
+                      color: focused ? theme.colors.onSurface : theme.colors.outline,
+                      fontWeight: "500",
                     },
                   ]}
                 >
@@ -171,9 +163,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: tokens.spacing.xxs,
   },
   indicator: {
-    width: 56,
-    height: 30,
-    borderRadius: tokens.radii.full,
+    width: 40,
+    height: 28,
     alignItems: "center",
     justifyContent: "center",
   },

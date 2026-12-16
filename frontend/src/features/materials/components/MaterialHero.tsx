@@ -1,11 +1,11 @@
 import type { Material } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { materialCountLabel, materialItemCount, materialTypeColors } from "../materialDisplay";
 import { MaterialTypeIcon } from "./MaterialTypeIcon";
@@ -52,20 +52,12 @@ export function MaterialHero({ material, sourceTitle, onOpenSource }: MaterialHe
           style={styles.sourceRow}
           testID="material-source-link"
         >
-          <MaterialCommunityIcons
-            name="file-document-outline"
-            size={16}
-            color={theme.colors.onSurfaceVariant}
-          />
+          <Icon name="file-document-outline" size={16} color={theme.colors.onSurfaceVariant} />
           <Text style={styles.sourceText} numberOfLines={1}>
             {i18n.t("material.createdFrom", { sourceTitle })}
           </Text>
           {onOpenSource ? (
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={18}
-              color={theme.colors.onSurfaceVariant}
-            />
+            <Icon name="chevron-right" size={18} color={theme.colors.onSurfaceVariant} />
           ) : null}
         </TouchableOpacity>
       ) : null}

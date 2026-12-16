@@ -1,7 +1,7 @@
 import type { MaterialType } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { type StyleProp, View, type ViewStyle } from "react-native";
 import { materialTypeColors, materialTypeIconName } from "../materialDisplay";
 
@@ -32,11 +32,7 @@ export function MaterialTypeIcon({ type, size = 44, style }: MaterialTypeIconPro
         style,
       ]}
     >
-      <MaterialCommunityIcons
-        name={materialTypeIconName(type)}
-        size={Math.round(size * 0.5)}
-        color={colors.text}
-      />
+      <Icon name={materialTypeIconName(type)} size={Math.round(size * 0.5)} color={colors.text} />
     </View>
   );
 }

@@ -1,8 +1,7 @@
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 const mockGetConversations = jest.fn();
@@ -31,9 +30,9 @@ function renderList() {
         insets: { top: 44, bottom: 34, left: 0, right: 0 },
       }}
     >
-      <PaperProvider theme={lightPaperTheme}>
+      <AppThemeProvider theme={lightTheme}>
         <ChatList />
-      </PaperProvider>
+      </AppThemeProvider>
     </SafeAreaProvider>,
   );
 }

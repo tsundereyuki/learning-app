@@ -1,7 +1,7 @@
 module.exports = {
   preset: "jest-expo",
   transformIgnorePatterns: [
-    "node_modules/(?!(react-native|@react-native|@expo|expo|expo-router|@react-navigation|@gorhom|react-native-paper|react-native-screens|react-native-safe-area-context|react-native-gesture-handler|react-native-reanimated|expo-[^/]+|@expo-google-fonts/[^/]+)/)",
+    "node_modules/(?!(react-native|@react-native|@expo|expo|expo-router|@react-navigation|@gorhom|lucide-react-native|@rn-primitives|uniwind|react-native-screens|react-native-safe-area-context|react-native-gesture-handler|react-native-reanimated|expo-[^/]+)/)",
   ],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
@@ -16,6 +16,8 @@ module.exports = {
     "^@/i18n/(.*)$": "<rootDir>/src/i18n/$1",
     "^@/auth/(.*)$": "<rootDir>/src/auth/$1",
     "^@/theme/(.*)$": "<rootDir>/src/theme/$1",
+    "\\.css$": "<rootDir>/jest.cssStub.js",
+    "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",
   },
   setupFilesAfterEnv: ["<rootDir>/jest.setup.js"],
   testPathIgnorePatterns: ["/node_modules/", "/.expo/"],

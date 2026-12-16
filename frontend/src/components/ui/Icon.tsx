@@ -1,10 +1,15 @@
 import { type ColorToken, tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Circle } from "lucide-react-native";
 import type { ComponentProps } from "react";
-import type { StyleProp, TextStyle } from "react-native";
+import { type StyleProp, type TextStyle, View, type ViewStyle } from "react-native";
+import { ICON_MAP } from "./iconMap";
 
-/** Every glyph name of the app's icon set (Material Community Icons). */
+/**
+ * Icon names. These are Material Community Icons names for historical reasons;
+ * every one is drawn with its Lucide equivalent (see iconMap.ts).
+ */
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
 
 /** Fallback used when a caller passes something that is not a known glyph. */
@@ -30,7 +35,7 @@ export interface IconProps {
   testID?: string;
 }
 
-/** Themed icon. The only icon component the app should use (no emoji glyphs). */
+/** Themed Lucide icon. The only icon component the app should use (no emoji glyphs). */
 export function Icon({
   name,
   size = "md",
@@ -42,17 +47,22 @@ export function Icon({
   const { colors } = useAppTheme();
   const resolvedSize = typeof size === "number" ? size : tokens.iconSize[size];
   const resolvedColor = (colors as Record<string, string>)[color] ?? color;
+  const Glyph = ICON_MAP[isIconName(name) ? name : FALLBACK_ICON] ?? Circle;
   return (
-    <MaterialCommunityIcons
-      name={isIconName(name) ? name : FALLBACK_ICON}
-      size={resolvedSize}
-      color={resolvedColor}
-      style={style}
+    <View
+      style={[{ width: resolvedSize, height: resolvedSize }, style as StyleProp<ViewStyle>]}
       testID={testID}
       accessible={Boolean(accessibilityLabel)}
+      accessibilityRole={accessibilityLabel ? "image" : undefined}
       accessibilityLabel={accessibilityLabel}
       accessibilityElementsHidden={!accessibilityLabel}
       importantForAccessibility={accessibilityLabel ? "yes" : "no-hide-descendants"}
-    />
+    >
+      <Glyph
+        size={resolvedSize}
+        color={resolvedColor}
+        strokeWidth={resolvedSize <= 16 ? 2 : 1.75}
+      />
+    </View>
   );
 }

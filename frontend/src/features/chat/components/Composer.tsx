@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text, TextInput } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { type ComponentRef, type Ref, forwardRef } from "react";
 import {
   ActivityIndicator,
@@ -67,7 +67,7 @@ export const Composer = forwardRef(function Composer(
           {sending ? (
             <ActivityIndicator size="small" color={theme.colors.onSurfaceVariant} />
           ) : (
-            <MaterialCommunityIcons
+            <Icon
               name="arrow-up"
               size={20}
               color={canSend ? theme.colors.onPrimary : theme.colors.onSurfaceVariant}

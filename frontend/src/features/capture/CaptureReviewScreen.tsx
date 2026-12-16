@@ -1,4 +1,5 @@
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Icon } from "@/components/ui/Icon";
 import {
   type LanguageHint,
   SourceDetailsForm,
@@ -11,7 +12,6 @@ import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
@@ -123,7 +123,7 @@ export default function CaptureReviewScreen() {
         <View style={styles.centered}>
           <EmptyState
             icon={
-              <MaterialCommunityIcons
+              <Icon
                 name="image-off-outline"
                 size={tokens.iconSize["2xl"]}
                 color={theme.colors.outline}

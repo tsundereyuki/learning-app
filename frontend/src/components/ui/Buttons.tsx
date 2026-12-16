@@ -1,3 +1,7 @@
+import {
+  Button as RnrButton,
+  type ButtonProps as RnrButtonProps,
+} from "@/components/reusables/ui/button";
 import { Text } from "@/components/ui/Typography";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
@@ -50,40 +54,34 @@ export interface IconButtonProps
   iconColor?: string;
 }
 
-const HEIGHTS: Record<ButtonSize, number> = { sm: 36, md: tokens.layout.controlHeight, lg: 56 };
-const PADDING: Record<ButtonSize, number> = {
-  sm: tokens.spacing.md,
-  md: tokens.spacing.xl,
-  lg: tokens.spacing["2xl"],
-};
-const FONT_SIZE: Record<ButtonSize, number> = { sm: 14, md: 16, lg: 17 };
+const HEIGHTS: Record<ButtonSize, number> = { sm: 36, md: tokens.layout.controlHeight, lg: 48 };
+const FONT_SIZE: Record<ButtonSize, number> = { sm: 13, md: 14, lg: 15 };
 
-function variantColors(variant: ButtonVariant, disabled: boolean, { colors }: AppTheme) {
-  if (disabled) {
-    const filled = variant === "primary" || variant === "tonal" || variant === "destructive";
-    return {
-      background: filled ? colors.surfaceVariant : "transparent",
-      border: variant === "secondary" ? colors.outlineVariant : "transparent",
-      text: colors.outline,
-    };
-  }
-  switch (variant) {
-    case "primary":
-      return { background: colors.primary, border: "transparent", text: colors.onPrimary };
-    case "secondary":
-      return { background: "transparent", border: colors.outline, text: colors.primary };
-    case "tonal":
-      return {
-        background: colors.primaryContainer,
-        border: "transparent",
-        text: colors.onPrimaryContainer,
-      };
-    case "ghost":
-      return { background: "transparent", border: "transparent", text: colors.primary };
-    case "destructive":
-      return { background: colors.error, border: "transparent", text: colors.onError };
-  }
+/** Label color for each variant; the container colors come from the Reusables classes. */
+function labelColor(variant: ButtonVariant, { colors }: AppTheme): string {
+  // shadcn/ui variants: primary = default, secondary = outline, tonal = secondary.
+  return variant === "primary"
+    ? colors.onPrimary
+    : variant === "destructive"
+      ? "#FFFFFF"
+      : variant === "tonal"
+        ? colors.onSecondaryContainer
+        : colors.onSurface;
 }
+
+const RNR_VARIANT: Record<ButtonVariant, NonNullable<RnrButtonProps["variant"]>> = {
+  primary: "default",
+  secondary: "outline",
+  tonal: "secondary",
+  ghost: "ghost",
+  destructive: "destructive",
+};
+
+const RNR_SIZE: Record<ButtonSize, NonNullable<RnrButtonProps["size"]>> = {
+  sm: "sm",
+  md: "default",
+  lg: "lg",
+};
 
 /** Runs a press handler without leaking an unhandled promise rejection. */
 function runPress(onPress: () => void | Promise<void>) {
@@ -121,11 +119,13 @@ export function Button({
 }: ButtonProps & { variant?: ButtonVariant }) {
   const theme = useAppTheme();
   const inactive = disabled || loading;
-  const palette = variantColors(variant, disabled, theme);
+  const palette = { text: labelColor(variant, theme) };
   const iconSize = size === "sm" ? 16 : 20;
 
   return (
-    <Pressable
+    <RnrButton
+      variant={RNR_VARIANT[variant]}
+      size={RNR_SIZE[size]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || label}
       accessibilityHint={accessibilityHint}
@@ -135,19 +135,7 @@ export function Button({
         if (!inactive) runPress(onPress);
       }}
       disabled={inactive}
-      style={({ pressed }) => [
-        styles.base,
-        {
-          minHeight: HEIGHTS[size],
-          paddingHorizontal: PADDING[size],
-          backgroundColor: palette.background,
-          borderColor: palette.border,
-          borderWidth: variant === "secondary" ? 1 : 0,
-          opacity: pressed ? 0.85 : 1,
-        },
-        fullWidth && styles.fullWidth,
-        style,
-      ]}
+      style={[{ minHeight: HEIGHTS[size] }, fullWidth && styles.fullWidth, style]}
     >
       {loading ? (
         <ActivityIndicator color={palette.text} size="small" />
@@ -163,7 +151,7 @@ export function Button({
           {trailingIcon ? <Icon name={trailingIcon} size={iconSize} color={palette.text} /> : null}
         </View>
       )}
-    </Pressable>
+    </RnrButton>
   );
 }
 
@@ -209,7 +197,7 @@ export function IconButton({
         ? colors.surfaceVariant
         : colors.primary
       : variant === "tonal"
-        ? colors.surfaceVariant
+        ? colors.secondaryContainer
         : "transparent";
   const foreground =
     iconColor ??
@@ -250,14 +238,6 @@ export function IconButton({
 }
 
 const styles = StyleSheet.create({
-  base: {
-    minWidth: tokens.layout.minTouchTarget,
-    borderRadius: tokens.radii.md,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: tokens.spacing.sm,
-  },
   fullWidth: { alignSelf: "stretch" },
   content: {
     flexDirection: "row",
@@ -266,9 +246,9 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     flexShrink: 1,
   },
-  text: { fontWeight: "600", textAlign: "center", flexShrink: 1 },
+  text: { fontWeight: "500", textAlign: "center", flexShrink: 1 },
   iconBase: {
-    borderRadius: tokens.radii.full,
+    borderRadius: tokens.radii.md,
     alignItems: "center",
     justifyContent: "center",
   },

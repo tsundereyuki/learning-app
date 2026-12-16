@@ -13,18 +13,18 @@ const fontsEmbedded =
 const runtimeFonts: Record<string, FontSource> = fontsEmbedded
   ? {}
   : {
-      PlusJakartaSans_400Regular: require("../../assets/fonts/PlusJakartaSans_400Regular.ttf"),
-      PlusJakartaSans_500Medium: require("../../assets/fonts/PlusJakartaSans_500Medium.ttf"),
-      PlusJakartaSans_600SemiBold: require("../../assets/fonts/PlusJakartaSans_600SemiBold.ttf"),
-      PlusJakartaSans_700Bold: require("../../assets/fonts/PlusJakartaSans_700Bold.ttf"),
+      Poppins_400Regular: require("../../assets/fonts/Poppins_400Regular.ttf"),
+      Poppins_500Medium: require("../../assets/fonts/Poppins_500Medium.ttf"),
+      Poppins_600SemiBold: require("../../assets/fonts/Poppins_600SemiBold.ttf"),
+      Poppins_700Bold: require("../../assets/fonts/Poppins_700Bold.ttf"),
       JetBrainsMono_400Regular: require("../../assets/fonts/JetBrainsMono_400Regular.ttf"),
       JetBrainsMono_500Medium: require("../../assets/fonts/JetBrainsMono_500Medium.ttf"),
       JetBrainsMono_600SemiBold: require("../../assets/fonts/JetBrainsMono_600SemiBold.ttf"),
       JetBrainsMono_700Bold: require("../../assets/fonts/JetBrainsMono_700Bold.ttf"),
-      NotoSansThai_400Regular: require("../../assets/fonts/NotoSansThai_400Regular.ttf"),
-      NotoSansThai_500Medium: require("../../assets/fonts/NotoSansThai_500Medium.ttf"),
-      NotoSansThai_600SemiBold: require("../../assets/fonts/NotoSansThai_600SemiBold.ttf"),
-      NotoSansThai_700Bold: require("../../assets/fonts/NotoSansThai_700Bold.ttf"),
+      Kanit_400Regular: require("../../assets/fonts/Kanit_400Regular.ttf"),
+      Kanit_500Medium: require("../../assets/fonts/Kanit_500Medium.ttf"),
+      Kanit_600SemiBold: require("../../assets/fonts/Kanit_600SemiBold.ttf"),
+      Kanit_700Bold: require("../../assets/fonts/Kanit_700Bold.ttf"),
     };
 
 export function useAppFonts() {

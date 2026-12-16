@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { TextInput } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 
 interface SearchFieldProps {
@@ -17,11 +17,7 @@ export function SearchField({ value, onChangeText, placeholder }: SearchFieldPro
   const styles = useThemedStyles(createStyles, theme);
   return (
     <View style={styles.container}>
-      <MaterialCommunityIcons
-        name="magnify"
-        size={tokens.iconSize.md}
-        color={theme.colors.onSurfaceVariant}
-      />
+      <Icon name="magnify" size={tokens.iconSize.md} color={theme.colors.onSurfaceVariant} />
       <TextInput
         style={styles.input}
         value={value}
@@ -42,11 +38,7 @@ export function SearchField({ value, onChangeText, placeholder }: SearchFieldPro
           hitSlop={8}
           style={styles.clear}
         >
-          <MaterialCommunityIcons
-            name="close-circle"
-            size={tokens.iconSize.md - 2}
-            color={theme.colors.outline}
-          />
+          <Icon name="close-circle" size={tokens.iconSize.md - 2} color={theme.colors.outline} />
         </Pressable>
       ) : null}
     </View>

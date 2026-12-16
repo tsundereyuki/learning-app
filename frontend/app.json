@@ -35,18 +35,18 @@
         "expo-font",
         {
           "fonts": [
-            "./assets/fonts/PlusJakartaSans_400Regular.ttf",
-            "./assets/fonts/PlusJakartaSans_500Medium.ttf",
-            "./assets/fonts/PlusJakartaSans_600SemiBold.ttf",
-            "./assets/fonts/PlusJakartaSans_700Bold.ttf",
+            "./assets/fonts/Poppins_400Regular.ttf",
+            "./assets/fonts/Poppins_500Medium.ttf",
+            "./assets/fonts/Poppins_600SemiBold.ttf",
+            "./assets/fonts/Poppins_700Bold.ttf",
             "./assets/fonts/JetBrainsMono_400Regular.ttf",
             "./assets/fonts/JetBrainsMono_500Medium.ttf",
             "./assets/fonts/JetBrainsMono_600SemiBold.ttf",
             "./assets/fonts/JetBrainsMono_700Bold.ttf",
-            "./assets/fonts/NotoSansThai_400Regular.ttf",
-            "./assets/fonts/NotoSansThai_500Medium.ttf",
-            "./assets/fonts/NotoSansThai_600SemiBold.ttf",
-            "./assets/fonts/NotoSansThai_700Bold.ttf"
+            "./assets/fonts/Kanit_400Regular.ttf",
+            "./assets/fonts/Kanit_500Medium.ttf",
+            "./assets/fonts/Kanit_600SemiBold.ttf",
+            "./assets/fonts/Kanit_700Bold.ttf"
           ]
         }
       ],

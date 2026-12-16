@@ -1,8 +1,8 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 /**
@@ -97,9 +97,9 @@ export function ChoiceOption({
       </View>
       <Text style={[styles.text, { color: colors.text }]}>{text}</Text>
       {state === "correct" ? (
-        <MaterialCommunityIcons name="check-circle" size={22} color={theme.colors.success} />
+        <Icon name="check-circle" size={22} color={theme.colors.success} />
       ) : state === "incorrect" ? (
-        <MaterialCommunityIcons name="close-circle" size={22} color={theme.colors.error} />
+        <Icon name="close-circle" size={22} color={theme.colors.error} />
       ) : null}
     </TouchableOpacity>
   );

@@ -1,8 +1,8 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { IconName } from "../sourceDisplay";
@@ -77,7 +77,7 @@ function TopBarButton({ icon, accessibilityLabel, onPress, disabled, tone }: Top
         disabled && styles.buttonDisabled,
       ]}
     >
-      <MaterialCommunityIcons name={icon} size={tokens.iconSize.lg} color={color} />
+      <Icon name={icon} size={tokens.iconSize.lg} color={color} />
     </Pressable>
   );
 }

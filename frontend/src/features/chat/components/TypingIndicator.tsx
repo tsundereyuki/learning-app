@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from "react-native";
 
@@ -46,11 +46,7 @@ export function TypingIndicator() {
       accessibilityLiveRegion="polite"
     >
       <View style={styles.avatar}>
-        <MaterialCommunityIcons
-          name="school-outline"
-          size={16}
-          color={theme.colors.onPrimaryContainer}
-        />
+        <Icon name="school-outline" size={16} color={theme.colors.onPrimaryContainer} />
       </View>
       <View style={styles.bubble}>
         <View style={styles.dots}>

@@ -1,10 +1,10 @@
 import { localizeError } from "@/api/errors";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
 
 interface DeleteConversationDialogProps {
@@ -39,11 +39,7 @@ export function DeleteConversationDialog({
         />
         <View style={styles.dialog} accessibilityViewIsModal>
           <View style={styles.icon}>
-            <MaterialCommunityIcons
-              name="trash-can-outline"
-              size={22}
-              color={theme.colors.onErrorContainer}
-            />
+            <Icon name="trash-can-outline" size={22} color={theme.colors.onErrorContainer} />
           </View>
           <Text accessibilityRole="header" style={styles.title}>
             {i18n.t("chat.deleteTitle")}
@@ -51,11 +47,7 @@ export function DeleteConversationDialog({
           <Text style={styles.message}>{i18n.t("chat.deleteConfirm")}</Text>
           {error ? (
             <View style={styles.error} accessibilityRole="alert">
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={16}
-                color={theme.colors.onErrorContainer}
-              />
+              <Icon name="alert-circle-outline" size={16} color={theme.colors.onErrorContainer} />
               <Text style={styles.errorText}>{localizeError(error)}</Text>
             </View>
           ) : null}

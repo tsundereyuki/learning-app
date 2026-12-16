@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { Button } from "./Buttons";
-import { Icon, type IconName } from "./Icon";
+import type { IconName } from "./Icon";
 import { TextField } from "./TextField";
 import { useKeyboardHeight } from "./useKeyboardHeight";
 
@@ -26,7 +26,7 @@ interface ConfirmDialogProps {
   confirmTextPrompt?: string;
   /** Shows a spinner on the confirm button and blocks both actions. */
   loading?: boolean;
-  /** Icon shown above the title. Defaults to a warning icon for destructive dialogs. */
+  /** Kept for API compatibility; the shadcn alert dialog shows no icon. */
   icon?: IconName;
   onConfirm: () => void;
   onCancel: () => void;
@@ -43,7 +43,6 @@ export function ConfirmDialog({
   requiredConfirmText,
   confirmTextPrompt,
   loading = false,
-  icon,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -59,7 +58,6 @@ export function ConfirmDialog({
 
   // Trim so a stray trailing space from the keyboard does not block the action.
   const canConfirm = !requiredConfirmText || typedText.trim() === requiredConfirmText;
-  const headerIcon = icon ?? (isDestructive ? "alert-outline" : undefined);
 
   const cancel = () => {
     if (!loading) onCancel();
@@ -89,28 +87,16 @@ export function ConfirmDialog({
         <View
           accessibilityViewIsModal
           accessibilityRole="alert"
-          style={[styles.dialog, { backgroundColor: colors.surface }, elevationStyle("lg", theme)]}
+          style={[
+            styles.dialog,
+            { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
+            elevationStyle("lg", theme),
+          ]}
         >
-          {headerIcon ? (
-            <View
-              style={[
-                styles.iconCircle,
-                {
-                  backgroundColor: isDestructive ? colors.errorContainer : colors.primaryContainer,
-                },
-              ]}
-            >
-              <Icon
-                name={headerIcon}
-                size="lg"
-                color={isDestructive ? colors.error : colors.primary}
-              />
-            </View>
-          ) : null}
-          <Text variant="title" accessibilityRole="header">
+          <Text variant="subtitle" accessibilityRole="header">
             {title}
           </Text>
-          <Text variant="body" tone="muted">
+          <Text variant="bodySmall" tone="muted">
             {message}
           </Text>
 
@@ -129,7 +115,7 @@ export function ConfirmDialog({
 
           <View style={styles.actions}>
             <Button
-              variant="ghost"
+              variant="secondary"
               label={cancelLabel ?? t("common.cancel")}
               onPress={cancel}
               disabled={loading}
@@ -162,16 +148,10 @@ const styles = StyleSheet.create({
   dialog: {
     width: "100%",
     maxWidth: 400,
-    borderRadius: tokens.radii.xl,
+    borderRadius: tokens.radii.lg,
+    borderWidth: 1,
     padding: tokens.spacing["2xl"],
-    gap: tokens.spacing.md,
-  },
-  iconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: tokens.radii.full,
-    alignItems: "center",
-    justifyContent: "center",
+    gap: tokens.spacing.sm,
   },
   actions: {
     flexDirection: "row",
@@ -179,5 +159,5 @@ const styles = StyleSheet.create({
     gap: tokens.spacing.sm,
     marginTop: tokens.spacing.sm,
   },
-  action: { minWidth: 96 },
+  action: { minWidth: 88 },
 });

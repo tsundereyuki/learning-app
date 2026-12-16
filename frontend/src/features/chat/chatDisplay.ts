@@ -1,11 +1,11 @@
 import type { Conversation, Grounding, SourceKind } from "@/api/types";
+import type { IconName } from "@/components/ui/Icon";
 import i18n from "@/i18n";
 import { formatDate } from "@/lib/format";
 import type { AppTheme } from "@/theme/useAppTheme";
-import type { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 
-export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+export type { IconName };
 
 /** Longest message the backend accepts. */
 export const MAX_MESSAGE_CHARS = 4000;

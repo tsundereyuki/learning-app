@@ -6,11 +6,11 @@ import { IconButton, PrimaryButton, SecondaryButton } from "@/components/ui/Butt
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Icon } from "@/components/ui/Icon";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -78,7 +78,7 @@ export default function MaterialScreen() {
     <>
       <IconButton
         icon={
-          <MaterialCommunityIcons
+          <Icon
             name={material.isSaved ? "bookmark" : "bookmark-outline"}
             size={22}
             color={material.isSaved ? theme.colors.primary : theme.colors.onSurface}
@@ -92,9 +92,7 @@ export default function MaterialScreen() {
         testID="material-save-toggle"
       />
       <IconButton
-        icon={
-          <MaterialCommunityIcons name="trash-can-outline" size={22} color={theme.colors.error} />
-        }
+        icon={<Icon name="trash-can-outline" size={22} color={theme.colors.error} />}
         onPress={() => setConfirmDelete(true)}
         disabled={state.deleting}
         accessibilityLabel={i18n.t("material.deleteTitle")}
@@ -207,7 +205,7 @@ function MaterialActions({
       <View style={styles.footer}>
         <PrimaryButton
           label={i18n.t("material.startStudy")}
-          icon={<MaterialCommunityIcons name="play" size={20} color={colors.onPrimary} />}
+          icon={<Icon name="play" size={20} color={colors.onPrimary} />}
           onPress={() => router.push(`/study/flashcards/${material.id}`)}
           testID="material-start-study"
         />
@@ -220,7 +218,7 @@ function MaterialActions({
       <View style={styles.footer}>
         <PrimaryButton
           label={i18n.t("material.startQuiz")}
-          icon={<MaterialCommunityIcons name="play" size={20} color={colors.onPrimary} />}
+          icon={<Icon name="play" size={20} color={colors.onPrimary} />}
           onPress={() => router.push(`/study/quiz/${material.id}`)}
           testID="material-start-quiz"
         />
@@ -235,16 +233,14 @@ function MaterialActions({
         <SecondaryButton
           label={i18n.t("material.makeFlashcards")}
           accessibilityLabel={i18n.t("material.generateFlashcardsFromThis")}
-          icon={<MaterialCommunityIcons name="cards-outline" size={18} color={colors.primary} />}
+          icon={<Icon name="cards-outline" size={18} color={colors.primary} />}
           onPress={() => router.push(`/source/${sourceId}/generate?type=flashcards`)}
           style={styles.footerButton}
         />
         <SecondaryButton
           label={i18n.t("material.makeQuiz")}
           accessibilityLabel={i18n.t("material.generateQuizFromThis")}
-          icon={
-            <MaterialCommunityIcons name="help-circle-outline" size={18} color={colors.primary} />
-          }
+          icon={<Icon name="help-circle-outline" size={18} color={colors.primary} />}
           onPress={() => router.push(`/source/${sourceId}/generate?type=quiz`)}
           style={styles.footerButton}
         />

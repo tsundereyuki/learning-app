@@ -1,11 +1,11 @@
 import type { HomeResponse } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import type { IconName } from "@/features/library/itemIcons";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 
 function StatTile({ icon, value, label }: { icon: IconName; value: number; label: string }) {
@@ -13,7 +13,7 @@ function StatTile({ icon, value, label }: { icon: IconName; value: number; label
   const styles = useThemedStyles(createStyles, theme);
   return (
     <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value}`}>
-      <MaterialCommunityIcons name={icon} size={tokens.iconSize.md} color={theme.colors.primary} />
+      <Icon name={icon} size={tokens.iconSize.md} color={theme.colors.primary} />
       <Text variant="title" style={styles.value}>
         {String(value)}
       </Text>

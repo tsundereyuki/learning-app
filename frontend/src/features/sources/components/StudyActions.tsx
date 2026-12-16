@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { type Href, router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { IconName } from "../sourceDisplay";
@@ -66,7 +66,7 @@ export function StudyActions({ sourceId }: { sourceId: string }) {
             style={({ pressed }) => [styles.tile, pressed && styles.tilePressed]}
           >
             <View style={styles.iconTile}>
-              <MaterialCommunityIcons
+              <Icon
                 name={action.icon}
                 size={tokens.iconSize.md}
                 color={theme.colors.onPrimaryContainer}

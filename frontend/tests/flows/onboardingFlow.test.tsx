@@ -1,7 +1,7 @@
 import { useAuth } from "@/auth/AuthProvider";
 import { ONBOARDING_COMPLETE_KEY, UI_LANGUAGE_KEY } from "@/features/onboarding/storage";
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 /**
  * Onboarding flow (contract Section 8 + 9.1 + Section 13 "screen-level flows").
@@ -13,7 +13,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
-import { PaperProvider } from "react-native-paper";
 
 // Rendering screens with icon fonts and i18n is slow on a cold, busy runner.
 jest.setTimeout(30000);
@@ -67,7 +66,7 @@ const guestUser = {
 };
 
 function withProviders(node: React.ReactElement) {
-  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
+  return <AppThemeProvider theme={lightTheme}>{node}</AppThemeProvider>;
 }
 
 describe("onboarding flow", () => {

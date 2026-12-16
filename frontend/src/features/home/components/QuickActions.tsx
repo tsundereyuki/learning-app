@@ -1,10 +1,10 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import type { IconName } from "@/features/library/itemIcons";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -41,7 +41,7 @@ function ActionCard({
       ]}
     >
       <View style={[styles.iconWrap, primary ? styles.iconPrimary : styles.iconSecondary]}>
-        <MaterialCommunityIcons
+        <Icon
           name={icon}
           size={tokens.iconSize.lg}
           color={primary ? theme.colors.onPrimary : theme.colors.primary}

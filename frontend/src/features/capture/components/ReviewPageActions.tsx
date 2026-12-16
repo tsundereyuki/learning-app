@@ -1,9 +1,9 @@
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -55,7 +55,7 @@ function ActionButton({
   disabled,
   danger,
 }: {
-  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+  icon: IconName;
   label: string;
   onPress: () => void;
   disabled: boolean;
@@ -77,7 +77,7 @@ function ActionButton({
         disabled && themed.disabled,
       ]}
     >
-      <MaterialCommunityIcons name={icon} size={tokens.iconSize.md} color={color} />
+      <Icon name={icon} size={tokens.iconSize.md} color={color} />
       <Text style={[themed.label, { color }]} numberOfLines={1}>
         {label}
       </Text>

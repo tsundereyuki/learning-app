@@ -1,8 +1,8 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { IconName } from "../sourceDisplay";
 
@@ -40,21 +40,13 @@ export function ImportOptionCard({
       ]}
     >
       <View style={styles.iconTile}>
-        <MaterialCommunityIcons
-          name={icon}
-          size={tokens.iconSize.lg}
-          color={theme.colors.onPrimaryContainer}
-        />
+        <Icon name={icon} size={tokens.iconSize.lg} color={theme.colors.onPrimaryContainer} />
       </View>
       <View style={styles.body}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.description}>{description}</Text>
       </View>
-      <MaterialCommunityIcons
-        name="chevron-right"
-        size={tokens.iconSize.lg}
-        color={theme.colors.outline}
-      />
+      <Icon name="chevron-right" size={tokens.iconSize.lg} color={theme.colors.outline} />
     </Pressable>
   );
 }

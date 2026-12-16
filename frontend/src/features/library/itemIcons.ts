@@ -1,10 +1,9 @@
 import type { JobType, MaterialType, SourceKind } from "@/api/types";
-import type { MaterialCommunityIcons } from "@expo/vector-icons";
+import type { IconName } from "@/components/ui/Icon";
 import type { ComponentProps } from "react";
 import type { IconTileTone } from "./components/ListPrimitives";
 
-/** A MaterialCommunityIcons glyph name. */
-export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+export type { IconName };
 
 const SOURCE_KIND_ICONS: Record<SourceKind, IconName> = {
   images: "image-multiple-outline",

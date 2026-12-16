@@ -4,17 +4,17 @@ import { useAppTheme } from "@/theme/useAppTheme";
 import { Children, type ComponentProps, type ComponentRef, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Platform,
   Text as NativeText,
   TextInput as NativeTextInput,
   type TextProps as NativeTextProps,
+  Platform,
   StyleSheet,
   type TextStyle,
 } from "react-native";
 
 /**
  * Android adds extra top/bottom font padding by default, which pushes custom
- * fonts (especially Noto Sans Thai) off-center inside buttons, chips and tabs.
+ * fonts (especially Kanit) off-center inside buttons, chips and tabs.
  */
 const androidMetrics: TextStyle =
   Platform.OS === "android" ? { includeFontPadding: false, textAlignVertical: "center" } : {};
@@ -41,20 +41,20 @@ export interface TextProps extends NativeTextProps {
 }
 
 /**
- * Pick the font family for a piece of text: Noto Sans Thai for Thai script,
+ * Pick the font family for a piece of text: Kanit for Thai script,
  * JetBrains Mono for purely numeric content (scores, timers, percentages) and
- * Plus Jakarta Sans for everything else. React Native cannot synthesize
+ * Poppins for everything else. React Native cannot synthesize
  * weights for custom fonts, so the weight is folded into the family name.
  */
 function fontStyle(text: string, style: TextStyle | null | undefined, language: string): TextStyle {
   if (style?.fontFamily) return androidMetrics;
   const family = /[฀-๿]/.test(text)
-    ? "NotoSansThai"
+    ? "Kanit"
     : /^\s*[\d.,:%+−/()\s-]+\s*$/.test(text)
       ? "JetBrainsMono"
       : text.trim() || !language.startsWith("th")
-        ? "PlusJakartaSans"
-        : "NotoSansThai";
+        ? "Poppins"
+        : "Kanit";
   const weight = style?.fontWeight;
   const face =
     weight === "bold" || Number(weight) >= 700

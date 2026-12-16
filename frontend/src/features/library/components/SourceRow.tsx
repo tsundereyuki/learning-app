@@ -1,8 +1,8 @@
 import type { Source } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { sourceKindIconName } from "../itemIcons";
 import { sourceMetaLine } from "../itemMeta";
@@ -53,7 +53,7 @@ export function SourceRow({ source, onPress, onDelete, showSize = false }: Sourc
           testID={`source-delete-${source.id}`}
         />
       ) : (
-        <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.outline} />
+        <Icon name="chevron-right" size={20} color={theme.colors.outline} />
       )}
     </RowCard>
   );

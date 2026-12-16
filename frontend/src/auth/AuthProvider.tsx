@@ -29,10 +29,31 @@ interface AuthContextType {
   restoreError: unknown;
   retryRestore: () => void;
   signInClerk: () => Promise<User>;
+  /** Development only: enter the app as a fake local user, without Clerk. */
+  bypassSignIn: () => void;
+  /** True while the development bypass account is active. */
+  isBypassed: boolean;
   signOut: () => Promise<void>;
   acceptConsent: (version: string) => Promise<User>;
   updateUserPreferences: (prefs: Partial<Preferences>) => Promise<void>;
 }
+
+/**
+ * The sign-in bypass exists only in development (Expo Go, dev clients), never
+ * in a release APK. It fakes a local account so screens can be reached without
+ * Clerk; API calls still go out without a token and the backend answers 401.
+ */
+export const SIGN_IN_BYPASS_AVAILABLE = __DEV__;
+
+const BYPASS_USER: User = {
+  id: "00000000-0000-0000-0000-000000000000",
+  email: "dev@localhost",
+  displayName: "Dev (bypass)",
+  isGuest: false,
+  preferences: { uiLanguage: "th", contentLanguage: "auto", level: "general", theme: "system" },
+  consent: { aiProcessing: true, version: "dev", acceptedAt: null },
+  createdAt: new Date(0).toISOString(),
+};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -56,6 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [restoreError, setRestoreError] = useState<unknown>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [isBypassed, setIsBypassed] = useState(false);
 
   const clerk = useClerk();
   const queryClient = useQueryClient();
@@ -98,7 +120,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [clerk.loaded, sessionId, queryClient, restoreAttempt]);
 
-  useEffect(() => setOnUnauthenticated(() => setUser(null)), []);
+  // A bypassed account has no token, so every API call is a 401: keep it signed in.
+  useEffect(
+    () => setOnUnauthenticated(() => (isBypassed ? undefined : setUser(null))),
+    [isBypassed],
+  );
+
+  const bypassSignIn = useCallback(() => {
+    if (!SIGN_IN_BYPASS_AVAILABLE) return;
+    setIsBypassed(true);
+    setRestoreError(null);
+    setUser(BYPASS_USER);
+  }, []);
 
   const retryRestore = useCallback(() => setRestoreAttempt((attempt) => attempt + 1), []);
 
@@ -122,6 +155,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       queryClient.clear();
       setUser(null);
       setRestoreError(null);
+      setIsBypassed(false);
     }
   }, [clerk, queryClient]);
 
@@ -138,6 +172,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateUserPreferences = useCallback(
     async (prefs: Partial<Preferences>) => {
       if (!user) return;
+      if (isBypassed) {
+        setUser((prev) =>
+          prev ? { ...prev, preferences: { ...prev.preferences, ...prefs } } : null,
+        );
+        return;
+      }
       const previousUser = user;
       setUser((prev) =>
         prev ? { ...prev, preferences: { ...prev.preferences, ...prefs } } : null,
@@ -152,7 +192,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
     },
-    [clerk, sessionId, user],
+    [clerk, sessionId, user, isBypassed],
   );
 
   const value = useMemo<AuthContextType>(
@@ -165,6 +205,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       restoreError,
       retryRestore,
       signInClerk,
+      bypassSignIn,
+      isBypassed,
       signOut,
       acceptConsent,
       updateUserPreferences,
@@ -175,6 +217,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       restoreError,
       retryRestore,
       signInClerk,
+      bypassSignIn,
+      isBypassed,
       signOut,
       acceptConsent,
       updateUserPreferences,

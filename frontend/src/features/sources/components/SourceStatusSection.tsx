@@ -1,13 +1,13 @@
 import { localizeErrorBody } from "@/api/errors";
 import type { ExtractionWarning, Job, Source } from "@/api/types";
 import { PrimaryButton } from "@/components/ui/Buttons";
+import { Icon } from "@/components/ui/Icon";
 import { ProgressSteps } from "@/components/ui/ProgressSteps";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { type IconName, extractionQualityColors } from "../sourceDisplay";
 import { Notice } from "./Notice";
@@ -118,7 +118,7 @@ export function ExtractionSection({ source }: { source: Source }) {
         <View style={styles.warnings}>
           {warnings.map((warning, index) => (
             <View key={`${warning.code}-${warning.page ?? "all"}-${index}`} style={styles.warning}>
-              <MaterialCommunityIcons
+              <Icon
                 name="alert-outline"
                 size={tokens.iconSize.sm}
                 color={theme.colors.warning}
@@ -149,11 +149,7 @@ function Stat({
   const styles = useThemedStyles(createStyles, theme);
   return (
     <View style={styles.stat}>
-      <MaterialCommunityIcons
-        name={icon}
-        size={tokens.iconSize.md}
-        color={theme.colors.onSurfaceVariant}
-      />
+      <Icon name={icon} size={tokens.iconSize.md} color={theme.colors.onSurfaceVariant} />
       <View style={styles.statBody}>
         <Text style={styles.statValue}>{value}</Text>
         <Text style={styles.statLabel}>{label}</Text>

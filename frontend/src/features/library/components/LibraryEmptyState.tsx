@@ -1,7 +1,7 @@
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Icon } from "@/components/ui/Icon";
 import i18n from "@/i18n";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import type { IconName } from "../itemIcons";
 import type { LibraryTab } from "../useLibrary";
@@ -37,9 +37,7 @@ export function LibraryEmptyState({ tab, filtered, onClearFilters }: LibraryEmpt
   if (filtered) {
     return (
       <EmptyState
-        icon={
-          <MaterialCommunityIcons name="magnify-close" size={40} color={theme.colors.outline} />
-        }
+        icon={<Icon name="magnify-close" size={40} color={theme.colors.outline} />}
         title={i18n.t("library.noResultsTitle")}
         description={i18n.t("library.noResultsDesc")}
         actionLabel={i18n.t("library.clearSearch")}

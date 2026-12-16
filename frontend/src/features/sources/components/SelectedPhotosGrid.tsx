@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -55,7 +55,7 @@ export function SelectedPhotosGrid({
                 hitSlop={tokens.spacing.xs}
                 style={styles.remove}
               >
-                <MaterialCommunityIcons name="close" size={14} color="#FFFFFF" />
+                <Icon name="close" size={14} color="#FFFFFF" />
               </Pressable>
             )}
           </View>
@@ -67,11 +67,7 @@ export function SelectedPhotosGrid({
             onPress={onAdd}
             style={({ pressed }) => [styles.tile, styles.addTile, pressed && styles.addPressed]}
           >
-            <MaterialCommunityIcons
-              name="plus"
-              size={tokens.iconSize.lg}
-              color={theme.colors.primary}
-            />
+            <Icon name="plus" size={tokens.iconSize.lg} color={theme.colors.primary} />
           </Pressable>
         ) : null}
       </View>

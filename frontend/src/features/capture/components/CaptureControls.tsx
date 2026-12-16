@@ -1,8 +1,8 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { ChromeButton } from "./ChromeButton";
 import { cameraChrome } from "./cameraChrome";
@@ -72,11 +72,7 @@ export function CaptureControls({
               <Text style={[styles.countText, { color: colors.primary }]}>{photoCount}</Text>
             </View>
           ) : (
-            <MaterialCommunityIcons
-              name="chevron-right"
-              size={tokens.iconSize.md}
-              color={cameraChrome.muted}
-            />
+            <Icon name="chevron-right" size={tokens.iconSize.md} color={cameraChrome.muted} />
           )}
         </Pressable>
       </View>

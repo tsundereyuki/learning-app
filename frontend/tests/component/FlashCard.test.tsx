@@ -2,7 +2,7 @@ import type { FlashcardItem } from "@/api/types";
 import { FlashCard } from "@/components/ui/FlashCard";
 import { RatingButtons, ratingLabel } from "@/components/ui/RatingButtons";
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Flashcard component tests (contract Section 9.6 / 13):
  *  - the card shows the question and flips to the answer
@@ -11,14 +11,13 @@ import { lightPaperTheme } from "@/theme/paperTheme";
  */
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type React from "react";
-import { PaperProvider } from "react-native-paper";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
 }));
 
 function withTheme(node: React.ReactElement) {
-  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
+  return <AppThemeProvider theme={lightTheme}>{node}</AppThemeProvider>;
 }
 
 const card: FlashcardItem = {

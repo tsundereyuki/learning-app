@@ -1,8 +1,7 @@
 import i18n from "@/i18n";
-import { darkPaperTheme, lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, darkTheme, lightTheme } from "@/theme/appTheme";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 
 const mockPush = jest.fn();
 const mockGetHome = jest.fn();
@@ -38,13 +37,13 @@ describe("home job links", () => {
       recentMaterials: [],
     });
   });
-  it.each([lightPaperTheme, darkPaperTheme])(
+  it.each([lightTheme, darkTheme])(
     "opens the active source with the theme applied (dark=$dark)",
     async (theme) => {
       await render(
-        <PaperProvider theme={theme}>
+        <AppThemeProvider theme={theme}>
           <HomeScreen />
-        </PaperProvider>,
+        </AppThemeProvider>,
       );
       await waitFor(() => expect(screen.getByText("45%")).toBeTruthy());
       await fireEvent.press(screen.getByText(i18n.t("enums.jobTypes.source_processing")));
@@ -61,9 +60,9 @@ describe("home job links", () => {
       recentMaterials: [],
     });
     await render(
-      <PaperProvider theme={lightPaperTheme}>
+      <AppThemeProvider theme={lightTheme}>
         <HomeScreen />
-      </PaperProvider>,
+      </AppThemeProvider>,
     );
     await waitFor(() => expect(screen.getByText(i18n.t("home.emptyTitle"))).toBeTruthy());
     await fireEvent.press(screen.getByTestId("home-scan"));
@@ -73,9 +72,9 @@ describe("home job links", () => {
   it("shows an error with retry when the dashboard fails to load", async () => {
     mockGetHome.mockRejectedValueOnce(new Error("offline"));
     await render(
-      <PaperProvider theme={lightPaperTheme}>
+      <AppThemeProvider theme={lightTheme}>
         <HomeScreen />
-      </PaperProvider>,
+      </AppThemeProvider>,
     );
     await waitFor(() => expect(screen.getByText(i18n.t("common.retry"))).toBeTruthy());
     await fireEvent.press(screen.getByText(i18n.t("common.retry")));

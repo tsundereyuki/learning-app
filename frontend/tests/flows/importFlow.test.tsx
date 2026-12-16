@@ -1,10 +1,9 @@
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import type React from "react";
 import { Keyboard } from "react-native";
-import { PaperProvider } from "react-native-paper";
 
 const mockCreateSource = jest.fn();
 const mockPickDocument = jest.fn();
@@ -43,7 +42,7 @@ function renderWithProviders(ui: React.ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <PaperProvider theme={lightPaperTheme}>{ui}</PaperProvider>
+      <AppThemeProvider theme={lightTheme}>{ui}</AppThemeProvider>
     </QueryClientProvider>,
   );
 }

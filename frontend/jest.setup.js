@@ -133,3 +133,6 @@ console.error = (...args) => {
   if (args[0]?.includes?.("Warning:")) return;
   originalError.apply(console, args);
 };
+
+// Provides safe-area insets without a SafeAreaProvider (screens rendered alone in tests).
+jest.mock("react-native-safe-area-context", () => require("react-native-safe-area-context/jest/mock").default);

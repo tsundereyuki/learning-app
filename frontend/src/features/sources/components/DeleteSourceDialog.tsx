@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from "react-native";
 
@@ -44,11 +44,7 @@ export function DeleteSourceDialog({
         />
         <View style={styles.dialog} accessibilityViewIsModal>
           <View style={styles.iconCircle}>
-            <MaterialCommunityIcons
-              name="trash-can-outline"
-              size={tokens.iconSize.lg}
-              color={theme.colors.error}
-            />
+            <Icon name="trash-can-outline" size={tokens.iconSize.lg} color={theme.colors.error} />
           </View>
           <Text style={styles.title} accessibilityRole="header">
             {i18n.t("source.deleteConfirmTitle")}
@@ -65,7 +61,7 @@ export function DeleteSourceDialog({
           >
             <View style={[styles.checkbox, keepMaterials && styles.checkboxChecked]}>
               {keepMaterials ? (
-                <MaterialCommunityIcons name="check" size={16} color={theme.colors.onPrimary} />
+                <Icon name="check" size={16} color={theme.colors.onPrimary} />
               ) : null}
             </View>
             <Text style={styles.checkboxLabel}>{i18n.t("source.keepMaterials")}</Text>

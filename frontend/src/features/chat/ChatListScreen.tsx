@@ -3,13 +3,13 @@ import type { Conversation } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { listPerformance } from "@/lib/listPerformance";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import {
@@ -120,11 +120,7 @@ export default function ChatScreen() {
         ListHeaderComponent={
           error ? (
             <View style={styles.inlineError} accessibilityRole="alert">
-              <MaterialCommunityIcons
-                name="cloud-alert-outline"
-                size={16}
-                color={theme.colors.onErrorContainer}
-              />
+              <Icon name="cloud-alert-outline" size={16} color={theme.colors.onErrorContainer} />
               <Text style={styles.inlineErrorText}>{i18n.t("chat.refreshFailed")}</Text>
             </View>
           ) : undefined
@@ -134,7 +130,7 @@ export default function ChatScreen() {
             style={styles.empty}
             icon={
               <View style={styles.emptyIcon}>
-                <MaterialCommunityIcons
+                <Icon
                   name="message-text-outline"
                   size={28}
                   color={theme.colors.onPrimaryContainer}
@@ -166,11 +162,7 @@ export default function ChatScreen() {
           onPress={openSheet}
           style={({ pressed }) => [styles.newButton, pressed && styles.newButtonPressed]}
         >
-          <MaterialCommunityIcons
-            name="square-edit-outline"
-            size={22}
-            color={theme.colors.onPrimary}
-          />
+          <Icon name="square-edit-outline" size={22} color={theme.colors.onPrimary} />
         </Pressable>
       </View>
 

@@ -1,11 +1,11 @@
 import type { StudySessionAnswer } from "@/api/endpoints/study";
 import type { FlashcardItem, QuizQuestion } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { StyleSheet, View } from "react-native";
 import { ratingColor, verdictColor } from "../studyDisplay";
 
@@ -37,7 +37,7 @@ export function AnswerReviewItem({ index, answer, question, card }: AnswerReview
         <Text style={styles.index}>{index + 1}</Text>
         {answer.verdict ? (
           <View style={styles.badge}>
-            <MaterialCommunityIcons
+            <Icon
               name={VERDICT_ICONS[answer.verdict]}
               size={16}
               color={verdictColor(answer.verdict, theme)}

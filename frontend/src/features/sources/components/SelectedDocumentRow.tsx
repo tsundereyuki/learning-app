@@ -1,10 +1,10 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { formatBytes } from "@/lib/format";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { SelectedDocument } from "../hooks/useImportSelection";
 import { SourceKindIcon } from "./SourceKindIcon";
@@ -43,11 +43,7 @@ export function SelectedDocumentRow({ document, onRemove, disabled }: SelectedDo
           hitSlop={tokens.spacing.sm}
           style={({ pressed }) => [styles.remove, pressed && styles.removePressed]}
         >
-          <MaterialCommunityIcons
-            name="close"
-            size={tokens.iconSize.md}
-            color={theme.colors.onSurfaceVariant}
-          />
+          <Icon name="close" size={tokens.iconSize.md} color={theme.colors.onSurfaceVariant} />
         </Pressable>
       )}
     </View>

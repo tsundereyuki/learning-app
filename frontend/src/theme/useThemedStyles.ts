@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { AppTheme } from "./paperTheme";
+import type { AppTheme } from "./appTheme";
 
 /** Rebuild styles when the theme changes, rather than on every screen render. */
 export function useThemedStyles<T>(factory: (theme: AppTheme) => T, theme: AppTheme): T {

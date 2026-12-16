@@ -1,7 +1,7 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { type ComponentRef, useEffect, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -48,7 +48,7 @@ export function CaptureThumbnailStrip({ photos, onRemove }: CaptureThumbnailStri
             hitSlop={tokens.spacing.sm}
             style={styles.remove}
           >
-            <MaterialCommunityIcons name="close" size={12} color={cameraChrome.foreground} />
+            <Icon name="close" size={12} color={cameraChrome.foreground} />
           </Pressable>
         </View>
       ))}

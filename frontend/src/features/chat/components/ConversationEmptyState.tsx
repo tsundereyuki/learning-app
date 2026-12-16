@@ -1,9 +1,9 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import type { IconName } from "../chatDisplay";
 
@@ -30,11 +30,7 @@ export function ConversationEmptyState({ hasSource, onPickStarter }: Conversatio
       keyboardDismissMode="on-drag"
     >
       <View style={styles.badge}>
-        <MaterialCommunityIcons
-          name="school-outline"
-          size={28}
-          color={theme.colors.onPrimaryContainer}
-        />
+        <Icon name="school-outline" size={28} color={theme.colors.onPrimaryContainer} />
       </View>
       <Text accessibilityRole="header" style={styles.title}>
         {i18n.t("chat.emptyConversation")}
@@ -52,7 +48,7 @@ export function ConversationEmptyState({ hasSource, onPickStarter }: Conversatio
               onPress={() => onPickStarter(prompt)}
               style={({ pressed }) => [styles.starter, pressed && styles.starterPressed]}
             >
-              <MaterialCommunityIcons name={starter.icon} size={20} color={theme.colors.primary} />
+              <Icon name={starter.icon} size={20} color={theme.colors.primary} />
               <Text style={styles.starterText}>{prompt}</Text>
             </Pressable>
           );

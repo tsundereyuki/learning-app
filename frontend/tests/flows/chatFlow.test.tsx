@@ -1,6 +1,6 @@
 import i18n from "@/i18n";
 import { generateUuid } from "@/lib/uuid";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Chat flow (contract Section 9.10 + Section 13 "screen-level flows").
  *
@@ -13,7 +13,6 @@ import { lightPaperTheme } from "@/theme/paperTheme";
 import { act, fireEvent, render, screen, userEvent, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { Keyboard } from "react-native";
-import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 const mockGetConversation = jest.fn();
@@ -106,9 +105,9 @@ function renderScreen() {
         insets: { top: 44, bottom: 34, left: 0, right: 0 },
       }}
     >
-      <PaperProvider theme={lightPaperTheme}>
+      <AppThemeProvider theme={lightTheme}>
         <ChatConversationScreen />
-      </PaperProvider>
+      </AppThemeProvider>
     </SafeAreaProvider>,
   );
 }

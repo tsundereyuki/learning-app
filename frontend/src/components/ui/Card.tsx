@@ -1,12 +1,12 @@
-import { elevationStyle } from "@/theme/elevation";
-import { type ElevationLevel, type Spacing, tokens } from "@/theme/tokens";
-import { useAppTheme } from "@/theme/useAppTheme";
+import { Card as RnrCard } from "@/components/reusables/ui/card";
+import { cn } from "@/components/reusables/utils";
+import { type Spacing, tokens } from "@/theme/tokens";
 import type React from "react";
-import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { Pressable, type StyleProp, type ViewStyle } from "react-native";
 
 export interface CardProps {
   children?: React.ReactNode;
-  /** `outlined` (default) has a hairline border, `elevated` a soft shadow, `filled` a tinted fill. */
+  /** `outlined` (default) is the shadcn card, `elevated` adds a shadow, `filled` a muted fill. */
   variant?: "outlined" | "elevated" | "filled";
   /** Inner padding from the spacing scale. Defaults to `lg` (16). */
   padding?: Spacing;
@@ -19,7 +19,13 @@ export interface CardProps {
   testID?: string;
 }
 
-/** A container for a group of related content. */
+const VARIANT_CLASS: Record<NonNullable<CardProps["variant"]>, string> = {
+  outlined: "",
+  elevated: "shadow-md shadow-black/10",
+  filled: "bg-muted border-transparent shadow-none",
+};
+
+/** A container for a group of related content, built on the Reusables `Card`. */
 export function Card({
   children,
   variant = "outlined",
@@ -31,22 +37,16 @@ export function Card({
   style,
   testID,
 }: CardProps) {
-  const theme = useAppTheme();
-  const { colors } = theme;
-  const level: ElevationLevel = variant === "elevated" ? "md" : "none";
-  const surface: ViewStyle = {
-    padding: tokens.spacing[padding],
-    backgroundColor: variant === "filled" ? colors.surfaceVariant : colors.surface,
-    borderColor: variant === "outlined" ? colors.outlineVariant : "transparent",
-    borderWidth: variant === "outlined" ? StyleSheet.hairlineWidth * 2 : 0,
-    ...elevationStyle(level, theme),
-  };
+  // Reusables cards lay out children with a 24pt gap and vertical padding;
+  // NoteSpark cards control their own spacing, so reset both.
+  const className = cn("gap-0 py-0", VARIANT_CLASS[variant]);
+  const inner = { padding: tokens.spacing[padding] };
 
   if (!onPress) {
     return (
-      <View testID={testID} style={[styles.base, surface, style]}>
+      <RnrCard testID={testID} className={className} style={[inner, style]}>
         {children}
-      </View>
+      </RnrCard>
     );
   }
 
@@ -59,14 +59,11 @@ export function Card({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.base, surface, pressed && styles.pressed, style]}
+      className="active:opacity-70"
     >
-      {children}
+      <RnrCard className={className} style={[inner, style]}>
+        {children}
+      </RnrCard>
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  base: { borderRadius: tokens.radii.lg },
-  pressed: { opacity: 0.85 },
-});

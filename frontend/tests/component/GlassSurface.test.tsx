@@ -1,4 +1,4 @@
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * GlassSurface fallback tests (contract Section 13):
  *  - the variant selection follows the three level fallback order
@@ -9,7 +9,6 @@ import { lightPaperTheme } from "@/theme/paperTheme";
 import { render, screen } from "@testing-library/react-native";
 import type React from "react";
 import { AccessibilityInfo, Text } from "react-native";
-import { PaperProvider } from "react-native-paper";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
@@ -26,7 +25,7 @@ jest.mock("@/components/ui/glassEffect", () => {
 });
 
 function withTheme(node: React.ReactElement) {
-  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
+  return <AppThemeProvider theme={lightTheme}>{node}</AppThemeProvider>;
 }
 
 function setLiquidGlass(available: boolean) {

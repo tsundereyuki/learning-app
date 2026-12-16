@@ -1,10 +1,9 @@
 import { scorePercent } from "@/features/history/components/SessionRow";
 import { selectVisibleJobs } from "@/features/history/useHistory";
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 
 const mockPush = jest.fn();
 const mockGetSessions = jest.fn();
@@ -61,9 +60,9 @@ const session = {
 
 function renderScreen() {
   return render(
-    <PaperProvider theme={lightPaperTheme}>
+    <AppThemeProvider theme={lightTheme}>
       <HistoryScreen />
-    </PaperProvider>,
+    </AppThemeProvider>,
   );
 }
 

@@ -32,7 +32,8 @@ export function TextField({
 }: TextFieldProps) {
   const { colors } = useAppTheme();
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.error : focused ? colors.primary : colors.outlineVariant;
+  // shadcn input: hairline `input` border, `ring` color on focus.
+  const borderColor = error ? colors.error : focused ? colors.outline : colors.outlineVariant;
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -46,8 +47,9 @@ export function TextField({
           styles.field,
           {
             borderColor,
-            borderWidth: focused || error ? 1.5 : 1,
-            backgroundColor: editable ? colors.surface : colors.surfaceVariant,
+            borderWidth: 1,
+            backgroundColor: colors.surface,
+            opacity: editable ? 1 : 0.6,
           },
         ]}
       >

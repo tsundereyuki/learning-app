@@ -1,7 +1,7 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ReactNode } from "react";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
 import type { IconName } from "../sourceDisplay";
@@ -44,12 +44,7 @@ export function Notice({ tone = "info", title, message, children, style }: Notic
       accessibilityRole={tone === "error" ? "alert" : undefined}
       style={[styles.container, { backgroundColor: colors.bg }, style]}
     >
-      <MaterialCommunityIcons
-        name={ICONS[tone]}
-        size={tokens.iconSize.md}
-        color={colors.icon}
-        style={styles.icon}
-      />
+      <Icon name={ICONS[tone]} size={tokens.iconSize.md} color={colors.icon} style={styles.icon} />
       <View style={styles.body}>
         {title ? <Text style={[styles.title, { color: colors.fg }]}>{title}</Text> : null}
         <Text style={[styles.message, { color: colors.fg }]}>{message}</Text>

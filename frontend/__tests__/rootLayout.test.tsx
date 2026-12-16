@@ -18,7 +18,10 @@ jest.mock("expo-router", () => {
   const { View } = require("react-native");
   const Screen = () => null;
   return {
-    Stack: Object.assign(({ children }: any) => <View>{children}</View>, { Screen }),
+    Stack: Object.assign(({ children }: any) => <View>{children}</View>, {
+      Screen,
+      Protected: ({ children }: any) => <>{children}</>,
+    }),
     Tabs: Object.assign(({ children }: any) => <View>{children}</View>, { Screen }),
     ThemeProvider: ({ children }: any) => <View>{children}</View>,
     DarkTheme: { colors: {}, dark: true },

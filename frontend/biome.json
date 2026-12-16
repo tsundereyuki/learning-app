@@ -7,7 +7,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "ignore": ["node_modules/**", ".expo/**", "dist/**"]
+    "ignore": ["node_modules/**", ".expo/**", "dist/**", "src/components/reusables/**", "uniwind-types.d.ts"]
   },
   "formatter": {
     "enabled": true,

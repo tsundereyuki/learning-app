@@ -5,13 +5,12 @@ import type {
   QuizContent,
   SummaryContent,
 } from "@/api/types";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import i18n from "@/i18n";
 import type { AppTheme } from "@/theme/useAppTheme";
-import type { MaterialCommunityIcons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
 
-/** A MaterialCommunityIcons glyph name. */
-export type IconName = ComponentProps<typeof MaterialCommunityIcons>["name"];
+export type { IconName };
 
 const MATERIAL_TYPE_ICON_NAMES: Record<MaterialType, IconName> = {
   summary: "text-box-outline",
@@ -19,13 +18,13 @@ const MATERIAL_TYPE_ICON_NAMES: Record<MaterialType, IconName> = {
   quiz: "help-circle-outline",
 };
 
-/** Icon (MaterialCommunityIcons name) that represents a material type. */
+/** Icon (icon name) that represents a material type. */
 export function materialTypeIconName(type: MaterialType): IconName {
   return MATERIAL_TYPE_ICON_NAMES[type] ?? "file-document-outline";
 }
 
 /**
- * @deprecated Use `materialTypeIconName` with `<MaterialCommunityIcons />`, or
+ * @deprecated Use `materialTypeIconName` with `<Icon />`, or
  * the `MaterialTypeIcon` component. Kept for older importers: it now returns
  * the icon name instead of an emoji, so it must not be rendered as text.
  */

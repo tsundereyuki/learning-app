@@ -4,13 +4,13 @@ import type { SourceChunk } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Icon } from "@/components/ui/Icon";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
 import { listPerformance } from "@/lib/listPerformance";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -159,7 +159,7 @@ export default function SourceTextScreen() {
           ListEmptyComponent={
             <EmptyState
               icon={
-                <MaterialCommunityIcons
+                <Icon
                   name="text-box-remove-outline"
                   size={tokens.iconSize["2xl"]}
                   color={theme.colors.outline}

@@ -1,8 +1,8 @@
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, View } from "react-native";
 import type { IconName } from "../chatDisplay";
 
@@ -27,7 +27,7 @@ function HeaderAction({ icon, label, onPress, color, disabled }: HeaderActionPro
       onPress={onPress}
       style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
     >
-      <MaterialCommunityIcons name={icon} size={24} color={color ?? theme.colors.onSurface} />
+      <Icon name={icon} size={24} color={color ?? theme.colors.onSurface} />
     </Pressable>
   );
 }
@@ -59,7 +59,7 @@ export function ConversationHeader({
       <View style={styles.titleBlock}>
         {icon ? (
           <View style={styles.avatar}>
-            <MaterialCommunityIcons name={icon} size={18} color={theme.colors.onPrimaryContainer} />
+            <Icon name={icon} size={18} color={theme.colors.onPrimaryContainer} />
           </View>
         ) : null}
         <View style={styles.titleText}>

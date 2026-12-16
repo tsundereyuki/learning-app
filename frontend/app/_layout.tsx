@@ -1,20 +1,22 @@
+import "../src/global.css";
 import { createQueryClient, setupFocusManager } from "@/api/queryClient";
 import { AuthProvider, useAuth } from "@/auth/AuthProvider";
 import { LaunchSplash, RestoreErrorScreen } from "@/features/auth/LaunchScreen";
 import { ConsentModal } from "@/features/onboarding/ConsentModal";
 import { setupNetworkManager } from "@/lib/network";
+import { AppThemeProvider, darkTheme, lightTheme } from "@/theme/appTheme";
 import { useAppFonts } from "@/theme/fonts";
-import { darkPaperTheme, lightPaperTheme } from "@/theme/paperTheme";
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
+import { PortalHost } from "@rn-primitives/portal";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Appearance } from "react-native";
-import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { Uniwind } from "uniwind";
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY ?? "";
 
@@ -64,7 +66,12 @@ function AppShell() {
   const { fontsLoaded, fontError } = useAppFonts();
   const { isLoading: authLoading, isAuthenticated, restoreError, user } = useAuth();
   const colorScheme = useColorScheme(user?.preferences?.theme ?? "system");
-  const theme = colorScheme === "dark" ? darkPaperTheme : lightPaperTheme;
+  const theme = colorScheme === "dark" ? darkTheme : lightTheme;
+
+  // Keep the Tailwind (Uniwind) theme in step with the app theme.
+  useEffect(() => {
+    Uniwind.setTheme(theme.dark ? "dark" : "light");
+  }, [theme]);
   // A font error is not fatal: the app falls back to system fonts.
   const fontsSettled = fontsLoaded || Boolean(fontError);
   // Only the first launch waits for the account. Later reloads (sign-in, account
@@ -144,9 +151,10 @@ function AppShell() {
   }
 
   return (
-    <PaperProvider theme={theme}>
+    <AppThemeProvider theme={theme}>
       <StatusBar style={colorScheme === "dark" ? "light" : "dark"} />
       {content}
-    </PaperProvider>
+      <PortalHost />
+    </AppThemeProvider>
   );
 }

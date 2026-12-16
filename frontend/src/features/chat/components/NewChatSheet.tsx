@@ -1,11 +1,11 @@
 import { localizeError } from "@/api/errors";
 import type { Source } from "@/api/types";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type IconName, formatShortDate, sourceKindIconName } from "../chatDisplay";
@@ -42,7 +42,7 @@ function Option({ icon, title, description, disabled, busy, tone, onPress }: Opt
           },
         ]}
       >
-        <MaterialCommunityIcons
+        <Icon
           name={icon}
           size={20}
           color={primary ? theme.colors.onPrimaryContainer : theme.colors.onTertiaryContainer}
@@ -59,11 +59,7 @@ function Option({ icon, title, description, disabled, busy, tone, onPress }: Opt
       {busy ? (
         <ActivityIndicator size="small" color={theme.colors.primary} />
       ) : (
-        <MaterialCommunityIcons
-          name="chevron-right"
-          size={20}
-          color={theme.colors.onSurfaceVariant}
-        />
+        <Icon name="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />
       )}
     </Pressable>
   );
@@ -124,21 +120,13 @@ export function NewChatSheet({
               onPress={close}
               style={({ pressed }) => [styles.closeButton, pressed && styles.optionPressed]}
             >
-              <MaterialCommunityIcons
-                name="close"
-                size={22}
-                color={theme.colors.onSurfaceVariant}
-              />
+              <Icon name="close" size={22} color={theme.colors.onSurfaceVariant} />
             </Pressable>
           </View>
 
           {createError ? (
             <View style={styles.error} accessibilityRole="alert">
-              <MaterialCommunityIcons
-                name="alert-circle-outline"
-                size={16}
-                color={theme.colors.onErrorContainer}
-              />
+              <Icon name="alert-circle-outline" size={16} color={theme.colors.onErrorContainer} />
               <Text style={styles.errorText}>{localizeError(createError)}</Text>
             </View>
           ) : null}
@@ -181,11 +169,7 @@ export function NewChatSheet({
                 </View>
               ) : (
                 <View style={styles.sourcesState}>
-                  <MaterialCommunityIcons
-                    name="file-hidden"
-                    size={24}
-                    color={theme.colors.onSurfaceVariant}
-                  />
+                  <Icon name="file-hidden" size={24} color={theme.colors.onSurfaceVariant} />
                   <Text style={styles.sourcesEmptyText}>{i18n.t("chat.noSourcesReady")}</Text>
                 </View>
               )

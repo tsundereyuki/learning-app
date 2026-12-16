@@ -1,16 +1,15 @@
 import { QuizVerdict } from "@/components/ui/QuizVerdict";
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 /**
  * Quiz verdict component test (contract Section 9.7 / 13): after an answer has
  * been graded the verdict has to be displayed with its explanation.
  */
 import { render, screen } from "@testing-library/react-native";
 import type React from "react";
-import { PaperProvider } from "react-native-paper";
 
 function withTheme(node: React.ReactElement) {
-  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
+  return <AppThemeProvider theme={lightTheme}>{node}</AppThemeProvider>;
 }
 
 describe("QuizVerdict", () => {
@@ -64,21 +63,21 @@ describe("QuizVerdict", () => {
   it("uses a different colour per verdict", async () => {
     await render(withTheme(<QuizVerdict verdict="correct" />));
     expect(screen.getByTestId("quiz-verdict")).toHaveStyle({
-      backgroundColor: lightPaperTheme.colors.successContainer,
+      backgroundColor: lightTheme.colors.successContainer,
     });
   });
 
   it("uses the warning colour for a partially correct answer", async () => {
     await render(withTheme(<QuizVerdict verdict="partially_correct" />));
     expect(screen.getByTestId("quiz-verdict")).toHaveStyle({
-      backgroundColor: lightPaperTheme.colors.warningContainer,
+      backgroundColor: lightTheme.colors.warningContainer,
     });
   });
 
   it("uses the error colour for an incorrect answer", async () => {
     await render(withTheme(<QuizVerdict verdict="incorrect" />));
     expect(screen.getByTestId("quiz-verdict")).toHaveStyle({
-      backgroundColor: lightPaperTheme.colors.errorContainer,
+      backgroundColor: lightTheme.colors.errorContainer,
     });
   });
 });

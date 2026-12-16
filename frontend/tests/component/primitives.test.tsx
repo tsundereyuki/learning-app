@@ -18,19 +18,18 @@ import {
 } from "@/components/ui";
 import * as legacy from "@/components/ui/FlashCard";
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 import { tokens } from "@/theme/tokens";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type React from "react";
 import { Text } from "react-native";
-import { PaperProvider } from "react-native-paper";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn() }),
 }));
 
 function withTheme(node: React.ReactElement) {
-  return <PaperProvider theme={lightPaperTheme}>{node}</PaperProvider>;
+  return <AppThemeProvider theme={lightTheme}>{node}</AppThemeProvider>;
 }
 
 describe("tokens", () => {
@@ -69,7 +68,7 @@ describe("Button", () => {
 
   it("uses the error color for destructive actions", async () => {
     await render(withTheme(<Button variant="destructive" label="Delete" onPress={jest.fn()} />));
-    expect(screen.getByText("Delete")).toHaveStyle({ color: lightPaperTheme.colors.onError });
+    expect(screen.getByText("Delete")).toHaveStyle({ color: lightTheme.colors.onError });
   });
 });
 
@@ -163,7 +162,7 @@ describe("Badge", () => {
   it("uses the container colors of its tone", async () => {
     await render(withTheme(<Badge label="Ready" tone="success" testID="badge" />));
     expect(screen.getByTestId("badge")).toHaveStyle({
-      backgroundColor: lightPaperTheme.colors.successContainer,
+      backgroundColor: lightTheme.colors.successContainer,
     });
   });
 });

@@ -1,3 +1,7 @@
+import {
+  Badge as RnrBadge,
+  type BadgeProps as RnrBadgeProps,
+} from "@/components/reusables/ui/badge";
 import { Text } from "@/components/ui/Typography";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
@@ -7,22 +11,33 @@ import { Icon, type IconName } from "./Icon";
 
 export type BadgeTone = "neutral" | "primary" | "success" | "warning" | "error" | "info";
 
+/**
+ * Badge colors. Neutral and primary badges follow the monochrome shadcn
+ * palette; color only appears for status (success / warning / error).
+ */
 export function badgeColors(tone: BadgeTone, { colors }: AppTheme) {
   switch (tone) {
     case "primary":
-      return { background: colors.primaryContainer, text: colors.onPrimaryContainer };
+      return { background: colors.primary, text: colors.onPrimary };
     case "success":
       return { background: colors.successContainer, text: colors.onSuccessContainer };
     case "warning":
       return { background: colors.warningContainer, text: colors.onWarningContainer };
     case "error":
       return { background: colors.errorContainer, text: colors.onErrorContainer };
-    case "info":
-      return { background: colors.infoContainer, text: colors.onInfoContainer };
     default:
-      return { background: colors.surfaceVariant, text: colors.onSurfaceVariant };
+      return { background: colors.secondaryContainer, text: colors.onSecondaryContainer };
   }
 }
+
+const RNR_BADGE: Record<BadgeTone, NonNullable<RnrBadgeProps["variant"]>> = {
+  neutral: "secondary",
+  info: "secondary",
+  primary: "default",
+  success: "outline",
+  warning: "outline",
+  error: "outline",
+};
 
 interface BadgeProps {
   label: string;
@@ -36,10 +51,15 @@ interface BadgeProps {
 export function Badge({ label, tone = "neutral", icon, style, testID }: BadgeProps) {
   const palette = badgeColors(tone, useAppTheme());
   return (
-    <View testID={testID} style={[styles.badge, { backgroundColor: palette.background }, style]}>
-      {icon ? <Icon name={icon} size={14} color={palette.text} /> : null}
+    <RnrBadge
+      testID={testID}
+      variant={RNR_BADGE[tone]}
+      className="self-start border-transparent"
+      style={[{ backgroundColor: palette.background }, style]}
+    >
+      {icon ? <Icon name={icon} size={12} color={palette.text} /> : null}
       <Text style={[styles.badgeText, { color: palette.text }]}>{label}</Text>
-    </View>
+    </RnrBadge>
   );
 }
 
@@ -68,7 +88,7 @@ export function Chip({
   testID,
 }: ChipProps) {
   const { colors } = useAppTheme();
-  const foreground = selected ? colors.onPrimaryContainer : colors.onSurfaceVariant;
+  const foreground = selected ? colors.onPrimary : colors.onSurface;
   return (
     <Pressable
       testID={testID}
@@ -80,12 +100,13 @@ export function Chip({
         haptics.light();
         onPress?.();
       }}
-      style={({ pressed }) => [
+      className="active:opacity-70"
+      style={[
         styles.chip,
         {
-          backgroundColor: selected ? colors.primaryContainer : colors.surface,
-          borderColor: selected ? colors.primaryContainer : colors.outlineVariant,
-          opacity: disabled ? 0.5 : pressed ? 0.8 : 1,
+          backgroundColor: selected ? colors.primary : colors.surface,
+          borderColor: selected ? colors.primary : colors.outlineVariant,
+          opacity: disabled ? 0.5 : 1,
         },
         style,
       ]}
@@ -97,16 +118,7 @@ export function Chip({
 }
 
 const styles = StyleSheet.create({
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: tokens.spacing.xs,
-    paddingHorizontal: tokens.spacing.sm,
-    paddingVertical: tokens.spacing.xxs,
-    borderRadius: tokens.radii.full,
-  },
-  badgeText: { ...tokens.typography.caption, fontWeight: "600" },
+  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: "500" },
   chip: {
     flexDirection: "row",
     alignItems: "center",
@@ -115,7 +127,7 @@ const styles = StyleSheet.create({
     minHeight: 32,
     paddingHorizontal: tokens.spacing.md,
     paddingVertical: tokens.spacing.xs,
-    borderRadius: tokens.radii.full,
+    borderRadius: tokens.radii.md,
     borderWidth: 1,
   },
   chipText: { ...tokens.typography.bodySmall, fontWeight: "500" },

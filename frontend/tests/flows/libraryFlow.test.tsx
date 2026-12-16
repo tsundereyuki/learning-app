@@ -1,8 +1,7 @@
 import i18n from "@/i18n";
-import { lightPaperTheme } from "@/theme/paperTheme";
+import { AppThemeProvider, lightTheme } from "@/theme/appTheme";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
-import { PaperProvider } from "react-native-paper";
 
 const mockPush = jest.fn();
 const mockGetSources = jest.fn();
@@ -63,9 +62,9 @@ const material = {
 
 function renderScreen() {
   return render(
-    <PaperProvider theme={lightPaperTheme}>
+    <AppThemeProvider theme={lightTheme}>
       <LibraryScreen />
-    </PaperProvider>,
+    </AppThemeProvider>,
   );
 }
 

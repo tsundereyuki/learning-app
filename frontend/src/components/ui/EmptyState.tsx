@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 64,
     height: 64,
-    borderRadius: tokens.radii.full,
+    borderRadius: tokens.radii.lg,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: tokens.spacing.sm,

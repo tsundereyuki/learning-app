@@ -1,5 +1,5 @@
 import type { ViewStyle } from "react-native";
-import type { AppTheme } from "./paperTheme";
+import type { AppTheme } from "./appTheme";
 import { type ElevationLevel, tokens } from "./tokens";
 
 /** Shadow style for an elevation level, tinted with the theme's shadow color. */

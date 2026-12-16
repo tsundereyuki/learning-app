@@ -1,10 +1,10 @@
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
-import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Linking, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -30,7 +30,7 @@ export function CameraPermissionView({
     <SafeAreaView style={styles.screen}>
       <View style={styles.content}>
         <View style={styles.iconCircle}>
-          <MaterialCommunityIcons
+          <Icon
             name="camera-off-outline"
             size={tokens.iconSize.xl}
             color={theme.colors.onPrimaryContainer}
