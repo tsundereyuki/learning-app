@@ -3,27 +3,11 @@ import { normalizeDisplayNames } from "@/lib/displayNames";
 import { generateUuid } from "@/lib/uuid";
 import { getClerkInstance } from "@clerk/expo";
 import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
-import Constants from "expo-constants";
-import { resolveApiBaseUrl } from "./baseUrl";
 import { ApiError } from "./errors";
 import type { ErrorBody } from "./types";
 
-/** Legacy manifest fields that are not part of expo-constants' public types. */
-type LegacyConstants = {
-  manifest2?: { extra?: { expoClient?: { hostUri?: string } } };
-  manifest?: { debuggerHost?: string };
-};
-
-const legacyConstants = Constants as unknown as LegacyConstants;
-const expoHostUri =
-  Constants.expoConfig?.hostUri ??
-  legacyConstants.manifest2?.extra?.expoClient?.hostUri ??
-  legacyConstants.manifest?.debuggerHost;
-
-export const API_BASE_URL = resolveApiBaseUrl(
-  process.env.EXPO_PUBLIC_API_URL || "http://127.0.0.1:3000",
-  { isDevelopment: __DEV__, expoHostUri, useExpoProxy: true },
-);
+/** The NoteSpark API. Fixed for every build; there is no override. */
+export const API_BASE_URL = "https://notespark.yuki.in.th";
 
 /**
  * Absolute URL of a source file. The endpoint requires the access token, so
