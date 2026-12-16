@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
+import { listPerformance } from "@/lib/listPerformance";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
@@ -130,6 +131,7 @@ export default function SourceTextScreen() {
         </View>
       ) : (
         <FlatList
+          {...listPerformance}
           ref={listRef}
           data={chunks}
           renderItem={renderChunk}

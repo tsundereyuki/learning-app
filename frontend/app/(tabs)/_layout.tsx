@@ -100,6 +100,8 @@ function MaterialTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Do not re-render tabs that are not on screen.
+        freezeOnBlur: true,
         sceneStyle: { backgroundColor: theme.colors.background },
         tabBarActiveTintColor: theme.colors.onSurface,
         tabBarInactiveTintColor: theme.colors.onSurfaceVariant,

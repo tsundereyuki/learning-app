@@ -18,7 +18,10 @@
         "foregroundImage": "./assets/study-adaptive-icon.png",
         "backgroundColor": "#65558F"
       },
-      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -28,7 +31,25 @@
           "cameraPermission": "แอปต้องการสิทธิ์เข้าถึงกล้องเพื่อถ่ายภาพเอกสารหรือสมุดโน้ตสำหรับสร้างสื่อการเรียน"
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/PlusJakartaSans_400Regular.ttf",
+            "./assets/fonts/PlusJakartaSans_500Medium.ttf",
+            "./assets/fonts/PlusJakartaSans_600SemiBold.ttf",
+            "./assets/fonts/PlusJakartaSans_700Bold.ttf",
+            "./assets/fonts/JetBrainsMono_400Regular.ttf",
+            "./assets/fonts/JetBrainsMono_500Medium.ttf",
+            "./assets/fonts/JetBrainsMono_600SemiBold.ttf",
+            "./assets/fonts/JetBrainsMono_700Bold.ttf",
+            "./assets/fonts/NotoSansThai_400Regular.ttf",
+            "./assets/fonts/NotoSansThai_500Medium.ttf",
+            "./assets/fonts/NotoSansThai_600SemiBold.ttf",
+            "./assets/fonts/NotoSansThai_700Bold.ttf"
+          ]
+        }
+      ],
       "expo-image",
       "expo-localization",
       "expo-secure-store",

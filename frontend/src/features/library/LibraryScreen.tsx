@@ -5,6 +5,7 @@ import { Banner } from "@/components/ui/Banner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import i18n from "@/i18n";
+import { listPerformance } from "@/lib/listPerformance";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { router } from "expo-router";
@@ -119,6 +120,7 @@ export default function LibraryScreen() {
       </View>
 
       <FlatList
+        {...listPerformance}
         data={rows}
         keyExtractor={(row) => `${row.kind}-${row.item.id}`}
         renderItem={renderItem}

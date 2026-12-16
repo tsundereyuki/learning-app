@@ -13,6 +13,7 @@ import {
 } from "@/features/library/components/ListPrimitives";
 import i18n from "@/i18n";
 import { getJobTarget } from "@/lib/jobNavigation";
+import { listPerformance } from "@/lib/listPerformance";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
 import { router } from "expo-router";
@@ -84,6 +85,7 @@ export default function HistoryScreen() {
 
   return (
     <FlatList
+      {...listPerformance}
       style={[styles.container, { backgroundColor: theme.colors.background }]}
       data={sessions.items}
       keyExtractor={(session) => session.id}

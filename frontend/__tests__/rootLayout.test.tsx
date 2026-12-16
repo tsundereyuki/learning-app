@@ -28,12 +28,8 @@ jest.mock("expo-router", () => {
   };
 });
 
-jest.mock("@expo-google-fonts/noto-sans-thai", () => ({
-  useFonts: () => [true, null],
-  NotoSansThai_400Regular: {},
-  NotoSansThai_500Medium: {},
-  NotoSansThai_600SemiBold: {},
-  NotoSansThai_700Bold: {},
+jest.mock("@/theme/fonts", () => ({
+  useAppFonts: () => ({ fontsLoaded: true, fontError: null }),
 }));
 
 jest.mock("@/api/endpoints/me", () => ({

@@ -6,6 +6,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
 import { haptics } from "@/lib/haptics";
+import { listPerformance } from "@/lib/listPerformance";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
@@ -98,6 +99,7 @@ export default function ChatScreen() {
   } else {
     body = (
       <FlatList
+        {...listPerformance}
         data={conversations}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
