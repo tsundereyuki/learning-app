@@ -38,13 +38,17 @@ export function ClerkAccountScreen({ mode }: { mode: "sign-in" | "register" }) {
       if (!(await getClerkAvailability()).enabled)
         throw new Error(i18n.t("auth.clerkBackendUnavailable"));
       if (!clerk.session) {
+        // Installed builds use the callback registered by the Clerk Expo plugin.
+        // Expo Go returns through Metro's address: exp://<LAN IP>:8081 over Wi-Fi,
+        // exp://127.0.0.1:8081 over USB (adb reverse). Clerk must allowlist each one.
+        const redirectUrl =
+          Constants.executionEnvironment === "storeClient"
+            ? makeRedirectUri({ path: "auth/callback" })
+            : undefined;
+        if (__DEV__ && redirectUrl) console.info(`Clerk Expo Go redirect URL: ${redirectUrl}`);
         const result = await startHostedAuth({
           mode: mode === "register" ? "sign-up" : "sign-in",
-          // Installed builds use the callback registered by the Clerk Expo plugin.
-          redirectUrl:
-            Constants.executionEnvironment === "storeClient"
-              ? makeRedirectUri({ path: "auth/callback" })
-              : undefined,
+          redirectUrl,
         });
         if (!result.createdSessionId) return;
       }
