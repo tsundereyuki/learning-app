@@ -9,7 +9,7 @@ i18n.use(initReactI18next).init({
   // i18next only treats the prefix of "namespace.key" as a namespace when that
   // namespace is listed in `ns`. Without this every lookup would fall back to
   // the "translation" namespace and render the raw key.
-  ns: Object.keys(th),
+  ns: Array.from(new Set([...Object.keys(th), ...Object.keys(en)])),
   defaultNS: "common",
   // i18next v24 defaults nsSeparator to ":"; this project uses the
   // "namespace.key" convention everywhere, so it is set back to ".".

@@ -1,99 +1,111 @@
+import { localizeError } from "@/api/errors";
+import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton } from "@/components/ui/Buttons";
-import { ErrorState } from "@/components/ui/ErrorState";
+import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Typography";
-import i18n from "@/i18n";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createStyles } from "./LanguageScreen.styles";
-
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { TouchableOpacity, View } from "react-native";
+import { useTranslation } from "react-i18next";
+import { Pressable, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { createStyles } from "./LanguageScreen.styles";
+import { type UiLanguage, markOnboardingComplete, saveLanguage } from "./storage";
+
+const LANGUAGES: { value: UiLanguage; nativeName: string; labelKey: string }[] = [
+  { value: "th", nativeName: "ไทย", labelKey: "onboarding.languageThai" },
+  { value: "en", nativeName: "English", labelKey: "onboarding.languageEnglish" },
+];
 
 export default function LanguageScreen() {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
+  const { t, i18n } = useTranslation();
   const router = useRouter();
-  const [selectedLang, setSelectedLang] = useState<"th" | "en">("th");
+  // Thai is the default (contract 9.1) unless English was already chosen.
+  const [selected, setSelected] = useState<UiLanguage>(i18n.language === "en" ? "en" : "th");
   const [error, setError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const choose = useCallback(
+    (language: UiLanguage) => {
+      setSelected(language);
+      setError(null);
+      // Preview the choice right away so the rest of the screen reads in it.
+      void i18n.changeLanguage(language);
+    },
+    [i18n],
+  );
 
   const handleContinue = useCallback(async () => {
     setSubmitting(true);
     setError(null);
     try {
-      await i18n.changeLanguage(selectedLang);
-      await AsyncStorage.setItem("app_ui_language", selectedLang);
+      await saveLanguage(selected);
+      await markOnboardingComplete();
       router.replace("/auth/sign-in");
-    } catch (err) {
-      setError(err);
+    } catch (cause) {
+      setError(cause);
     } finally {
       setSubmitting(false);
     }
-  }, [selectedLang, router]);
-
-  const isSelected = (lang: "th" | "en") => selectedLang === lang;
-
-  if (error) {
-    return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <ErrorState error={error} onRetry={handleContinue} />
-      </SafeAreaView>
-    );
-  }
+  }, [selected, router]);
 
   return (
-    <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-      <Text style={[styles.title, { color: theme.colors.onSurface }]}>
-        {i18n.t("onboarding.selectLanguage")}
-      </Text>
-      <Text style={[styles.subtitle, { color: theme.colors.onSurfaceVariant }]}>
-        {i18n.t("onboarding.welcomeSubtitle")}
-      </Text>
+    <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+      <View style={styles.body}>
+        <View style={styles.iconCircle}>
+          <Icon name="translate" size="xl" color="primary" />
+        </View>
+        <Text variant="headline" style={styles.title} accessibilityRole="header">
+          {t("onboarding.selectLanguage")}
+        </Text>
+        <Text variant="body" tone="muted" style={styles.subtitle}>
+          {t("onboarding.languageHint")}
+        </Text>
 
-      <View style={{ flexDirection: "row", gap: 16, marginBottom: 16 }}>
-        <TouchableOpacity
-          style={[
-            styles.langCard,
-            isSelected("th") ? styles.langCardSelected : styles.langCardUnselected,
-          ]}
-          onPress={() => setSelectedLang("th")}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: isSelected("th") }}
-          accessibilityLabel={i18n.t("onboarding.languageThai")}
-          testID="language-th"
-        >
-          <Text style={[{ color: theme.colors.onSurface }, styles.langLabel]}>ไทย</Text>
-          <Text style={[styles.langSubLabel, { color: theme.colors.onSurfaceVariant }]}>Thai</Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[
-            styles.langCard,
-            isSelected("en") ? styles.langCardSelected : styles.langCardUnselected,
-          ]}
-          onPress={() => setSelectedLang("en")}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: isSelected("en") }}
-          accessibilityLabel={i18n.t("onboarding.languageEnglish")}
-          testID="language-en"
-        >
-          <Text style={[{ color: theme.colors.onSurface }, styles.langLabel]}>English</Text>
-          <Text style={[styles.langSubLabel, { color: theme.colors.onSurfaceVariant }]}>
-            English
-          </Text>
-        </TouchableOpacity>
+        <View accessibilityRole="radiogroup" style={styles.options}>
+          {LANGUAGES.map((language) => {
+            const isSelected = selected === language.value;
+            return (
+              <Pressable
+                key={language.value}
+                style={[styles.option, isSelected ? styles.optionSelected : null]}
+                onPress={() => choose(language.value)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isSelected }}
+                accessibilityLabel={t(language.labelKey)}
+                testID={`language-${language.value}`}
+              >
+                <View style={styles.optionText}>
+                  <Text variant="subtitle">{language.nativeName}</Text>
+                  <Text variant="bodySmall" tone="muted">
+                    {t(language.labelKey)}
+                  </Text>
+                </View>
+                <Icon
+                  name={isSelected ? "check-circle" : "circle-outline"}
+                  size="lg"
+                  color={isSelected ? "primary" : "outline"}
+                />
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {error ? <Banner variant="error" message={localizeError(error)} /> : null}
       </View>
 
-      <PrimaryButton
-        label={i18n.t("common.next")}
-        onPress={handleContinue}
-        loading={submitting}
-        style={{ marginTop: 24 }}
-        accessibilityLabel={i18n.t("common.next")}
-        testID="language-continue"
-      />
+      <View style={styles.footer}>
+        <PrimaryButton
+          label={t("common.next")}
+          onPress={handleContinue}
+          loading={submitting}
+          fullWidth
+          testID="language-continue"
+        />
+      </View>
     </SafeAreaView>
   );
 }

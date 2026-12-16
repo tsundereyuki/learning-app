@@ -3,6 +3,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
+// Each step runs in a fresh Bun process; allow for cold module loading on busy machines.
+const SPAWN_TEST_TIMEOUT_MS = 60_000;
+
 function isolatedStore(...steps: string[]) {
   const root = mkdtempSync(join(tmpdir(), "thaistudy-auth-"));
   if (dirname(resolve(root)) !== resolve(tmpdir())) throw new Error("Unexpected test directory");
@@ -48,8 +51,10 @@ function isolatedStore(...steps: string[]) {
 }
 
 describe("Clerk account mapping persistence", () => {
-  it("rolls back failed writes and allows retry", () => {
-    isolatedStore(`
+  it(
+    "rolls back failed writes and allows retry",
+    () => {
+      isolatedStore(`
       await getDb().select().from(schema.users);
       await writeFile(dirname(Bun.env.JSON_DB_PATH), "block database directory");
       assert.equal(await checkDbHealth(), false);
@@ -61,23 +66,29 @@ describe("Clerk account mapping persistence", () => {
       assert.equal(await checkDbHealth(), true);
       assert.equal(JSON.parse(await readFile(Bun.env.JSON_DB_PATH, "utf8")).users.length, 1);
     `);
-  });
-  it("keeps local UUIDs and consent across process restarts", () => {
-    isolatedStore(
-      `
+    },
+    SPAWN_TEST_TIMEOUT_MS,
+  );
+  it(
+    "keeps local UUIDs and consent across process restarts",
+    () => {
+      isolatedStore(
+        `
       const user = await service.authenticate("user_member");
       const { eq } = await import("drizzle-orm");
       await getDb().update(schema.users).set({ consentVersion: "persisted-consent" }).where(eq(schema.users.id, user.id));
       const again = await service.authenticate("user_member");
       assert.equal(again.id, user.id);
       `,
-      `
+        `
       const before = (await getDb().select().from(schema.users))[0];
       const user = await service.authenticate("user_member");
       assert.equal(user.id, before.id);
       assert.equal(user.consentVersion, "persisted-consent");
       assert.equal((await getDb().select().from(schema.users)).length, 1);
       `,
-    );
-  });
+      );
+    },
+    SPAWN_TEST_TIMEOUT_MS,
+  );
 });

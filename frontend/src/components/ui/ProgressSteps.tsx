@@ -1,11 +1,12 @@
 import { Text } from "@/components/ui/Typography";
-import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
-import { type AppTheme, useAppTheme as useTheme } from "@/theme/useAppTheme";
-import { useThemedStyles } from "@/theme/useThemedStyles";
-import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { useAppTheme } from "@/theme/useAppTheme";
+import { useTranslation } from "react-i18next";
+import { ActivityIndicator, type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { Icon } from "./Icon";
+import { ProgressBar } from "./ProgressBar";
 
-const SOURCE_STAGES = [
+export const SOURCE_STAGES = [
   "validating",
   "normalizing_images",
   "extracting_text",
@@ -14,16 +15,33 @@ const SOURCE_STAGES = [
   "finalizing",
 ] as const;
 
-const GENERATE_STAGES = ["preparing_context", "generating", "validating_output", "saving"] as const;
+export const GENERATE_STAGES = [
+  "preparing_context",
+  "generating",
+  "validating_output",
+  "saving",
+] as const;
+
+type StepState = "done" | "current" | "pending";
 
 interface ProgressStepsProps {
   stage: string | null;
-  progress: number; // 0..100
+  /** Overall progress, 0..100. */
+  progress: number;
   type?: "source_processing" | "generate";
   detail?: { page?: number; pagesTotal?: number } | null;
   style?: StyleProp<ViewStyle>;
 }
 
+/**
+ * The pipeline stage index of `stage`. `null` (queued, nothing reported yet)
+ * points at the first stage; an unknown stage highlights no step.
+ */
+export function stageIndex(stages: readonly string[], stage: string | null): number {
+  return stage ? stages.indexOf(stage) : 0;
+}
+
+/** Progress of a background job as a bar plus a checklist of its stages. */
 export function ProgressSteps({
   stage,
   progress,
@@ -31,84 +49,80 @@ export function ProgressSteps({
   detail,
   style,
 }: ProgressStepsProps) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
-  const stages = (
-    type === "source_processing" ? SOURCE_STAGES : GENERATE_STAGES
-  ) as readonly string[];
-  // Unknown stages (e.g. "queued") highlight no step rather than the first one.
-  const currentStageIndex = stage ? stages.indexOf(stage) : 0;
-  const clampedProgress = Math.min(Math.max(progress, 0), 100);
+  const { colors } = useAppTheme();
+  const { t, i18n } = useTranslation();
+  const stages: readonly string[] = type === "source_processing" ? SOURCE_STAGES : GENERATE_STAGES;
+  const clampedProgress = Number.isFinite(progress) ? Math.min(Math.max(progress, 0), 100) : 0;
+  const finished = clampedProgress >= 100;
+  const currentStageIndex = stageIndex(stages, stage);
+  const percent = Math.round(clampedProgress);
+
+  const stateOf = (index: number): StepState =>
+    finished || index < currentStageIndex
+      ? "done"
+      : index === currentStageIndex
+        ? "current"
+        : "pending";
 
   return (
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max: 100, now: Math.round(clampedProgress) }}
+      accessibilityValue={{ min: 0, max: 100, now: percent }}
       style={[
         styles.container,
-        { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant },
+        { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
         style,
       ]}
     >
       <View style={styles.header}>
-        <Text style={[styles.progressText, { color: theme.colors.primary }]}>
-          {Math.round(clampedProgress)}%
+        <Text variant="title" tone="primary">
+          {`${percent}%`}
         </Text>
         {detail?.page && detail.pagesTotal ? (
-          <Text style={[styles.detailText, { color: theme.colors.onSurfaceVariant }]}>
-            {detail.page}/{detail.pagesTotal}
+          <Text variant="bodySmall" tone="muted">
+            {t("ui.progressDetail", { page: detail.page, total: detail.pagesTotal })}
           </Text>
         ) : null}
       </View>
 
-      <View style={[styles.progressBarBg, { backgroundColor: theme.colors.surfaceVariant }]}>
-        <View
-          style={[
-            styles.progressBarFill,
-            {
-              backgroundColor: theme.colors.primary,
-              width: `${clampedProgress}%`,
-            },
-          ]}
-        />
-      </View>
+      <ProgressBar value={clampedProgress / 100} decorative style={styles.bar} />
 
       <View style={styles.stepsList}>
         {stages.map((stg, index) => {
-          const isDone = index < currentStageIndex || progress >= 100;
-          const isCurrent = index === currentStageIndex && progress < 100;
+          const state = stateOf(index);
           const stageKey = `enums.stages.${stg}`;
-          const label = i18n.exists(stageKey) ? i18n.t(stageKey) : stg;
+          const label = i18n.exists(stageKey) ? t(stageKey) : stg;
 
           return (
-            <View key={stg} style={styles.stepRow}>
+            <View key={stg} style={styles.stepRow} testID={`progress-step-${stg}`}>
               <View
+                testID={state === "done" ? "progress-step-done" : undefined}
                 style={[
-                  styles.dot,
-                  {
-                    backgroundColor: isDone
-                      ? theme.colors.primary
-                      : isCurrent
-                        ? theme.colors.secondary
-                        : theme.colors.outlineVariant,
-                  },
+                  styles.marker,
+                  state === "done"
+                    ? { backgroundColor: colors.primary, borderColor: colors.primary }
+                    : state === "current"
+                      ? { borderColor: colors.primary }
+                      : { borderColor: colors.outlineVariant },
                 ]}
               >
-                {isDone ? <Text style={styles.check}>✓</Text> : null}
+                {state === "done" ? (
+                  <Icon name="check" size={14} color={colors.onPrimary} />
+                ) : state === "current" ? (
+                  <ActivityIndicator size="small" color={colors.primary} style={styles.spinner} />
+                ) : null}
               </View>
               <Text
-                style={[
-                  styles.stepLabel,
-                  {
-                    color: isCurrent
-                      ? theme.colors.onSurface
-                      : isDone
-                        ? theme.colors.onSurfaceVariant
-                        : theme.colors.outline,
-                    fontWeight: isCurrent ? "700" : "500",
-                  },
-                ]}
+                variant={state === "current" ? "label" : "bodySmall"}
+                style={{
+                  color:
+                    state === "current"
+                      ? colors.onSurface
+                      : state === "done"
+                        ? colors.onSurfaceVariant
+                        : colors.outline,
+                }}
               >
                 {label}
               </Text>
@@ -120,60 +134,29 @@ export function ProgressSteps({
   );
 }
 
-const createStyles = (theme: AppTheme) =>
-  StyleSheet.create({
-    container: {
-      padding: 20,
-      borderRadius: tokens.radii.xl,
-      borderWidth: 1,
-      marginVertical: 12,
-    },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginBottom: 8,
-    },
-    progressText: {
-      fontSize: 20,
-      fontWeight: "700",
-    },
-    detailText: {
-      fontSize: 14,
-      fontWeight: "500",
-    },
-    progressBarBg: {
-      height: 8,
-      borderRadius: 4,
-      overflow: "hidden",
-      marginBottom: 16,
-    },
-    progressBarFill: {
-      height: "100%",
-      borderRadius: 4,
-    },
-    stepsList: {
-      gap: 10,
-    },
-    stepRow: {
-      flexDirection: "row",
-      alignItems: "center",
-    },
-    dot: {
-      width: 20,
-      height: 20,
-      borderRadius: 10,
-      alignItems: "center",
-      justifyContent: "center",
-      marginRight: 10,
-    },
-    check: {
-      color: theme.colors.onPrimary,
-      fontSize: 12,
-      fontWeight: "700",
-    },
-    stepLabel: {
-      fontSize: 14,
-      lineHeight: 20,
-    },
-  });
+const styles = StyleSheet.create({
+  container: {
+    padding: tokens.spacing.xl,
+    borderRadius: tokens.radii.lg,
+    borderWidth: 1,
+    marginVertical: tokens.spacing.md,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    marginBottom: tokens.spacing.sm,
+  },
+  bar: { marginBottom: tokens.spacing.lg },
+  stepsList: { gap: tokens.spacing.md },
+  stepRow: { flexDirection: "row", alignItems: "center", gap: tokens.spacing.md },
+  marker: {
+    width: 22,
+    height: 22,
+    borderRadius: tokens.radii.full,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  spinner: { transform: [{ scale: 0.6 }] },
+});

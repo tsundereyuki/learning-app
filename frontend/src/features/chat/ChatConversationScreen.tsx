@@ -1,507 +1,318 @@
-import {
-  createConversation,
-  deleteConversation,
-  getConversation,
-  getMessages,
-  sendMessage,
-} from "@/api/endpoints/chat";
-import type { Conversation, Message } from "@/api/types";
+import { getSource } from "@/api/endpoints/sources";
+import type { Message } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
-import { ChatBubble } from "@/components/ui/ChatBubble";
 import { ErrorState } from "@/components/ui/ErrorState";
-import { Text, TextInput } from "@/components/ui/Typography";
+import { Text } from "@/components/ui/Typography";
 import i18n from "@/i18n";
-import { haptics } from "@/lib/haptics";
-import { generateUuid } from "@/lib/uuid";
-import { createStyles } from "./ChatConversationScreen.styles";
-
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  FlatList,
   Keyboard,
   KeyboardAvoidingView,
-  Modal,
+  type ListRenderItem,
   Platform,
-  ScrollView,
-  type ScrollViewInstance,
-  type TextInputInstance,
-  TouchableOpacity,
+  Pressable,
+  type TextInput as RNTextInput,
+  StyleSheet,
   View,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { conversationTitle } from "./chatDisplay";
+import { Composer } from "./components/Composer";
+import { ConversationEmptyState } from "./components/ConversationEmptyState";
+import { ConversationHeader } from "./components/ConversationHeader";
+import { DeleteConversationDialog } from "./components/DeleteConversationDialog";
+import { AssistantMessage, UserMessage } from "./components/MessageItem";
+import { TypingIndicator } from "./components/TypingIndicator";
+import { type OutgoingMessage, useChatConversation } from "./hooks/useChatConversation";
+import { useKeyboardVisible } from "./hooks/useKeyboardVisible";
 
-const MAX_MESSAGE_CHARS = 4000;
+type ListItem =
+  | { kind: "message"; key: string; message: Message; isLatestAssistant: boolean }
+  | { kind: "outgoing"; key: string; outgoing: OutgoingMessage };
 
-/** Contract 9.10: the assistant typing indicator is shown for up to 60 s. */
-const TYPING_TIMEOUT_MS = 60_000;
-
-interface PendingMessage {
-  clientMessageId: string;
-  content: string;
-  idempotencyKey: string;
-  status: "sending" | "failed";
+/** Looks up the title of the document a conversation is about. */
+function useSourceTitle(sourceId: string | null | undefined): string | null {
+  const [title, setTitle] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sourceId) {
+      setTitle(null);
+      return;
+    }
+    let active = true;
+    getSource(sourceId)
+      .then((source) => {
+        if (active) setTitle(source.title || null);
+      })
+      .catch(() => {
+        // The header falls back to a generic "document" label.
+      });
+    return () => {
+      active = false;
+    };
+  }, [sourceId]);
+  return title;
 }
 
 export default function ChatConversationScreen() {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const { isAuthenticated } = useAuth();
   const { conversationId, sourceId } = useLocalSearchParams<{
     conversationId?: string;
     sourceId?: string;
   }>();
-  const [conversation, setConversation] = useState<Conversation | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [loadError, setLoadError] = useState<unknown>(null);
-  const [pending, setPending] = useState<PendingMessage | null>(null);
-  const [awaitingReply, setAwaitingReply] = useState(false);
-  const [text, setText] = useState("");
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<unknown>(null);
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
-  const mountedRef = useRef(true);
-  const activeSendRef = useRef<AbortController | null>(null);
-  const deletingRef = useRef(false);
-  const loadRequestRef = useRef(0);
-  const creationRef = useRef<{ key: string; promise: Promise<Conversation> } | null>(null);
-  const messagesEndRef = useRef<ScrollViewInstance>(null);
-  const inputRef = useRef<TextInputInstance>(null);
-  const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chat = useChatConversation({ conversationId, sourceId });
+  const { conversation, messages, outgoing, setDraft, send, retry, discard, remove } = chat;
+  const sourceTitle = useSourceTitle(conversation?.sourceId);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const inputRef = useRef<ComponentRef<typeof RNTextInput>>(null);
+  const listRef = useRef<FlatList<ListItem>>(null);
 
-  const fetchConversation = useCallback(async () => {
-    const requestId = ++loadRequestRef.current;
-    setLoading(true);
-    try {
-      let conv: Conversation;
-      if (conversationId && conversationId !== "new") {
-        conv = await getConversation(conversationId);
-      } else {
-        const key = sourceId || "general";
-        if (!creationRef.current || creationRef.current.key !== key) {
-          creationRef.current = {
-            key,
-            promise: createConversation(sourceId ? { sourceId } : {}),
-          };
-        }
-        conv = await creationRef.current.promise.catch((error) => {
-          creationRef.current = null;
-          throw error;
-        });
-      }
-      const res = await getMessages(conv.id);
-      if (!mountedRef.current || requestId !== loadRequestRef.current) return;
-      setConversation(conv);
-      setMessages([...res.items].reverse());
-      setLoadError(null);
-    } catch (err) {
-      if (mountedRef.current && requestId === loadRequestRef.current) setLoadError(err);
-    } finally {
-      if (mountedRef.current && requestId === loadRequestRef.current) setLoading(false);
-    }
-  }, [conversationId, sourceId]);
+  // Inverted list: index 0 is the newest item and sits at the bottom.
+  const items = useMemo<ListItem[]>(() => {
+    const latestAssistantId = messages.find((message) => message.role === "assistant")?.id;
+    const pendingItems: ListItem[] = [...outgoing].reverse().map((item) => ({
+      kind: "outgoing",
+      key: `outgoing-${item.clientMessageId}`,
+      outgoing: item,
+    }));
+    const sentItems: ListItem[] = messages.map((message) => ({
+      kind: "message",
+      key: message.id,
+      message,
+      // Follow-up suggestions only make sense under the latest answer.
+      isLatestAssistant: message.id === latestAssistantId && outgoing.length === 0,
+    }));
+    return [...pendingItems, ...sentItems];
+  }, [messages, outgoing]);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    void fetchConversation();
-    return () => {
-      mountedRef.current = false;
-      loadRequestRef.current += 1;
-      activeSendRef.current?.abort();
-      if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
-    };
-  }, [fetchConversation]);
-
-  useEffect(() => {
-    // Keep the newest message in view whenever the list changes.
-    if (messages.length > 0 || pending) {
-      messagesEndRef.current?.scrollToEnd({ animated: true });
-    }
-  }, [messages, pending]);
-
-  const scrollToBottom = useCallback(() => {
-    messagesEndRef.current?.scrollToEnd({ animated: true });
-  }, []);
-
-  const clearTypingTimer = useCallback(() => {
-    if (typingTimerRef.current) {
-      clearTimeout(typingTimerRef.current);
-      typingTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    const show = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow",
-      () => setKeyboardVisible(true),
-    );
-    const hide = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide",
-      () => setKeyboardVisible(false),
-    );
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  /**
-   * Delivers a message with the given clientMessageId / Idempotency-Key.
-   * Contract 9.10: the very same keys are reused when the user retries a
-   * failed send, so the backend can de-duplicate the request.
-   */
-  const deliverMessage = useCallback(
-    async (content: string, clientMessageId: string, idempotencyKey: string) => {
-      if (!conversation || activeSendRef.current || deletingRef.current) return;
-      const controller = new AbortController();
-      activeSendRef.current = controller;
-      setSending(true);
-      setPending({ clientMessageId, content, idempotencyKey, status: "sending" });
-      setAwaitingReply(true);
-      clearTypingTimer();
-      typingTimerRef.current = setTimeout(() => {
-        setAwaitingReply(false);
-        typingTimerRef.current = null;
-      }, TYPING_TIMEOUT_MS);
-
-      try {
-        const { userMessage, assistantMessage } = await sendMessage({
-          conversationId: conversation.id,
-          content,
-          clientMessageId,
-          idempotencyKey,
-          signal: controller.signal,
-        });
-        if (!mountedRef.current || controller.signal.aborted) return;
-        setMessages((prev) => [
-          ...prev.filter(
-            (message) => message.id !== userMessage.id && message.id !== assistantMessage.id,
-          ),
-          userMessage,
-          assistantMessage,
-        ]);
-        setPending(null);
-        haptics.light();
-      } catch {
-        if (!mountedRef.current || controller.signal.aborted) return;
-        // Keep the bubble (and therefore the typed text) and offer a Retry.
-        setPending({ clientMessageId, content, idempotencyKey, status: "failed" });
-        setText((draft) => draft || content);
-        haptics.error();
-      } finally {
-        if (activeSendRef.current === controller) {
-          activeSendRef.current = null;
-          clearTypingTimer();
-          if (mountedRef.current) {
-            setAwaitingReply(false);
-            setSending(false);
-          }
-        }
-      }
+  const focusWith = useCallback(
+    (text: string) => {
+      setDraft(text);
+      inputRef.current?.focus();
     },
-    [conversation, clearTypingTimer],
+    [setDraft],
   );
 
-  const handleSend = useCallback(async () => {
-    const trimmedText = text.trim();
-    if (!trimmedText || activeSendRef.current || deletingRef.current || !conversation) return;
-    setText("");
-    if (pending?.status === "failed" && pending.content === trimmedText) {
-      await deliverMessage(pending.content, pending.clientMessageId, pending.idempotencyKey);
-      return;
-    }
-    // Both ids have to be UUIDs: the backend validates the Idempotency-Key
-    // header and the clientMessageId of the message body.
-    const clientMessageId = generateUuid();
-    const idempotencyKey = generateUuid();
-    await deliverMessage(trimmedText, clientMessageId, idempotencyKey);
-  }, [text, pending, conversation, deliverMessage]);
+  const handleSend = useCallback(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    void send();
+  }, [send]);
 
-  const handleRetry = useCallback(async () => {
-    if (!pending || pending.status !== "failed" || sending) return;
-    setText((draft) => (draft.trim() === pending.content ? "" : draft));
-    await deliverMessage(pending.content, pending.clientMessageId, pending.idempotencyKey);
-  }, [pending, sending, deliverMessage]);
-
-  const handleSuggestedTap = useCallback((suggestion: string) => {
-    setText(suggestion);
-    inputRef.current?.focus();
-  }, []);
-
-  const handleExit = useCallback(() => {
+  const handleBack = useCallback(() => {
     Keyboard.dismiss();
-    router.back();
+    if (router.canGoBack?.()) router.back();
+    else router.replace("/(tabs)/chat");
   }, []);
 
-  const handleDelete = useCallback(async () => {
-    if (!conversation || deletingRef.current) return;
-    deletingRef.current = true;
-    setDeleting(true);
-    setDeleteError(null);
-    activeSendRef.current?.abort();
-    activeSendRef.current = null;
-    setSending(false);
-    clearTypingTimer();
-    setAwaitingReply(false);
-    setPending((message) => (message ? { ...message, status: "failed" } : null));
-    try {
-      await deleteConversation(conversation.id);
-      if (!mountedRef.current) return;
-      setShowDeleteConfirm(false);
-      haptics.success();
-      router.back();
-    } catch (err) {
-      if (mountedRef.current) setDeleteError(err);
-    } finally {
-      deletingRef.current = false;
-      if (mountedRef.current) setDeleting(false);
-    }
-  }, [conversation, clearTypingTimer]);
+  const handleConfirmDelete = useCallback(async () => {
+    const deleted = await remove();
+    if (!deleted) return;
+    setConfirmingDelete(false);
+    router.back();
+  }, [remove]);
+
+  const renderItem = useCallback<ListRenderItem<ListItem>>(
+    ({ item }) => {
+      if (item.kind === "outgoing") {
+        const { outgoing: message } = item;
+        return (
+          <UserMessage
+            content={message.content}
+            status={message.status}
+            onRetry={
+              message.status === "failed" ? () => void retry(message.clientMessageId) : undefined
+            }
+            onDiscard={
+              message.status === "failed" ? () => discard(message.clientMessageId) : undefined
+            }
+          />
+        );
+      }
+      if (item.message.role === "user") return <UserMessage content={item.message.content} />;
+      return (
+        <AssistantMessage
+          message={item.message}
+          sourceId={conversation?.sourceId}
+          showFollowUps={item.isLatestAssistant}
+          onFollowUp={focusWith}
+        />
+      );
+    },
+    [retry, discard, conversation?.sourceId, focusWith],
+  );
 
   if (!isAuthenticated) return null;
 
-  const placeholderHeader = (
-    <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.closeButton}
-        onPress={handleExit}
-        accessibilityLabel={i18n.t("common.close")}
-      >
-        <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-      </TouchableOpacity>
-      <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-        {i18n.t("navigation.chat")}
-      </Text>
-      <View style={{ width: 40 }} />
-    </View>
+  const title = conversation ? conversationTitle(conversation) : i18n.t("navigation.chat");
+  const subtitle = conversation?.sourceId
+    ? (sourceTitle ?? i18n.t("chat.newChatWithSource"))
+    : conversation
+      ? i18n.t("chat.generalDescriptionShort")
+      : null;
+  const headerIcon = conversation?.sourceId ? "file-document-outline" : "message-text-outline";
+
+  const header = (
+    <ConversationHeader
+      title={title}
+      subtitle={subtitle}
+      icon={conversation ? headerIcon : undefined}
+      onBack={handleBack}
+      onDelete={
+        conversation
+          ? () => {
+              Keyboard.dismiss();
+              chat.clearDeleteError();
+              setConfirmingDelete(true);
+            }
+          : undefined
+      }
+      deleteDisabled={chat.deleting}
+    />
   );
 
-  if (loading) {
+  if (chat.loading && !conversation) {
     return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        {placeholderHeader}
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+      <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+        {header}
+        <View style={styles.centered}>
           <ActivityIndicator color={theme.colors.primary} size="large" />
         </View>
       </SafeAreaView>
     );
   }
 
-  if (loadError) {
+  if (chat.loadError || !conversation) {
     return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        {placeholderHeader}
-        <ErrorState error={loadError} onRetry={fetchConversation} />
-      </SafeAreaView>
-    );
-  }
-
-  if (!conversation) {
-    return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        {placeholderHeader}
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
+      <SafeAreaView style={styles.screen} edges={["top", "left", "right"]}>
+        {header}
+        <View style={styles.centered}>
+          <ErrorState error={chat.loadError} onRetry={chat.reload} style={styles.errorState} />
         </View>
       </SafeAreaView>
     );
   }
+
+  const isEmpty = items.length === 0 && !chat.awaitingReply;
+
+  const loadEarlierFooter = chat.hasEarlier ? (
+    <View style={styles.earlier}>
+      {chat.loadingEarlier ? (
+        <ActivityIndicator size="small" color={theme.colors.onSurfaceVariant} />
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void chat.loadEarlier()}
+          style={({ pressed }) => [styles.earlierButton, pressed && styles.earlierPressed]}
+        >
+          <Text style={[styles.earlierText, chat.earlierError ? styles.earlierError : null]}>
+            {i18n.t(chat.earlierError ? "chat.loadEarlierFailed" : "chat.loadEarlier")}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  ) : undefined;
 
   return (
-    <SafeAreaView
-      edges={["top", "left", "right"]}
-      style={[{ backgroundColor: theme.colors.background }, styles.container]}
+    <KeyboardAvoidingView
+      style={styles.screen}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={handleExit}
-          accessibilityLabel={i18n.t("common.close")}
-        >
-          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-        </TouchableOpacity>
-        <Text numberOfLines={1} style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-          {conversation.title ||
-            (conversation.sourceId ? i18n.t("chat.newChatWithSource") : i18n.t("chat.newChat"))}
-        </Text>
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={() => {
-            Keyboard.dismiss();
-            setDeleteError(null);
-            setShowDeleteConfirm(true);
-          }}
-          accessibilityLabel={i18n.t("common.delete")}
-        >
-          <Text style={[{ color: theme.colors.error, fontSize: 20 }]}>🗑️</Text>
-        </TouchableOpacity>
-      </View>
-
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-      >
-        <ScrollView
-          ref={messagesEndRef}
-          style={{ flex: 1 }}
-          contentContainerStyle={styles.messagesContainer}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          onContentSizeChange={scrollToBottom}
-          onLayout={scrollToBottom}
-          showsVerticalScrollIndicator={false}
-        >
-          {messages.length === 0 && !pending && (
-            <View style={styles.emptyState}>
-              <Text style={[{ color: theme.colors.onSurface }, styles.emptyIllustration]}>💬</Text>
-              <Text style={[styles.emptyTitle, { color: theme.colors.onSurface }]}>
-                {i18n.t("chat.emptyConversation")}
-              </Text>
-              <Text style={[{ color: theme.colors.onSurface }, styles.emptyDesc]}>
-                {i18n.t("chat.placeholder")}
-              </Text>
-            </View>
-          )}
-          {messages.map((msg) => (
-            <ChatBubble
-              key={msg.id}
-              message={msg}
-              sourceId={conversation.sourceId}
-              onFollowUpPress={handleSuggestedTap}
-            />
-          ))}
-
-          {pending && (
-            <ChatBubble
-              key={pending.clientMessageId}
-              message={{
-                id: `pending-${pending.clientMessageId}`,
-                conversationId: conversation.id,
-                role: "user",
-                content: pending.content,
-                grounding: null,
-                citations: [],
-                suggestedFollowUps: [],
-                clientMessageId: pending.clientMessageId,
-                createdAt: new Date().toISOString(),
-              }}
-              status={pending.status}
-              onRetry={handleRetry}
+      <SafeAreaView style={styles.flex} edges={["top", "left", "right"]}>
+        {header}
+        <View style={styles.flex}>
+          {isEmpty ? (
+            <ConversationEmptyState hasSource={!!conversation.sourceId} onPickStarter={focusWith} />
+          ) : (
+            <FlatList
+              ref={listRef}
+              inverted
+              data={items}
+              keyExtractor={(item) => item.key}
+              renderItem={renderItem}
+              contentContainerStyle={styles.listContent}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              ListHeaderComponent={chat.awaitingReply ? <TypingIndicator /> : undefined}
+              ListFooterComponent={loadEarlierFooter}
+              onEndReached={chat.earlierError ? undefined : () => void chat.loadEarlier()}
+              onEndReachedThreshold={0.2}
+              showsVerticalScrollIndicator={false}
             />
           )}
-
-          {awaitingReply && (
-            <View style={styles.typingIndicator} accessibilityLabel={i18n.t("chat.typing")}>
-              <ActivityIndicator size="small" color={theme.colors.onSurfaceVariant} />
-              <Text style={[{ color: theme.colors.onSurface }, styles.typingText]}>
-                {i18n.t("chat.typing")}
-              </Text>
-            </View>
-          )}
-        </ScrollView>
-
-        <View
-          style={[
-            styles.inputContainer,
-            { paddingBottom: keyboardVisible ? 12 : Math.max(insets.bottom, 12) },
-          ]}
-        >
-          <View style={styles.inputWrapper}>
-            <TextInput
-              ref={inputRef}
-              style={[{ color: theme.colors.onSurface }, styles.textInput]}
-              placeholder={i18n.t("chat.placeholder")}
-              value={text}
-              onChangeText={setText}
-              multiline
-              maxLength={MAX_MESSAGE_CHARS}
-              placeholderTextColor={theme.colors.onSurfaceVariant}
-              onSubmitEditing={handleSend}
-              blurOnSubmit={false}
-              editable
-              accessibilityLabel={i18n.t("chat.placeholder")}
-            />
-            <TouchableOpacity
-              style={[
-                styles.sendButton,
-                (!text.trim() || sending || deleting) && styles.sendButtonDisabled,
-              ]}
-              onPress={handleSend}
-              disabled={!text.trim() || sending || deleting}
-              activeOpacity={0.8}
-              accessibilityLabel={i18n.t("chat.send")}
-              accessibilityRole="button"
-            >
-              {sending ? (
-                <ActivityIndicator color={theme.colors.onPrimary} />
-              ) : (
-                <Text style={[{ color: theme.colors.onPrimary, fontSize: 20 }]}>➤</Text>
-              )}
-            </TouchableOpacity>
-          </View>
-          <Text style={[{ color: theme.colors.onSurface }, styles.charCount]}>
-            {i18n.t("chat.charLimit", { count: text.length, max: MAX_MESSAGE_CHARS })}
-          </Text>
         </View>
-      </KeyboardAvoidingView>
+        <Composer
+          ref={inputRef}
+          value={chat.draft}
+          onChangeText={setDraft}
+          onSend={handleSend}
+          sending={chat.sending}
+          disabled={chat.deleting}
+          bottomInset={keyboardVisible ? 0 : insets.bottom}
+        />
+      </SafeAreaView>
 
-      {showDeleteConfirm && (
-        <Modal
-          visible={showDeleteConfirm}
-          animationType="fade"
-          transparent
-          onRequestClose={() => {
-            if (!deleting) setShowDeleteConfirm(false);
-          }}
-        >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
-                {i18n.t("chat.deleteTitle")}
-              </Text>
-              {deleteError ? <ErrorState error={deleteError} /> : null}
-              <Text style={[styles.modalText, { color: theme.colors.onSurface }]}>
-                {i18n.t("chat.deleteConfirm")}
-              </Text>
-              <View style={styles.modalButtons}>
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.modalButtonCancel]}
-                  accessibilityRole="button"
-                  disabled={deleting}
-                  onPress={() => setShowDeleteConfirm(false)}
-                  activeOpacity={0.9}
-                >
-                  <Text style={[styles.modalButtonText, styles.modalButtonTextCancel]}>
-                    {i18n.t("common.cancel")}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.modalButton, styles.modalButtonConfirm]}
-                  accessibilityRole="button"
-                  accessibilityLabel={i18n.t("chat.deleteTitle")}
-                  disabled={deleting}
-                  onPress={handleDelete}
-                  activeOpacity={0.9}
-                >
-                  {deleting ? (
-                    <ActivityIndicator color={theme.colors.onError} />
-                  ) : (
-                    <Text style={[styles.modalButtonText, styles.modalButtonTextConfirm]}>
-                      {i18n.t("common.delete")}
-                    </Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      )}
-    </SafeAreaView>
+      {confirmingDelete ? (
+        <DeleteConversationDialog
+          visible
+          deleting={chat.deleting}
+          error={chat.deleteError}
+          onCancel={() => setConfirmingDelete(false)}
+          onConfirm={() => void handleConfirmDelete()}
+        />
+      ) : null}
+    </KeyboardAvoidingView>
   );
 }
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: theme.colors.background,
+    },
+    flex: {
+      flex: 1,
+    },
+    centered: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      padding: 24,
+    },
+    errorState: {
+      alignSelf: "stretch",
+    },
+    listContent: {
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+    },
+    earlier: {
+      alignItems: "center",
+      paddingVertical: 12,
+    },
+    earlierButton: {
+      minHeight: 36,
+      justifyContent: "center",
+      paddingHorizontal: 14,
+      borderRadius: 18,
+    },
+    earlierPressed: {
+      backgroundColor: theme.colors.surfaceVariant,
+    },
+    earlierText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: theme.colors.primary,
+    },
+    earlierError: {
+      color: theme.colors.error,
+    },
+  });

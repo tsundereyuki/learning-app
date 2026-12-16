@@ -20,6 +20,14 @@ describe("recording regressions", () => {
     expect(decodeDisplayName("%E0broken")).toBe("%E0broken");
   });
 
+  it("leaves non-plain objects such as dates and binary payloads untouched", () => {
+    const date = new Date(0);
+    const buffer = new ArrayBuffer(4);
+    const result = normalizeDisplayNames({ at: date, data: buffer });
+    expect(result.at).toBe(date);
+    expect(result.data).toBe(buffer);
+  });
+
   it("opens running jobs using their source relation instead of an empty result", () => {
     expect(getJobTarget({ result: null, sourceId: "source-1" } as Job)).toBe("/source/source-1");
     expect(

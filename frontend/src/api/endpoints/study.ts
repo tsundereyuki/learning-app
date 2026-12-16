@@ -33,7 +33,9 @@ export async function getStudySessions(params?: {
 }
 
 export async function getStudySession(id: string): Promise<StudySessionDetail> {
-  const response = await apiClient.get<StudySessionDetail>(`/study-sessions/${id}`);
+  const response = await apiClient.get<StudySessionDetail>(
+    `/study-sessions/${encodeURIComponent(id)}`,
+  );
   return response.data;
 }
 
@@ -42,7 +44,7 @@ export async function submitFlashcardAnswer(
   params: { itemId: string; rating: CardRating },
 ): Promise<AnswerResult> {
   const response = await apiClient.post<AnswerResult>(
-    `/study-sessions/${sessionId}/answers`,
+    `/study-sessions/${encodeURIComponent(sessionId)}/answers`,
     params,
   );
   return response.data;
@@ -53,7 +55,7 @@ export async function submitQuizAnswer(
   params: { itemId: string; choiceId?: string; text?: string },
 ): Promise<AnswerResult> {
   const response = await apiClient.post<AnswerResult>(
-    `/study-sessions/${sessionId}/answers`,
+    `/study-sessions/${encodeURIComponent(sessionId)}/answers`,
     params,
     { timeout: 35000 }, // short_answer grading can take up to 35 s
   );
@@ -61,6 +63,9 @@ export async function submitQuizAnswer(
 }
 
 export async function completeStudySession(sessionId: string): Promise<StudySession> {
-  const response = await apiClient.post<StudySession>(`/study-sessions/${sessionId}/complete`, {});
+  const response = await apiClient.post<StudySession>(
+    `/study-sessions/${encodeURIComponent(sessionId)}/complete`,
+    {},
+  );
   return response.data;
 }

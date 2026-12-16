@@ -1,18 +1,23 @@
 import { Text } from "@/components/ui/Typography";
 import { haptics } from "@/lib/haptics";
 import { tokens } from "@/theme/tokens";
-import { useAppTheme } from "@/theme/useAppTheme";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import type React from "react";
 import {
   ActivityIndicator,
+  Pressable,
   type StyleProp,
   StyleSheet,
   type TextStyle,
-  TouchableOpacity,
+  View,
   type ViewStyle,
 } from "react-native";
+import { Icon, type IconName, isIconName } from "./Icon";
 
-interface ButtonProps {
+export type ButtonVariant = "primary" | "secondary" | "tonal" | "ghost" | "destructive";
+export type ButtonSize = "sm" | "md" | "lg";
+
+export interface ButtonProps {
   label: string;
   onPress: () => void | Promise<void>;
   loading?: boolean;
@@ -20,24 +25,85 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
   textStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
-  icon?: React.ReactNode;
+  accessibilityHint?: string;
+  /** An icon name from the icon set, or any element, shown before the label. */
+  icon?: IconName | React.ReactNode;
+  /** Icon shown after the label (e.g. a chevron). */
+  trailingIcon?: IconName;
   testID?: string;
+  size?: ButtonSize;
+  /** Stretch to the width of the parent. */
+  fullWidth?: boolean;
 }
 
-interface IconButtonProps extends Omit<ButtonProps, "label" | "textStyle" | "icon"> {
-  icon: React.ReactNode;
+export interface IconButtonProps
+  extends Omit<
+    ButtonProps,
+    "label" | "textStyle" | "icon" | "trailingIcon" | "size" | "fullWidth"
+  > {
+  /** An icon name from the icon set, or any element. */
+  icon: IconName | React.ReactNode;
   size?: number;
+  /** `plain` (default) has no fill, `tonal` a subtle fill, `filled` the primary color. */
+  variant?: "plain" | "tonal" | "filled";
+  /** Color of a named icon; defaults to a color matching the variant. */
+  iconColor?: string;
 }
 
-export function PrimaryButton(props: ButtonProps) {
-  return <TextButton {...props} variant="primary" />;
+const HEIGHTS: Record<ButtonSize, number> = { sm: 36, md: tokens.layout.controlHeight, lg: 56 };
+const PADDING: Record<ButtonSize, number> = {
+  sm: tokens.spacing.md,
+  md: tokens.spacing.xl,
+  lg: tokens.spacing["2xl"],
+};
+const FONT_SIZE: Record<ButtonSize, number> = { sm: 14, md: 16, lg: 17 };
+
+function variantColors(variant: ButtonVariant, disabled: boolean, { colors }: AppTheme) {
+  if (disabled) {
+    const filled = variant === "primary" || variant === "tonal" || variant === "destructive";
+    return {
+      background: filled ? colors.surfaceVariant : "transparent",
+      border: variant === "secondary" ? colors.outlineVariant : "transparent",
+      text: colors.outline,
+    };
+  }
+  switch (variant) {
+    case "primary":
+      return { background: colors.primary, border: "transparent", text: colors.onPrimary };
+    case "secondary":
+      return { background: "transparent", border: colors.outline, text: colors.primary };
+    case "tonal":
+      return {
+        background: colors.primaryContainer,
+        border: "transparent",
+        text: colors.onPrimaryContainer,
+      };
+    case "ghost":
+      return { background: "transparent", border: "transparent", text: colors.primary };
+    case "destructive":
+      return { background: colors.error, border: "transparent", text: colors.onError };
+  }
 }
 
-export function SecondaryButton(props: ButtonProps) {
-  return <TextButton {...props} variant="secondary" />;
+/** Runs a press handler without leaking an unhandled promise rejection. */
+function runPress(onPress: () => void | Promise<void>) {
+  haptics.light();
+  const result = onPress();
+  if (result && typeof (result as Promise<void>).catch === "function") {
+    // The caller owns error reporting; an async handler must never crash the app.
+    (result as Promise<void>).catch((error: unknown) => {
+      if (__DEV__) console.warn("Unhandled error in button press handler", error);
+    });
+  }
 }
 
-function TextButton({
+function renderIcon(icon: IconName | React.ReactNode, color: string, size: number) {
+  if (isIconName(icon)) return <Icon name={icon} size={size} color={color} />;
+  return icon;
+}
+
+/** The app's button. Prefer this over the legacy Primary/SecondaryButton wrappers. */
+export function Button({
   label,
   onPress,
   loading = false,
@@ -45,70 +111,83 @@ function TextButton({
   style,
   textStyle,
   accessibilityLabel,
+  accessibilityHint,
   icon,
+  trailingIcon,
   testID,
-  variant,
-}: ButtonProps & { variant: "primary" | "secondary" }) {
-  const { colors } = useAppTheme();
-  const primary = variant === "primary";
+  size = "md",
+  fullWidth = false,
+  variant = "primary",
+}: ButtonProps & { variant?: ButtonVariant }) {
+  const theme = useAppTheme();
   const inactive = disabled || loading;
-  const textColor = primary
-    ? disabled
-      ? colors.onSurfaceVariant
-      : colors.onPrimary
-    : disabled
-      ? colors.outline
-      : colors.primary;
-  const handlePress = () => {
-    if (inactive) return;
-    haptics.light();
-    onPress();
-  };
+  const palette = variantColors(variant, disabled, theme);
+  const iconSize = size === "sm" ? 16 : 20;
 
   return (
-    <TouchableOpacity
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || label}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       testID={testID}
-      activeOpacity={primary ? 0.82 : 0.78}
-      onPress={handlePress}
+      onPress={() => {
+        if (!inactive) runPress(onPress);
+      }}
       disabled={inactive}
-      style={[
+      style={({ pressed }) => [
         styles.base,
-        primary ? styles.primaryShadow : styles.outline,
-        primary
-          ? {
-              backgroundColor: disabled ? colors.surfaceVariant : colors.primary,
-              shadowColor: colors.primary,
-            }
-          : {
-              backgroundColor: "transparent",
-              borderColor: disabled ? colors.outlineVariant : colors.outline,
-            },
+        {
+          minHeight: HEIGHTS[size],
+          paddingHorizontal: PADDING[size],
+          backgroundColor: palette.background,
+          borderColor: palette.border,
+          borderWidth: variant === "secondary" ? 1 : 0,
+          opacity: pressed ? 0.85 : 1,
+        },
+        fullWidth && styles.fullWidth,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={primary ? colors.onPrimary : colors.primary} size="small" />
+        <ActivityIndicator color={palette.text} size="small" />
       ) : (
-        <>
-          {icon}
+        <View style={styles.content}>
+          {icon ? renderIcon(icon, palette.text, iconSize) : null}
           <Text
-            style={[
-              styles.text,
-              { fontWeight: primary ? "700" : "600", color: textColor, marginLeft: icon ? 8 : 0 },
-              textStyle,
-            ]}
+            numberOfLines={1}
+            style={[styles.text, { fontSize: FONT_SIZE[size], color: palette.text }, textStyle]}
           >
             {label}
           </Text>
-        </>
+          {trailingIcon ? <Icon name={trailingIcon} size={iconSize} color={palette.text} /> : null}
+        </View>
       )}
-    </TouchableOpacity>
+    </Pressable>
   );
 }
 
+/** Filled call-to-action button. */
+export function PrimaryButton(props: ButtonProps) {
+  return <Button {...props} variant="primary" />;
+}
+
+/** Outlined secondary action button. */
+export function SecondaryButton(props: ButtonProps) {
+  return <Button {...props} variant="secondary" />;
+}
+
+/** Low-emphasis text button (e.g. "Skip", "View all"). */
+export function GhostButton(props: ButtonProps) {
+  return <Button {...props} variant="ghost" />;
+}
+
+/** Filled button for irreversible actions. */
+export function DestructiveButton(props: ButtonProps) {
+  return <Button {...props} variant="destructive" />;
+}
+
+/** A square, icon-only button. Always pass an `accessibilityLabel`. */
 export function IconButton({
   icon,
   onPress,
@@ -117,56 +196,80 @@ export function IconButton({
   disabled = false,
   style,
   accessibilityLabel,
+  accessibilityHint,
   testID,
+  variant = "plain",
+  iconColor,
 }: IconButtonProps) {
   const { colors } = useAppTheme();
   const inactive = disabled || loading;
+  const background =
+    variant === "filled"
+      ? disabled
+        ? colors.surfaceVariant
+        : colors.primary
+      : variant === "tonal"
+        ? colors.surfaceVariant
+        : "transparent";
+  const foreground =
+    iconColor ??
+    (disabled ? colors.outline : variant === "filled" ? colors.onPrimary : colors.onSurface);
+  // Keep the touch target at least 44pt even for small visual buttons.
+  const hitSlop = Math.max(0, (tokens.layout.minTouchTarget - size) / 2);
+
   return (
-    <TouchableOpacity
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       testID={testID}
-      activeOpacity={0.7}
       disabled={inactive}
+      hitSlop={hitSlop}
       onPress={() => {
-        if (inactive) return;
-        haptics.light();
-        onPress();
+        if (!inactive) runPress(onPress);
       }}
-      style={[
+      style={({ pressed }) => [
         styles.iconBase,
         {
           width: size,
           height: size,
-          backgroundColor: disabled ? colors.surfaceVariant : colors.surface,
+          backgroundColor: pressed && variant === "plain" ? colors.surfaceVariant : background,
+          opacity: pressed && variant !== "plain" ? 0.85 : 1,
         },
         style,
       ]}
     >
-      {loading ? <ActivityIndicator color={colors.primary} size="small" /> : icon}
-    </TouchableOpacity>
+      {loading ? (
+        <ActivityIndicator color={foreground} size="small" />
+      ) : (
+        renderIcon(icon, foreground, Math.round(size * 0.55))
+      )}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 52,
-    minWidth: 44,
-    borderRadius: tokens.radii.full,
+    minWidth: tokens.layout.minTouchTarget,
+    borderRadius: tokens.radii.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingVertical: tokens.spacing.sm,
   },
-  primaryShadow: {
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    elevation: 4,
+  fullWidth: { alignSelf: "stretch" },
+  content: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: tokens.spacing.sm,
+    flexShrink: 1,
   },
-  outline: { borderWidth: 1.5 },
-  text: { fontSize: 16, textAlign: "center" },
-  iconBase: { borderRadius: tokens.radii.full, alignItems: "center", justifyContent: "center" },
+  text: { fontWeight: "600", textAlign: "center", flexShrink: 1 },
+  iconBase: {
+    borderRadius: tokens.radii.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

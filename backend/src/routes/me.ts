@@ -1,26 +1,22 @@
 import { eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
+import { env } from "../config/env.ts";
 import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { formatUserResponse } from "../services/auth.ts";
 import { clerkClient } from "../services/clerk-gateway.ts";
 import { storage } from "../storage/local.ts";
+import { levelSchema } from "./schemas.ts";
 
 export const meRoutes = new Elysia({ prefix: "/v1/me" })
   .use(authPlugin)
-  .get(
-    "",
-    ({ user }) => {
-      return user;
+  .get("", ({ user }) => user, {
+    detail: {
+      tags: ["User"],
+      summary: "Get current user profile",
     },
-    {
-      detail: {
-        tags: ["User"],
-        summary: "Get current user profile",
-      },
-    },
-  )
+  })
   .patch(
     "",
     async ({ user, body }) => {
@@ -48,15 +44,7 @@ export const meRoutes = new Elysia({ prefix: "/v1/me" })
             contentLanguage: t.Optional(
               t.Union([t.Literal("auto"), t.Literal("th"), t.Literal("en")]),
             ),
-            level: t.Optional(
-              t.Union([
-                t.Literal("primary"),
-                t.Literal("lower_secondary"),
-                t.Literal("upper_secondary"),
-                t.Literal("university"),
-                t.Literal("general"),
-              ]),
-            ),
+            level: t.Optional(levelSchema),
             theme: t.Optional(
               t.Union([t.Literal("system"), t.Literal("light"), t.Literal("dark")]),
             ),
@@ -72,6 +60,16 @@ export const meRoutes = new Elysia({ prefix: "/v1/me" })
   .put(
     "/consent",
     async ({ user, body }) => {
+      // Consent is only valid for the terms the client actually showed: the current version.
+      if (body.version !== env.CONSENT_VERSION) {
+        throw new AppError("VALIDATION_ERROR", {
+          message: "Consent version is outdated; reload the current terms",
+          details: {
+            fields: [{ path: "/version", message: "Must match the current consent version" }],
+            currentVersion: env.CONSENT_VERSION,
+          },
+        });
+      }
       const [updated] = await getDb()
         .update(schema.users)
         .set({
@@ -87,11 +85,12 @@ export const meRoutes = new Elysia({ prefix: "/v1/me" })
     {
       body: t.Object({
         aiProcessing: t.Literal(true),
-        version: t.String({ minLength: 1 }),
+        version: t.String({ minLength: 1, maxLength: 64 }),
       }),
       detail: {
         tags: ["User"],
         summary: "Record user consent for AI processing",
+        description: "`version` must equal `consentVersion` from GET /v1/meta.",
       },
     },
   )
@@ -134,6 +133,7 @@ export const meRoutes = new Elysia({ prefix: "/v1/me" })
       detail: {
         tags: ["User"],
         summary: "Hard delete user account and all data",
+        description: 'Requires the JSON body `{ "confirm": "DELETE" }`. Returns 204.',
       },
     },
   );

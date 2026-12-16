@@ -58,7 +58,9 @@ export function sniffBytes(buffer: Uint8Array): SniffResult {
     return { kind: "pdf", mime: "application/pdf", sourceKind: "pdf" };
   }
 
-  // 5. DOCX: ZIP magic PK\x03\x04
+  // 5. DOCX: ZIP magic PK\x03\x04 containing word/document.xml. Entry names appear in the local
+  // headers and in the central directory at the end, so search the whole archive; other OpenXML
+  // formats (xlsx, pptx) share [Content_Types].xml and must not be mistaken for Word documents.
   if (
     buffer.length >= 4 &&
     buffer[0] === 0x50 &&
@@ -66,31 +68,50 @@ export function sniffBytes(buffer: Uint8Array): SniffResult {
     buffer[2] === 0x03 &&
     buffer[3] === 0x04
   ) {
-    // Check if it looks like an OpenXML document (has word/ or [Content_Types].xml in raw bytes)
-    const headerSlice = buffer.subarray(0, Math.min(buffer.length, 4096));
-    const headerStr = new TextDecoder("latin1").decode(headerSlice);
-    if (headerStr.includes("[Content_Types].xml") || headerStr.includes("word/")) {
+    if (
+      Buffer.from(buffer.buffer, buffer.byteOffset, buffer.byteLength).includes("word/document")
+    ) {
       return {
         kind: "docx",
         mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         sourceKind: "docx",
       };
     }
+    return UNSUPPORTED;
   }
 
-  // 6. TXT: Check for no NUL bytes and valid UTF-8/legacy text
-  let hasNull = false;
-  const checkLen = Math.min(buffer.length, 8192);
-  for (let i = 0; i < checkLen; i++) {
-    if (buffer[i] === 0x00) {
-      hasNull = true;
-      break;
-    }
-  }
-
-  if (!hasNull) {
+  // 6. TXT: a UTF-16 byte-order mark, or no NUL bytes and few control characters.
+  if (
+    buffer.length >= 2 &&
+    ((buffer[0] === 0xff && buffer[1] === 0xfe) || (buffer[0] === 0xfe && buffer[1] === 0xff))
+  ) {
     return { kind: "txt", mime: "text/plain", sourceKind: "txt" };
   }
 
-  return { kind: "unknown", mime: "application/octet-stream", sourceKind: "unsupported" };
+  const checkLen = Math.min(buffer.length, 8192);
+  let controlCount = 0;
+  for (let i = 0; i < checkLen; i++) {
+    const byte = buffer[i];
+    if (byte === 0x00) return UNSUPPORTED;
+    // Control bytes other than tab, newline, form feed, carriage return and escape.
+    if (
+      byte < 0x20 &&
+      byte !== 0x09 &&
+      byte !== 0x0a &&
+      byte !== 0x0c &&
+      byte !== 0x0d &&
+      byte !== 0x1b
+    ) {
+      controlCount++;
+    }
+  }
+  if (controlCount / checkLen > 0.1) return UNSUPPORTED;
+
+  return { kind: "txt", mime: "text/plain", sourceKind: "txt" };
 }
+
+const UNSUPPORTED: SniffResult = {
+  kind: "unknown",
+  mime: "application/octet-stream",
+  sourceKind: "unsupported",
+};

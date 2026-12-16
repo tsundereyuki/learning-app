@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 
 PACKAGE = "cc.rynni.studyapp"
-API_URL = "https://learning-app-api.rynni.cc"
+API_URL = "https://notespark.yuki.in.th"
 SIGNING_CERTIFICATE = "5ca2c8673e0a1330026b0c4f6c67b2b31d2e3cbb2b362ce2e8766956556e195a"
 
 

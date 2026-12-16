@@ -1,10 +1,11 @@
 import { localizeError } from "@/api/errors";
 import { Text } from "@/components/ui/Typography";
-import i18n from "@/i18n";
 import { tokens } from "@/theme/tokens";
 import { useAppTheme } from "@/theme/useAppTheme";
+import { useTranslation } from "react-i18next";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
-import { PrimaryButton } from "./Buttons";
+import { SecondaryButton } from "./Buttons";
+import { Icon, type IconName } from "./Icon";
 
 interface ErrorStateProps {
   error: unknown;
@@ -12,33 +13,71 @@ interface ErrorStateProps {
   style?: StyleProp<ViewStyle>;
   /** Overrides the localized message derived from `error`. */
   message?: string;
+  /** Overrides the default "Something went wrong" title. */
+  title?: string;
+  /** `card` (default) is a bordered block; `inline` is a compact row for forms. */
+  variant?: "card" | "inline";
+  icon?: IconName;
+  testID?: string;
 }
 
-export function ErrorState({ error, onRetry, style, message }: ErrorStateProps) {
+/** Explains a failure in plain language and offers a retry when possible. */
+export function ErrorState({
+  error,
+  onRetry,
+  style,
+  message,
+  title,
+  variant = "card",
+  icon = "alert-circle-outline",
+  testID = "error-state",
+}: ErrorStateProps) {
   const { colors } = useAppTheme();
+  const { t } = useTranslation();
+  const text = message || localizeError(error);
+
+  if (variant === "inline") {
+    return (
+      <View
+        testID={testID}
+        accessible
+        accessibilityRole="alert"
+        style={[styles.inline, { backgroundColor: colors.errorContainer }, style]}
+      >
+        <Icon name={icon} size="md" color={colors.onErrorContainer} />
+        <Text variant="bodySmall" style={[styles.inlineText, { color: colors.onErrorContainer }]}>
+          {text}
+        </Text>
+        {onRetry ? <SecondaryButton label={t("common.retry")} onPress={onRetry} size="sm" /> : null}
+      </View>
+    );
+  }
 
   return (
     <View
-      accessible
+      testID={testID}
       accessibilityRole="alert"
       style={[
-        styles.container,
+        styles.card,
         { backgroundColor: colors.surface, borderColor: colors.outlineVariant },
         style,
       ]}
     >
       <View style={[styles.iconCircle, { backgroundColor: colors.errorContainer }]}>
-        <Text style={[styles.exclamation, { color: colors.error }]}>!</Text>
+        <Icon name={icon} size="lg" color={colors.error} />
       </View>
-      <Text style={[styles.title, { color: colors.onSurface }]}>{i18n.t("common.error")}</Text>
-      <Text style={[styles.message, { color: colors.onSurfaceVariant }]}>
-        {message || localizeError(error)}
+      <Text variant="subtitle" style={styles.center}>
+        {title ?? t("ui.errorTitle")}
+      </Text>
+      <Text variant="bodySmall" tone="muted" style={styles.center}>
+        {text}
       </Text>
       {onRetry ? (
-        <PrimaryButton
-          label={i18n.t("common.retry")}
+        <SecondaryButton
+          label={t("common.retry")}
           onPress={onRetry}
-          style={styles.retryButton}
+          icon="refresh"
+          style={styles.retry}
         />
       ) : null}
     </View>
@@ -46,38 +85,32 @@ export function ErrorState({ error, onRetry, style, message }: ErrorStateProps) 
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 24,
-    borderRadius: tokens.radii.xl,
+  card: {
+    padding: tokens.spacing["2xl"],
+    borderRadius: tokens.radii.lg,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    marginVertical: 12,
+    marginVertical: tokens.spacing.md,
+    gap: tokens.spacing.sm,
   },
   iconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48,
+    height: 48,
+    borderRadius: tokens.radii.full,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
+    marginBottom: tokens.spacing.xs,
   },
-  exclamation: {
-    fontSize: 28,
-    fontWeight: "700",
+  center: { textAlign: "center" },
+  retry: { minWidth: 160, marginTop: tokens.spacing.sm },
+  inline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: tokens.spacing.sm,
+    padding: tokens.spacing.md,
+    borderRadius: tokens.radii.md,
+    marginVertical: tokens.spacing.sm,
   },
-  title: {
-    fontSize: 18,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  message: {
-    fontSize: 14,
-    lineHeight: 22,
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  retryButton: {
-    minWidth: 140,
-  },
+  inlineText: { flex: 1 },
 });

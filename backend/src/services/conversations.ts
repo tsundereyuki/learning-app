@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, lt } from "drizzle-orm";
-import { resolveSourceRefs } from "../ai/pipeline/postprocess.ts";
+import { and, asc, desc, eq, gt, lt } from "drizzle-orm";
+import { buildSourceBlock } from "../ai/pipeline/generate.ts";
+import { resolveSourceRefs, stripEmoji } from "../ai/pipeline/postprocess.ts";
 import { SYSTEM_PROMPT_V1 } from "../ai/prompts/system.v1.ts";
 import { buildChatTaskPrompt } from "../ai/prompts/tasks.v1.ts";
 import { getGenerationProvider } from "../ai/providers/factory.ts";
@@ -9,7 +10,23 @@ import { AppError } from "../lib/errors.ts";
 import { generateId } from "../lib/ids.ts";
 import { type ChunkItem, rankChunksBM25 } from "../processing/retrieval.ts";
 import { checkAndIncrementChatQuota } from "./quota.ts";
-import { pageLimit, parseDateCursor } from "./serializers.ts";
+import { pageLimit, parseDateCursor, truncateText } from "./serializers.ts";
+
+type MessageRow = typeof schema.messages.$inferSelect;
+
+function serializeMessage(m: MessageRow) {
+  return {
+    id: m.id,
+    conversationId: m.conversationId,
+    role: m.role as "user" | "assistant",
+    content: m.content,
+    grounding: m.grounding,
+    citations: m.citations,
+    suggestedFollowUps: m.suggestedFollowUps,
+    clientMessageId: m.clientMessageId,
+    createdAt: m.createdAt.toISOString(),
+  };
+}
 
 export class ConversationService {
   public async createConversation(userId: string, title?: string, sourceId?: string | null) {
@@ -116,7 +133,7 @@ export class ConversationService {
           id: c.id,
           title: c.title,
           sourceId: c.sourceId,
-          lastMessagePreview: lastMsg?.content ? lastMsg.content.slice(0, 100) : null,
+          lastMessagePreview: lastMsg?.content ? truncateText(lastMsg.content, 100) : null,
           createdAt: c.createdAt.toISOString(),
           updatedAt: c.updatedAt.toISOString(),
         };
@@ -129,7 +146,9 @@ export class ConversationService {
   public async deleteConversation(userId: string, id: string) {
     await this.getConversation(userId, id); // Verify ownership
     // Messages cascade with the conversation.
-    await getDb().delete(schema.conversations).where(eq(schema.conversations.id, id));
+    await getDb()
+      .delete(schema.conversations)
+      .where(and(eq(schema.conversations.id, id), eq(schema.conversations.userId, userId)));
   }
 
   public async listMessages(params: {
@@ -162,19 +181,43 @@ export class ConversationService {
       nextCursor = msgs[msgs.length - 1].createdAt.toISOString();
     }
 
-    const items = msgs.map((m) => ({
-      id: m.id,
-      conversationId: m.conversationId,
-      role: m.role,
-      content: m.content,
-      grounding: m.grounding,
-      citations: m.citations,
-      suggestedFollowUps: m.suggestedFollowUps,
-      clientMessageId: m.clientMessageId,
-      createdAt: m.createdAt.toISOString(),
-    }));
+    return { items: msgs.map(serializeMessage), nextCursor };
+  }
 
-    return { items, nextCursor };
+  /** Returns the stored user message with `clientMessageId` and the reply that followed it. */
+  private async findExchange(conversationId: string, clientMessageId: string) {
+    if (!clientMessageId) return null;
+    const db = getDb();
+    const [userMessage] = await db
+      .select()
+      .from(schema.messages)
+      .where(
+        and(
+          eq(schema.messages.conversationId, conversationId),
+          eq(schema.messages.clientMessageId, clientMessageId),
+        ),
+      )
+      .limit(1);
+    if (!userMessage) return null;
+
+    const [assistantMessage] = await db
+      .select()
+      .from(schema.messages)
+      .where(
+        and(
+          eq(schema.messages.conversationId, conversationId),
+          eq(schema.messages.role, "assistant"),
+          gt(schema.messages.createdAt, userMessage.createdAt),
+        ),
+      )
+      .orderBy(asc(schema.messages.createdAt))
+      .limit(1);
+    if (!assistantMessage) return null;
+
+    return {
+      userMessage: serializeMessage(userMessage),
+      assistantMessage: serializeMessage(assistantMessage),
+    };
   }
 
   public async sendMessage(params: {
@@ -196,6 +239,11 @@ export class ConversationService {
 
     // 2. Load conversation
     const conv = await this.getConversation(userId, conversationId);
+
+    // A retried send (same clientMessageId) replays the stored exchange instead of asking the
+    // model again and charging quota twice.
+    const replay = await this.findExchange(conversationId, clientMessageId);
+    if (replay) return replay;
 
     // 3. Quota check
     await checkAndIncrementChatQuota(userId);
@@ -230,11 +278,7 @@ export class ConversationService {
         }
 
         const ranked = rankChunksBM25(content, allChunks, 6);
-        sourceContext = [
-          `<<<SOURCE title="${source.title}">>>`,
-          ...ranked.map((c) => `[${c.id} p${c.page ?? 1}] ${c.text}`),
-          "<<<END SOURCE>>>",
-        ].join("\n\n");
+        sourceContext = buildSourceBlock(source.title, source.language, ranked);
       }
     }
 
@@ -283,14 +327,20 @@ export class ConversationService {
         },
         { signal: abortController.signal },
       );
-      chatResult = res.data;
+      chatResult = {
+        ...res.data,
+        answer: stripEmoji(res.data.answer ?? "").trim(),
+        suggestedFollowUps: (res.data.suggestedFollowUps ?? [])
+          .map((followUp) => stripEmoji(followUp).trim())
+          .filter(Boolean),
+      };
     } finally {
       clearTimeout(timer);
     }
 
     // Post-process citations
     const citations = resolveSourceRefs(
-      chatResult.usedChunkIds.map((cid) => ({ chunkId: cid, page: null, quote: null })),
+      (chatResult.usedChunkIds ?? []).map((cid) => ({ chunkId: cid, page: null, quote: null })),
       chunksMap,
     );
 
@@ -299,9 +349,23 @@ export class ConversationService {
     const assistantMsgId = generateId();
     const now = new Date();
 
-    const newTitle = conv.title || content.slice(0, 40).trim();
+    const newTitle = conv.title || truncateText(content.trim(), 40).trim();
 
-    await db.transaction(async (tx) => {
+    const concurrent = await db.transaction(async (tx) => {
+      // The conversation may have been deleted while the model was answering.
+      const [current] = await tx
+        .select({ id: schema.conversations.id })
+        .from(schema.conversations)
+        .where(
+          and(eq(schema.conversations.id, conversationId), eq(schema.conversations.userId, userId)),
+        );
+      if (!current) {
+        throw new AppError("NOT_FOUND", { message: "Conversation not found" });
+      }
+      // A concurrent retry of the same send finished first: return its exchange.
+      const stored = await this.findExchange(conversationId, clientMessageId);
+      if (stored) return stored;
+
       await tx.insert(schema.messages).values({
         id: userMsgId,
         conversationId,
@@ -335,7 +399,9 @@ export class ConversationService {
           updatedAt: new Date(),
         })
         .where(eq(schema.conversations.id, conversationId));
+      return null;
     });
+    if (concurrent) return concurrent;
 
     return {
       userMessage: {

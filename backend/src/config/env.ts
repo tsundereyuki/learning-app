@@ -16,6 +16,8 @@ export const EnvSchema = Type.Object({
   STORAGE_DIR: Type.String({ default: "/data/storage" }),
   DOCS_ENABLED: Type.Boolean({ default: true }),
   CORS_ORIGINS: Type.String({ default: "" }),
+  // Only trust X-Forwarded-For / X-Real-IP when a reverse proxy sets them; clients can forge them.
+  TRUST_PROXY: Type.Boolean({ default: false }),
   CONSENT_VERSION: Type.String({ default: "2026-10-v1" }),
 
   // AI Mode

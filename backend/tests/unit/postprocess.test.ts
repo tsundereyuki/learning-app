@@ -137,3 +137,65 @@ describe("Post-Processing & Validation", () => {
     expect(processed.questions[0].correctChoiceId).toBe("false");
   });
 });
+
+describe("Quiz normalization", () => {
+  const base = {
+    acceptedAnswers: null,
+    modelAnswer: null,
+    explanation: "",
+    difficulty: "easy" as const,
+    sourceRefs: [],
+  };
+
+  it("relabels shuffled choices a-d and keeps the answer key pointing at the right text", () => {
+    for (let run = 0; run < 20; run++) {
+      const { questions } = postprocessQuiz(
+        {
+          questions: [
+            {
+              ...base,
+              id: "x",
+              type: "multiple_choice",
+              prompt: "Which is right?",
+              choices: [
+                { id: "a", text: "Right" },
+                { id: "b", text: "Wrong 1" },
+                { id: "c", text: "Wrong 2" },
+                { id: "d", text: "Wrong 3" },
+              ],
+              correctChoiceId: "a",
+            },
+          ],
+        },
+        new Map(),
+        1,
+      );
+      const [q] = questions;
+      expect(q.choices?.map((c) => c.id)).toEqual(["a", "b", "c", "d"]);
+      expect(q.choices?.find((c) => c.id === q.correctChoiceId)?.text).toBe("Right");
+    }
+  });
+
+  it("uses English true/false labels for English material and strips emoji", () => {
+    const { questions } = postprocessQuiz(
+      {
+        questions: [
+          {
+            ...base,
+            id: "x",
+            type: "true_false",
+            prompt: "Plants need light ✅",
+            choices: null,
+            correctChoiceId: "TRUE",
+          },
+        ],
+      },
+      new Map(),
+      1,
+      "en",
+    );
+    expect(questions[0].prompt).toBe("Plants need light");
+    expect(questions[0].choices?.map((c) => c.text)).toEqual(["True", "False"]);
+    expect(questions[0].correctChoiceId).toBe("true");
+  });
+});

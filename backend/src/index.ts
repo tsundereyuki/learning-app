@@ -7,6 +7,16 @@ import { worker } from "./worker/loop.ts";
 
 const HOUR_MS = 60 * 60 * 1000;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+// Room for multipart framing and text fields on top of the largest allowed upload.
+const MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
+
+/** Largest request body the server accepts: one document, or a full set of images. */
+function maxRequestBodySize(): number {
+  return (
+    Math.max(env.MAX_DOCUMENT_BYTES, env.MAX_IMAGE_BYTES * env.MAX_IMAGES_PER_SOURCE) +
+    MULTIPART_OVERHEAD_BYTES
+  );
+}
 
 async function runHousekeeping() {
   try {
@@ -18,8 +28,8 @@ async function runHousekeeping() {
     // Legacy refresh tokens from the pre-Clerk auth flow.
     await db.delete(schema.refreshTokens).where(lte(schema.refreshTokens.expiresAt, new Date()));
     logger.info("Housekeeping cycle completed");
-  } catch (err: any) {
-    logger.warn("Housekeeping failed", { error: err.message });
+  } catch (err) {
+    logger.warn("Housekeeping failed", { error: err instanceof Error ? err.message : String(err) });
   }
 }
 
@@ -38,7 +48,7 @@ async function bootstrap() {
   }
 
   const app = createServerApp();
-  app.listen(env.PORT, () => {
+  app.listen({ port: env.PORT, maxRequestBodySize: maxRequestBodySize() }, () => {
     logger.info(`Server listening on ${env.PUBLIC_BASE_URL} (Port ${env.PORT})`);
     if (env.DOCS_ENABLED) {
       logger.info(`Swagger documentation available at ${env.PUBLIC_BASE_URL}/docs`);
@@ -53,13 +63,21 @@ async function bootstrap() {
     clearInterval(housekeeping);
     // Let in-flight jobs return to the queue, but never let a hung job block exit.
     await Promise.race([
-      worker.stop().catch((err: any) => logger.warn("Worker stop failed", { error: err?.message })),
+      worker
+        .stop()
+        .catch((err) => logger.warn("Worker stop failed", { error: (err as Error)?.message })),
       Bun.sleep(SHUTDOWN_TIMEOUT_MS).then(() => logger.warn("Worker stop timed out")),
     ]);
     process.exit(0);
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  process.on("unhandledRejection", (reason) => {
+    logger.error("Unhandled promise rejection", {
+      error: reason instanceof Error ? reason.message : String(reason),
+      stack: reason instanceof Error ? reason.stack : undefined,
+    });
+  });
 }
 
 bootstrap().catch((err) => {

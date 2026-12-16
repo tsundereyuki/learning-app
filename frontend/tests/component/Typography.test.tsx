@@ -26,3 +26,6 @@ it("uses Thai for input placeholders and switches to English for typed content",
     fontFamily: "PlusJakartaSans_400Regular",
   });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);

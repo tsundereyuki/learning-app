@@ -1,58 +1,70 @@
 import { Elysia, t } from "elysia";
 import { AppError } from "../lib/errors.ts";
+import { sha256 } from "../lib/hash.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { idempotencyService } from "../services/idempotency.ts";
 import { serializeJob, serializeSource } from "../services/serializers.ts";
 import { sourceService } from "../services/sources.ts";
+import { idParams, paginationQuery, queryBoolean, requireIdempotencyKey } from "./schemas.ts";
+
+const sourceStatus = t.Union([
+  t.Literal("queued"),
+  t.Literal("processing"),
+  t.Literal("ready"),
+  t.Literal("partial"),
+  t.Literal("failed"),
+]);
+const sourceKind = t.Union([
+  t.Literal("images"),
+  t.Literal("txt"),
+  t.Literal("pdf"),
+  t.Literal("docx"),
+]);
+
+/** Normalises the multipart `files` field (one file or many) and rejects non-file entries. */
+function uploadedFiles(value: unknown): File[] {
+  const files = (Array.isArray(value) ? value : [value]).filter(
+    (entry) => entry !== undefined && entry !== null && entry !== "",
+  );
+  if (files.length === 0) {
+    throw new AppError("VALIDATION_ERROR", {
+      message: "At least one file must be uploaded",
+      details: { fields: [{ path: "/files", message: "Required" }] },
+    });
+  }
+  if (!files.every((file): file is File => file instanceof Blob)) {
+    throw new AppError("VALIDATION_ERROR", {
+      message: "Every files entry must be a file",
+      details: { fields: [{ path: "/files", message: "Expected file" }] },
+    });
+  }
+  return files;
+}
 
 export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
   .use(authPlugin)
   .post(
     "",
     async ({ user, body, request, set }) => {
-      // 1. Consent check
       if (!user.consent?.aiProcessing) {
-        throw new AppError("CONSENT_REQUIRED", { message: "AI consent required" });
+        throw new AppError("CONSENT_REQUIRED");
       }
-
-      // 2. Idempotency Key check
-      const idempotencyKey = request.headers.get("idempotency-key");
-      if (!idempotencyKey) {
-        throw new AppError("VALIDATION_ERROR", { message: "Idempotency-Key header is required" });
-      }
-
-      const files: unknown[] = Array.isArray(body.files)
-        ? body.files
-        : [body.files].filter(Boolean);
-      if (files.length === 0) {
-        throw new AppError("VALIDATION_ERROR", { message: "At least one file must be uploaded" });
-      }
-      if (!files.every((file): file is File => file instanceof Blob)) {
-        throw new AppError("VALIDATION_ERROR", { message: "Every files entry must be a file" });
-      }
+      const idempotencyKey = requireIdempotencyKey(request);
 
       const fileData = await Promise.all(
-        files.map(async (file) => ({
+        uploadedFiles(body.files).map(async (file) => ({
           filename: file.name || "upload",
           bytes: new Uint8Array(await file.arrayBuffer()),
           mime: file.type || "application/octet-stream",
         })),
       );
 
-      // Check idempotency with file names and title
-      const idempotencyBody = {
-        filenames: fileData.map((f) => f.filename),
+      // The fingerprint covers file contents, so a retry with different files is not replayed.
+      const idemp = await idempotencyService.begin(user.id, idempotencyKey, "POST", "/v1/sources", {
+        files: fileData.map((f) => ({ name: f.filename, sha256: sha256(f.bytes) })),
         title: body.title,
         language: body.language,
-      };
-
-      const idemp = await idempotencyService.begin(
-        user.id,
-        idempotencyKey,
-        "POST",
-        "/v1/sources",
-        idempotencyBody,
-      );
+      });
 
       if (idemp.isReplay) {
         set.status = idemp.statusCode || 202;
@@ -63,7 +75,7 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
         const result = await sourceService.createSource({
           userId: user.id,
           files: fileData,
-          title: body.title,
+          title: body.title?.trim() || undefined,
           language: body.language,
         });
 
@@ -91,6 +103,8 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
       detail: {
         tags: ["Sources"],
         summary: "Upload new source documents or photos",
+        description:
+          "Multipart upload. Requires AI consent and an `Idempotency-Key` UUID header. Returns 202 with the processing job.",
       },
     },
   )
@@ -101,8 +115,8 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
         userId: user.id,
         status: query.status,
         kind: query.kind,
-        q: query.q,
-        limit: query.limit ? Number.parseInt(query.limit, 10) : undefined,
+        q: query.q?.trim() || undefined,
+        limit: query.limit,
         cursor: query.cursor,
       });
 
@@ -110,91 +124,73 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
     },
     {
       query: t.Object({
-        status: t.Optional(t.String()),
-        kind: t.Optional(t.String()),
-        q: t.Optional(t.String()),
-        limit: t.Optional(t.String()),
-        cursor: t.Optional(t.String()),
+        status: t.Optional(sourceStatus),
+        kind: t.Optional(sourceKind),
+        q: t.Optional(t.String({ maxLength: 200 })),
+        ...paginationQuery,
       }),
-      detail: {
-        tags: ["Sources"],
-        summary: "List user sources",
-      },
+      detail: { tags: ["Sources"], summary: "List user sources (newest first)" },
     },
   )
   .get(
     "/:id",
-    async ({ user, params }) => {
-      return serializeSource(await sourceService.getSource(user.id, params.id));
-    },
+    async ({ user, params }) => serializeSource(await sourceService.getSource(user.id, params.id)),
     {
-      params: t.Object({ id: t.String() }),
-      detail: {
-        tags: ["Sources"],
-        summary: "Get source by ID",
-      },
+      params: idParams,
+      detail: { tags: ["Sources"], summary: "Get source by ID" },
     },
   )
   .patch(
     "/:id",
     async ({ user, params, body }) => {
-      return serializeSource(await sourceService.updateSource(user.id, params.id, body.title));
+      const title = body.title.trim();
+      if (!title) {
+        throw new AppError("VALIDATION_ERROR", {
+          message: "Title cannot be blank",
+          details: { fields: [{ path: "/title", message: "Cannot be blank" }] },
+        });
+      }
+      return serializeSource(await sourceService.updateSource(user.id, params.id, title));
     },
     {
-      params: t.Object({ id: t.String() }),
-      body: t.Object({
-        title: t.String({ minLength: 1, maxLength: 120 }),
-      }),
-      detail: {
-        tags: ["Sources"],
-        summary: "Update source title",
-      },
+      params: idParams,
+      body: t.Object({ title: t.String({ minLength: 1, maxLength: 120 }) }),
+      detail: { tags: ["Sources"], summary: "Update source title" },
     },
   )
   .get(
     "/:id/files/:index",
-    async ({ user, params, set }) => {
-      const index = Number.parseInt(params.index, 10);
-      if (Number.isNaN(index) || index < 0) {
-        throw new AppError("VALIDATION_ERROR", { message: "Invalid file index" });
-      }
-
-      const file = await sourceService.getSourceFile(user.id, params.id, index);
-      set.headers["Content-Type"] = file.mime;
-      set.headers["Content-Disposition"] = "inline";
-      return new Response(file.bytes as any);
+    async ({ user, params }) => {
+      const file = await sourceService.getSourceFile(user.id, params.id, params.index);
+      return new Response(file.bytes as ConstructorParameters<typeof Response>[0], {
+        headers: {
+          "Content-Type": file.mime,
+          "Content-Disposition": "inline",
+          "Cache-Control": "private, no-store",
+        },
+      });
     },
     {
       params: t.Object({
-        id: t.String(),
-        index: t.String(),
+        id: idParams.properties.id,
+        index: t.Numeric({ minimum: 0, multipleOf: 1 }),
       }),
-      detail: {
-        tags: ["Sources"],
-        summary: "Get raw or preview file for source",
-      },
+      detail: { tags: ["Sources"], summary: "Get raw or preview file for source" },
     },
   )
   .get(
     "/:id/text",
-    async ({ user, params, query }) => {
-      return await sourceService.getSourceText({
+    async ({ user, params, query }) =>
+      sourceService.getSourceText({
         userId: user.id,
         sourceId: params.id,
-        limit: query.limit ? Number.parseInt(query.limit, 10) : undefined,
+        limit: query.limit,
         cursor: query.cursor,
-      });
-    },
-    {
-      params: t.Object({ id: t.String() }),
-      query: t.Object({
-        limit: t.Optional(t.String()),
-        cursor: t.Optional(t.String()),
       }),
-      detail: {
-        tags: ["Sources"],
-        summary: "Get extracted text chunks in order",
-      },
+    {
+      params: idParams,
+      query: t.Object(paginationQuery),
+      detail: { tags: ["Sources"], summary: "Get extracted text chunks in order" },
     },
   )
   .post(
@@ -208,29 +204,20 @@ export const sourceRoutes = new Elysia({ prefix: "/v1/sources" })
       };
     },
     {
-      params: t.Object({ id: t.String() }),
-      detail: {
-        tags: ["Sources"],
-        summary: "Retry failed or partial source processing",
-      },
+      params: idParams,
+      detail: { tags: ["Sources"], summary: "Retry failed or partial source processing" },
     },
   )
   .delete(
     "/:id",
     async ({ user, params, query, set }) => {
-      const keepMaterials = query.keepMaterials === "true";
-      await sourceService.deleteSource(user.id, params.id, keepMaterials);
+      await sourceService.deleteSource(user.id, params.id, query.keepMaterials === "true");
       set.status = 204;
       return null;
     },
     {
-      params: t.Object({ id: t.String() }),
-      query: t.Object({
-        keepMaterials: t.Optional(t.String()),
-      }),
-      detail: {
-        tags: ["Sources"],
-        summary: "Delete source and files",
-      },
+      params: idParams,
+      query: t.Object({ keepMaterials: queryBoolean }),
+      detail: { tags: ["Sources"], summary: "Delete source and files" },
     },
   );

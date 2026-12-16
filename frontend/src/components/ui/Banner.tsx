@@ -1,15 +1,33 @@
 import { Text } from "@/components/ui/Typography";
 import { tokens } from "@/theme/tokens";
 import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
+import { useTranslation } from "react-i18next";
 import { type StyleProp, StyleSheet, View, type ViewStyle } from "react-native";
+import { IconButton } from "./Buttons";
+import { Icon, type IconName } from "./Icon";
 
-export type BannerVariant = "info" | "warning" | "error" | "fixture";
+export type BannerVariant = "info" | "success" | "warning" | "error" | "fixture";
 
 interface BannerProps {
   message: string;
+  /** Optional bold first line. */
+  title?: string;
   variant?: BannerVariant;
+  /** Overrides the variant's default icon. */
+  icon?: IconName;
+  /** Shows a dismiss button. */
+  onDismiss?: () => void;
   style?: StyleProp<ViewStyle>;
+  testID?: string;
 }
+
+const ICONS: Record<BannerVariant, IconName> = {
+  info: "information-outline",
+  success: "check-circle-outline",
+  warning: "alert-outline",
+  error: "alert-circle-outline",
+  fixture: "flask-outline",
+};
 
 function bannerColors(variant: BannerVariant, { colors }: AppTheme) {
   switch (variant) {
@@ -22,6 +40,12 @@ function bannerColors(variant: BannerVariant, { colors }: AppTheme) {
       };
     case "error":
       return { bg: colors.errorContainer, text: colors.onErrorContainer, border: colors.error };
+    case "success":
+      return {
+        bg: colors.successContainer,
+        text: colors.onSuccessContainer,
+        border: colors.success,
+      };
     default:
       return {
         bg: colors.primaryContainer,
@@ -31,34 +55,61 @@ function bannerColors(variant: BannerVariant, { colors }: AppTheme) {
   }
 }
 
-export function Banner({ message, variant = "info", style }: BannerProps) {
+/** An inline notice at the top of a screen or section. */
+export function Banner({
+  message,
+  title,
+  variant = "info",
+  icon,
+  onDismiss,
+  style,
+  testID,
+}: BannerProps) {
   const colors = bannerColors(variant, useAppTheme());
+  const { t } = useTranslation();
 
   return (
     <View
-      accessible
+      testID={testID}
+      accessible={!onDismiss}
       accessibilityRole="alert"
       style={[styles.container, { backgroundColor: colors.bg, borderColor: colors.border }, style]}
     >
-      <Text style={[styles.text, { color: colors.text }]}>{message}</Text>
+      <Icon name={icon ?? ICONS[variant]} size="md" color={colors.text} style={styles.icon} />
+      <View style={styles.body}>
+        {title ? (
+          <Text variant="label" style={{ color: colors.text }}>
+            {title}
+          </Text>
+        ) : null}
+        <Text variant="bodySmall" style={{ color: colors.text }}>
+          {message}
+        </Text>
+      </View>
+      {onDismiss ? (
+        <IconButton
+          icon="close"
+          size={32}
+          iconColor={colors.text}
+          onPress={onDismiss}
+          accessibilityLabel={t("ui.dismiss")}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    paddingVertical: tokens.spacing.md,
+    paddingHorizontal: tokens.spacing.md,
     borderRadius: tokens.radii.md,
     borderWidth: 1,
     flexDirection: "row",
-    alignItems: "center",
-    marginVertical: 6,
+    alignItems: "flex-start",
+    gap: tokens.spacing.sm,
+    marginVertical: tokens.spacing.xs,
   },
-  text: {
-    fontSize: 14,
-    fontWeight: "500",
-    lineHeight: 20,
-    flex: 1,
-  },
+  icon: { marginTop: 1 },
+  body: { flex: 1, gap: tokens.spacing.xxs },
 });

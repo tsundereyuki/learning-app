@@ -155,6 +155,7 @@ for (const owner of [legacy.id, legacy.id, user.id]) {
       sizeBytes: 10,
       pageCount: 1,
       fileCount: 1,
+      contentHash: `hash-${savedSources.length}`,
     })
     .returning();
   savedSources.push({ id: source.id, owner });

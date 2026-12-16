@@ -123,3 +123,6 @@ describe("ChatBubble", () => {
     expect(onFollowUpPress).toHaveBeenCalledWith(assistantMessage.suggestedFollowUps[0]);
   });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);

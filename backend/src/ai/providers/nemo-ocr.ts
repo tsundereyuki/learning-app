@@ -2,10 +2,15 @@ import { env } from "../../config/env.ts";
 import { AppError } from "../../lib/errors.ts";
 import { detectLanguage } from "../../processing/language.ts";
 import type { ExtractionOutput } from "../schemas/extraction.ts";
-import { sleepWithSignal } from "./shared.ts";
+import { postJson } from "./shared.ts";
 import type { ExtractionInput, ExtractionProvider } from "./types.ts";
 
-// The NEMOTRON_* settings are retained for compatibility with existing deployments.
+const LABEL = "NeMo Retriever OCR";
+
+/**
+ * Dedicated OCR endpoint (text detections, no LLM). The NEMOTRON_* settings are retained for
+ * compatibility with existing deployments.
+ */
 export class NemoRetrieverOcrProvider implements ExtractionProvider {
   constructor(private options: { baseUrl?: string; apiKey?: string; timeoutMs?: number } = {}) {}
 
@@ -17,71 +22,27 @@ export class NemoRetrieverOcrProvider implements ExtractionProvider {
     const apiKey = this.options.apiKey ?? env.NEMOTRON_API_KEY;
     if (!url || !apiKey) {
       throw new AppError("AI_NOT_CONFIGURED", {
-        message: "NeMo Retriever OCR endpoint and API key are required",
+        message: `${LABEL} endpoint and API key are required`,
       });
     }
 
-    const signal = AbortSignal.any([
-      opts.signal,
-      AbortSignal.timeout(this.options.timeoutMs ?? env.NEMOTRON_TIMEOUT_MS),
-    ]);
-    const body = JSON.stringify({
-      input: [
-        {
-          type: "image_url",
-          url: `data:${input.mime};base64,${Buffer.from(input.image).toString("base64")}`,
-        },
-      ],
-      merge_levels: ["paragraph"],
-    });
-
-    try {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        signal.throwIfAborted();
-        const response = await fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-            Accept: "application/json",
+    const data = await postJson({
+      url,
+      apiKey,
+      signal: opts.signal,
+      timeoutMs: this.options.timeoutMs ?? env.NEMOTRON_TIMEOUT_MS,
+      label: LABEL,
+      body: {
+        input: [
+          {
+            type: "image_url",
+            url: `data:${input.mime};base64,${Buffer.from(input.image).toString("base64")}`,
           },
-          body,
-          signal,
-        });
-        if (!response.ok) {
-          if ((response.status === 429 || response.status >= 500) && attempt < 2) {
-            await response.body?.cancel();
-            await sleepWithSignal(1000 * 2 ** attempt, signal);
-            continue;
-          }
-          throw new AppError("AI_PROVIDER_UNAVAILABLE", {
-            message: `NeMo Retriever OCR API failed with status ${response.status}`,
-            details: { status: response.status },
-          });
-        }
-        let data: unknown;
-        try {
-          data = await response.json();
-        } catch {
-          throw new AppError("AI_OUTPUT_INVALID", {
-            message: "NeMo Retriever OCR returned invalid JSON",
-          });
-        }
-        return parseOcrResponse(data);
-      }
-      throw new AppError("AI_PROVIDER_UNAVAILABLE", {
-        message: "NeMo Retriever OCR failed after retries",
-      });
-    } catch (error) {
-      if (signal.aborted)
-        throw new AppError("AI_TIMEOUT", {
-          message: "NeMo Retriever OCR request timed out or was canceled",
-        });
-      if (error instanceof AppError) throw error;
-      throw new AppError("AI_PROVIDER_UNAVAILABLE", {
-        message: "NeMo Retriever OCR network request failed",
-      });
-    }
+        ],
+        merge_levels: ["paragraph"],
+      },
+    });
+    return parseOcrResponse(data);
   }
 }
 

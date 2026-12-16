@@ -8,11 +8,16 @@ import { type Dispatch, type SetStateAction, useCallback, useRef, useState } fro
  * request was started (a new search, filter or tab) is dropped, so a slow old
  * response can no longer overwrite the current list. `loadMore` is ignored
  * while another request for the same list is in flight.
+ *
+ * `loaded` turns true once the first page (or its error) has arrived, so a
+ * screen can tell "still loading" apart from "really empty".
  */
 export function usePagedList<T>(fetchPage: (cursor?: string) => Promise<PaginatedResult<T>>) {
   const [items, setItems] = useState<T[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const cursorRef = useRef<string | undefined>(undefined);
   const requestRef = useRef(0);
@@ -24,6 +29,7 @@ export function usePagedList<T>(fetchPage: (cursor?: string) => Promise<Paginate
       const requestId = ++requestRef.current;
       inFlightRef.current = true;
       setLoading(true);
+      setLoadingMore(!reset);
       try {
         const page = await fetchPage(reset ? undefined : cursorRef.current);
         if (requestId !== requestRef.current) return;
@@ -37,6 +43,8 @@ export function usePagedList<T>(fetchPage: (cursor?: string) => Promise<Paginate
         if (requestId === requestRef.current) {
           inFlightRef.current = false;
           setLoading(false);
+          setLoadingMore(false);
+          setLoaded(true);
         }
       }
     },
@@ -51,8 +59,12 @@ export function usePagedList<T>(fetchPage: (cursor?: string) => Promise<Paginate
     setItems: setItems as Dispatch<SetStateAction<T[]>>,
     hasMore,
     loading,
+    loadingMore,
+    loaded,
     error,
     refresh,
     loadMore,
   };
 }
+
+export type PagedList<T> = ReturnType<typeof usePagedList<T>>;

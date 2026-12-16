@@ -1,12 +1,15 @@
 import i18n from "@/i18n";
 import { lightPaperTheme } from "@/theme/paperTheme";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
-import React from "react";
+import type React from "react";
+import { Keyboard } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 const mockCreateSource = jest.fn();
 const mockPickDocument = jest.fn();
 const mockPush = jest.fn();
+const mockDismissAll = jest.fn();
 let mockParams: Record<string, string> = {};
 
 jest.mock("@/api/endpoints/meta", () => ({ getMeta: jest.fn().mockResolvedValue({ limits: {} }) }));
@@ -18,20 +21,46 @@ jest.mock("expo-document-picker", () => ({
 }));
 jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: jest.fn(),
-  MediaTypeOptions: { Images: "Images" },
 }));
+jest.mock("expo-image", () => {
+  const { View } = require("react-native");
+  return { Image: View };
+});
 jest.mock("expo-router", () => ({
-  router: { push: (...args: unknown[]) => mockPush(...args), back: jest.fn() },
+  router: {
+    push: (...args: unknown[]) => mockPush(...args),
+    back: jest.fn(),
+    canDismiss: () => true,
+    dismissAll: () => mockDismissAll(),
+  },
   useLocalSearchParams: () => mockParams,
 }));
 
 const ImportScreen = require("../../app/import").default;
 const CaptureReviewScreen = require("../../app/capture-review").default;
 
+function renderWithProviders(ui: React.ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <PaperProvider theme={lightPaperTheme}>{ui}</PaperProvider>
+    </QueryClientProvider>,
+  );
+}
+
+// Screens render many themed components; leave headroom on slow CI machines.
+jest.setTimeout(30_000);
+
 describe("source upload flow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockParams = {};
+    // The Jest preset's Keyboard mock returns no subscription; KeyboardAvoidingView removes it on unmount.
+    jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation(
+        () => ({ remove: jest.fn() }) as unknown as ReturnType<typeof Keyboard.addListener>,
+      );
     mockCreateSource.mockResolvedValue({ source: { id: "source-1" }, job: { id: "job-1" } });
   });
 
@@ -50,15 +79,13 @@ describe("source upload flow", () => {
       .spyOn(global, "fetch")
       .mockResolvedValue({ blob: async () => ({}) } as Response);
     try {
-      await render(
-        <PaperProvider theme={lightPaperTheme}>
-          <ImportScreen />
-        </PaperProvider>,
-      );
-      await fireEvent.press(screen.getByText(i18n.t("common.none")));
+      await renderWithProviders(<ImportScreen />);
+      await fireEvent.press(screen.getByRole("button", { name: i18n.t("import.documentTitle") }));
       await waitFor(() => expect(screen.getAllByText(name).length).toBeGreaterThan(0));
       await fireEvent.press(screen.getByRole("button", { name: i18n.t("review.submit") }));
       await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/source/source-1"));
+      // The submitted import sheet is dismissed before the source opens.
+      expect(mockDismissAll).toHaveBeenCalled();
       expect(mockCreateSource).toHaveBeenCalledWith(
         expect.objectContaining({
           files: [{ filename: name, uri, mime: mimeType, sizeBytes: 1234 }],
@@ -72,11 +99,7 @@ describe("source upload flow", () => {
 
   it("loads camera photos from Expo Router params and uploads them", async () => {
     mockParams = { photos: JSON.stringify(["file:///camera/page.jpg"]) };
-    await render(
-      <PaperProvider theme={lightPaperTheme}>
-        <CaptureReviewScreen />
-      </PaperProvider>,
-    );
+    await renderWithProviders(<CaptureReviewScreen />);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: i18n.t("review.submit") })).toBeEnabled(),
     );

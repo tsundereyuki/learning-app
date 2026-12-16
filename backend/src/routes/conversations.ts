@@ -4,6 +4,16 @@ import { AppError } from "../lib/errors.ts";
 import { authPlugin } from "../plugins/auth.ts";
 import { conversationService } from "../services/conversations.ts";
 import { idempotencyService } from "../services/idempotency.ts";
+import {
+  contentLanguageSchema,
+  idParams,
+  levelOrAutoSchema,
+  paginationQuery,
+  requireIdempotencyKey,
+} from "./schemas.ts";
+
+/** Matches the `maxChatMessageChars` limit published by GET /v1/meta. */
+export const MAX_CHAT_MESSAGE_CHARS = 4000;
 
 // Single-conversation responses omit the preview that list items carry.
 function serializeConversation(conv: typeof schema.conversations.$inferSelect) {
@@ -22,72 +32,67 @@ export const conversationRoutes = new Elysia({ prefix: "/v1/conversations" })
   .post(
     "",
     async ({ user, body, set }) => {
-      const conv = await conversationService.createConversation(user.id, body.title, body.sourceId);
+      const conv = await conversationService.createConversation(
+        user.id,
+        body.title,
+        body.sourceId || null,
+      );
       set.status = 201;
+      set.headers.Location = `/v1/conversations/${conv.id}`;
       return serializeConversation(conv);
     },
     {
       body: t.Object({
         title: t.Optional(t.String({ maxLength: 120 })),
-        sourceId: t.Optional(t.Union([t.String(), t.Null()])),
+        sourceId: t.Optional(t.Union([t.String({ maxLength: 64 }), t.Null()])),
       }),
-      detail: {
-        tags: ["Chat"],
-        summary: "Create a new conversation",
-      },
+      detail: { tags: ["Chat"], summary: "Create a new conversation" },
     },
   )
   .get(
     "",
-    async ({ user, query }) => {
-      return await conversationService.listConversations({
+    async ({ user, query }) =>
+      conversationService.listConversations({
         userId: user.id,
         sourceId: query.sourceId,
-        limit: query.limit ? Number.parseInt(query.limit, 10) : undefined,
+        limit: query.limit,
         cursor: query.cursor,
-      });
-    },
+      }),
     {
       query: t.Object({
-        sourceId: t.Optional(t.String()),
-        limit: t.Optional(t.String()),
-        cursor: t.Optional(t.String()),
+        sourceId: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
+        ...paginationQuery,
       }),
-      detail: {
-        tags: ["Chat"],
-        summary: "List user conversations",
-      },
+      detail: { tags: ["Chat"], summary: "List user conversations (recently updated first)" },
     },
   )
   .get(
     "/:id",
-    async ({ user, params }) => {
-      const conv = await conversationService.getConversation(user.id, params.id);
-      return serializeConversation(conv);
-    },
+    async ({ user, params }) =>
+      serializeConversation(await conversationService.getConversation(user.id, params.id)),
     {
-      params: t.Object({ id: t.String() }),
-      detail: {
-        tags: ["Chat"],
-        summary: "Get conversation details by ID",
-      },
+      params: idParams,
+      detail: { tags: ["Chat"], summary: "Get conversation details by ID" },
     },
   )
   .patch(
     "/:id",
     async ({ user, params, body }) => {
-      const updated = await conversationService.updateConversation(user.id, params.id, body.title);
-      return serializeConversation(updated);
+      const title = body.title.trim();
+      if (!title) {
+        throw new AppError("VALIDATION_ERROR", {
+          message: "Title cannot be blank",
+          details: { fields: [{ path: "/title", message: "Cannot be blank" }] },
+        });
+      }
+      return serializeConversation(
+        await conversationService.updateConversation(user.id, params.id, title),
+      );
     },
     {
-      params: t.Object({ id: t.String() }),
-      body: t.Object({
-        title: t.String({ minLength: 1, maxLength: 120 }),
-      }),
-      detail: {
-        tags: ["Chat"],
-        summary: "Update conversation title",
-      },
+      params: idParams,
+      body: t.Object({ title: t.String({ minLength: 1, maxLength: 120 }) }),
+      detail: { tags: ["Chat"], summary: "Update conversation title" },
     },
   )
   .delete(
@@ -98,42 +103,35 @@ export const conversationRoutes = new Elysia({ prefix: "/v1/conversations" })
       return null;
     },
     {
-      params: t.Object({ id: t.String() }),
-      detail: {
-        tags: ["Chat"],
-        summary: "Delete conversation and messages",
-      },
+      params: idParams,
+      detail: { tags: ["Chat"], summary: "Delete conversation and messages" },
     },
   )
   .get(
     "/:id/messages",
-    async ({ user, params, query }) => {
-      return await conversationService.listMessages({
+    async ({ user, params, query }) =>
+      conversationService.listMessages({
         userId: user.id,
         conversationId: params.id,
-        limit: query.limit ? Number.parseInt(query.limit, 10) : undefined,
+        limit: query.limit,
         cursor: query.cursor,
-      });
-    },
-    {
-      params: t.Object({ id: t.String() }),
-      query: t.Object({
-        limit: t.Optional(t.String()),
-        cursor: t.Optional(t.String()),
       }),
-      detail: {
-        tags: ["Chat"],
-        summary: "List messages in conversation (newest first)",
-      },
+    {
+      params: idParams,
+      query: t.Object(paginationQuery),
+      detail: { tags: ["Chat"], summary: "List messages in conversation (newest first)" },
     },
   )
   .post(
     "/:id/messages",
     async ({ user, params, body, request, set }) => {
-      const idempotencyKey = request.headers.get("idempotency-key");
-      if (!idempotencyKey) {
-        throw new AppError("VALIDATION_ERROR", { message: "Idempotency-Key header is required" });
+      if (!body.content.trim()) {
+        throw new AppError("VALIDATION_ERROR", {
+          message: "Message cannot be blank",
+          details: { fields: [{ path: "/content", message: "Cannot be blank" }] },
+        });
       }
+      const idempotencyKey = requireIdempotencyKey(request);
 
       const idemp = await idempotencyService.begin(
         user.id,
@@ -168,25 +166,17 @@ export const conversationRoutes = new Elysia({ prefix: "/v1/conversations" })
       }
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: idParams,
       body: t.Object({
-        content: t.String({ minLength: 1, maxLength: 4000 }),
-        clientMessageId: t.String(),
-        language: t.Optional(t.Union([t.Literal("auto"), t.Literal("th"), t.Literal("en")])),
-        level: t.Optional(
-          t.Union([
-            t.Literal("primary"),
-            t.Literal("lower_secondary"),
-            t.Literal("upper_secondary"),
-            t.Literal("university"),
-            t.Literal("general"),
-            t.Literal("auto"),
-          ]),
-        ),
+        content: t.String({ minLength: 1, maxLength: MAX_CHAT_MESSAGE_CHARS }),
+        clientMessageId: t.String({ minLength: 1, maxLength: 64 }),
+        language: t.Optional(contentLanguageSchema),
+        level: t.Optional(levelOrAutoSchema),
       }),
       detail: {
         tags: ["Chat"],
         summary: "Send message to study tutor and get synchronous answer",
+        description: "Requires AI consent and an `Idempotency-Key` UUID header.",
       },
     },
   );

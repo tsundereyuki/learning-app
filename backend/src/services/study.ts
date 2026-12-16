@@ -3,7 +3,7 @@ import { SYSTEM_PROMPT_V1 } from "../ai/prompts/system.v1.ts";
 import { buildGradingTaskPrompt } from "../ai/prompts/tasks.v1.ts";
 import { getGenerationProvider } from "../ai/providers/factory.ts";
 import { type GradingOutput, GradingOutputSchema } from "../ai/schemas/grading.ts";
-import { getDb, schema } from "../db/client.ts";
+import { getDb, isUniqueViolation, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { type CardRating, computeNextLeitnerState } from "./leitner.ts";
 import { pageLimit, parseDateCursor } from "./serializers.ts";
@@ -84,7 +84,7 @@ export class StudyService {
         status: session.status as "active" | "completed",
         itemsTotal: session.itemsTotal,
         itemsAnswered: answers.length,
-        score: session.score ? Number.parseFloat(session.score) : null,
+        score: parseScore(session.score),
         startedAt: session.startedAt.toISOString(),
         completedAt: session.completedAt ? session.completedAt.toISOString() : null,
       },
@@ -141,7 +141,7 @@ export class StudyService {
           status: s.status,
           itemsTotal: s.itemsTotal,
           itemsAnswered: answers.length,
-          score: s.score ? Number.parseFloat(s.score) : null,
+          score: parseScore(s.score),
           startedAt: s.startedAt.toISOString(),
           completedAt: s.completedAt ? s.completedAt.toISOString() : null,
         };
@@ -163,6 +163,11 @@ export class StudyService {
     const db = getDb();
 
     const { session } = await this.getSession(userId, sessionId);
+    if (session.status === "completed") {
+      throw new AppError("VALIDATION_ERROR", {
+        message: "This study session is already completed",
+      });
+    }
 
     const [material] = await db
       .select()
@@ -184,54 +189,76 @@ export class StudyService {
     }
 
     // Answering the same item twice in a session replays the stored result.
-    const [existingAnswer] = await db
-      .select()
-      .from(schema.studyAnswers)
-      .where(
-        and(eq(schema.studyAnswers.sessionId, sessionId), eq(schema.studyAnswers.itemId, itemId)),
-      );
+    const replay = async () => {
+      const [existingAnswer] = await db
+        .select()
+        .from(schema.studyAnswers)
+        .where(
+          and(eq(schema.studyAnswers.sessionId, sessionId), eq(schema.studyAnswers.itemId, itemId)),
+        );
+      if (!existingAnswer) return null;
 
-    if (existingAnswer) {
+      let nextDueAt: string | null = null;
+      if (session.mode === "flashcards") {
+        const [progress] = await db
+          .select({ dueAt: schema.cardProgress.dueAt })
+          .from(schema.cardProgress)
+          .where(
+            and(
+              eq(schema.cardProgress.userId, userId),
+              eq(schema.cardProgress.materialId, session.materialId),
+              eq(schema.cardProgress.cardId, itemId),
+            ),
+          );
+        nextDueAt = progress?.dueAt ? progress.dueAt.toISOString() : null;
+      }
+
       return {
         itemId: existingAnswer.itemId,
         verdict: existingAnswer.verdict as "correct" | "partially_correct" | "incorrect" | null,
         correctChoiceId: question?.correctChoiceId ?? null,
         explanation: question?.explanation ?? null,
         feedback: existingAnswer.feedback,
-        nextDueAt: null,
+        nextDueAt,
       };
-    }
+    };
+
+    const previous = await replay();
+    if (previous) return previous;
 
     if (session.mode === "flashcards") {
       if (!rating) {
         throw new AppError("VALIDATION_ERROR", { message: "Rating is required for flashcards" });
       }
 
-      // Load existing card progress
-      const [existingProgress] = await db
-        .select()
-        .from(schema.cardProgress)
-        .where(
-          and(
-            eq(schema.cardProgress.userId, userId),
-            eq(schema.cardProgress.materialId, session.materialId),
-            eq(schema.cardProgress.cardId, itemId),
-          ),
+      // Read progress, upsert it and record the answer atomically, so concurrent ratings of the
+      // same card cannot both advance it.
+      const outcome = await db.transaction(async (tx) => {
+        const stored = await replay();
+        if (stored) return { kind: "replay" as const, stored };
+
+        const [existingProgress] = await tx
+          .select()
+          .from(schema.cardProgress)
+          .where(
+            and(
+              eq(schema.cardProgress.userId, userId),
+              eq(schema.cardProgress.materialId, session.materialId),
+              eq(schema.cardProgress.cardId, itemId),
+            ),
+          );
+
+        const nextState = computeNextLeitnerState(
+          existingProgress
+            ? {
+                box: existingProgress.box,
+                dueAt: existingProgress.dueAt,
+                lastRating: existingProgress.lastRating as CardRating | null,
+              }
+            : null,
+          rating,
         );
 
-      const nextState = computeNextLeitnerState(
-        existingProgress
-          ? {
-              box: existingProgress.box,
-              dueAt: existingProgress.dueAt,
-              lastRating: existingProgress.lastRating as any,
-            }
-          : null,
-        rating,
-      );
-
-      await db.transaction(async (tx) => {
-        // Upsert card progress
         await tx
           .insert(schema.cardProgress)
           .values({
@@ -263,7 +290,10 @@ export class StudyService {
           rating,
           verdict: null,
         });
+        return { kind: "recorded" as const, nextState };
       });
+      if (outcome.kind === "replay") return outcome.stored;
+      const { nextState } = outcome;
 
       return {
         itemId,
@@ -296,6 +326,9 @@ export class StudyService {
       if (isAccepted) {
         verdict = "correct";
         feedback = "คำตอบถูกต้องตรงตามเกณฑ์";
+      } else if (!normalizedStudent) {
+        // A blank answer is simply incorrect; no need to ask the model.
+        verdict = "incorrect";
       } else {
         // Call Gemini grading task
         const provider = getGenerationProvider();
@@ -328,14 +361,23 @@ export class StudyService {
       }
     }
 
-    await db.insert(schema.studyAnswers).values({
-      sessionId,
-      itemId,
-      verdict,
-      choiceId: choiceId || null,
-      answerText: text || null,
-      feedback,
-    });
+    try {
+      await db.insert(schema.studyAnswers).values({
+        sessionId,
+        itemId,
+        verdict,
+        choiceId: choiceId || null,
+        answerText: text || null,
+        feedback,
+      });
+    } catch (error) {
+      // A concurrent request answered this item first (e.g. while grading): replay that answer.
+      if (isUniqueViolation(error)) {
+        const stored = await replay();
+        if (stored) return stored;
+      }
+      throw error;
+    }
 
     return {
       itemId,
@@ -367,7 +409,7 @@ export class StudyService {
         if (a.verdict === "correct") totalPoints += 1.0;
         else if (a.verdict === "partially_correct") totalPoints += 0.5;
       }
-      score = Number.parseFloat((totalPoints / session.itemsTotal).toFixed(4));
+      score = Number.parseFloat(Math.min(1, totalPoints / session.itemsTotal).toFixed(4));
     }
 
     const [updated] = await db
@@ -377,8 +419,17 @@ export class StudyService {
         score: score !== null ? score.toString() : null,
         completedAt: new Date(),
       })
-      .where(eq(schema.studySessions.id, sessionId))
+      .where(
+        and(
+          eq(schema.studySessions.id, sessionId),
+          eq(schema.studySessions.userId, userId),
+          eq(schema.studySessions.status, "active"),
+        ),
+      )
       .returning();
+
+    // Completed concurrently by another request: return the stored result.
+    if (!updated) return (await this.getSession(userId, sessionId)).session;
 
     return {
       id: updated.id,
@@ -394,11 +445,17 @@ export class StudyService {
   }
 }
 
+function parseScore(score: string | number | null): number | null {
+  if (score == null || score === "") return null;
+  const value = typeof score === "number" ? score : Number.parseFloat(score);
+  return Number.isFinite(value) ? value : null;
+}
+
 function normalizeForGrading(s: string): string {
   return s
     .normalize("NFC")
     .toLowerCase()
-    .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"' ]/g, "")
+    .replace(/[\s.,/#!$%^&*;:{}=\-_`~()?"'\u201c\u201d\u2018\u2019]/g, "")
     .trim();
 }
 

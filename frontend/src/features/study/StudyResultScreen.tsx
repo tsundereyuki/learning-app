@@ -1,256 +1,224 @@
-import { getMaterial } from "@/api/endpoints/materials";
-import { getStudySession } from "@/api/endpoints/study";
-import type { Material, StudySession, Verdict } from "@/api/types";
+import type { FlashcardItem, QuizQuestion } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
 import { Banner } from "@/components/ui/Banner";
 import { PrimaryButton, SecondaryButton } from "@/components/ui/Buttons";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { Text } from "@/components/ui/Typography";
-
+import { LoadingView } from "@/features/materials/components/LoadingView";
+import { SectionHeading } from "@/features/materials/components/SectionHeading";
+import { isFlashcardsContent, isQuizContent } from "@/features/materials/materialDisplay";
+import { goBackOr } from "@/features/materials/navigation";
 import i18n from "@/i18n";
-import { createStyles } from "./StudyResultScreen.styles";
-
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { formatDate } from "@/lib/format";
+import { haptics } from "@/lib/haptics";
+import { tokens } from "@/theme/tokens";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
-import { ScrollView, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-
-type SessionAnswer = Awaited<ReturnType<typeof getStudySession>>["answers"][number];
-
-const VERDICT_STYLES = {
-  correct: "verdictCorrect",
-  partially_correct: "verdictPartial",
-  incorrect: "verdictIncorrect",
-} as const satisfies Record<Verdict, string>;
+import { useMemo, useState } from "react";
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { AnswerReviewItem } from "./components/AnswerReviewItem";
+import { ScoreBadge } from "./components/ScoreBadge";
+import { StatTiles } from "./components/StatTiles";
+import { StudyFrame } from "./components/StudyFrame";
+import { ratingTiles, verdictTiles } from "./studyDisplay";
+import { scoreToPercent, tallyRatings, tallyVerdicts } from "./studyScore";
+import { useStudyResult } from "./useStudyResult";
 
 export default function StudyResultScreen() {
-  const theme = useTheme();
+  const theme = useAppTheme();
   const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated } = useAuth();
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
-  const [session, setSession] = useState<StudySession | null>(null);
-  const [material, setMaterial] = useState<Material | null>(null);
-  const [answers, setAnswers] = useState<SessionAnswer[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<unknown>(null);
+  const result = useStudyResult(sessionId);
+  const [missedOnly, setMissedOnly] = useState(false);
+  const { session, answers, material } = result;
 
-  const fetchSession = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await getStudySession(sessionId);
-      setSession(res.session);
-      setAnswers(res.answers);
-      if (res.session.materialId) {
-        const mat = await getMaterial(res.session.materialId);
-        setMaterial(mat);
-      }
-      setError(null);
-    } catch (err) {
-      setError(err);
-    } finally {
-      setLoading(false);
+  const itemsById = useMemo(() => {
+    const questions = new Map<string, QuizQuestion>();
+    const cards = new Map<string, FlashcardItem>();
+    if (material && isQuizContent(material.content)) {
+      for (const q of material.content.questions) questions.set(q.id, q);
     }
-  }, [sessionId]);
-
-  useEffect(() => {
-    fetchSession();
-  }, [fetchSession]);
-
-  const handleExit = useCallback(() => {
-    router.replace("/");
-  }, []);
+    if (material && isFlashcardsContent(material.content)) {
+      for (const c of material.content.cards) cards.set(c.id, c);
+    }
+    return { questions, cards };
+  }, [material]);
 
   if (!isAuthenticated) return null;
 
-  if (loading) {
+  const close = () => goBackOr("/(tabs)/history");
+  const title = i18n.t("study.resultTitle");
+
+  if (result.loading) {
     return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
-        </View>
-      </SafeAreaView>
+      <StudyFrame title={title} onClose={close}>
+        <LoadingView />
+      </StudyFrame>
     );
   }
 
-  if (error) {
+  if (result.error || !session) {
     return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={handleExit}
-            accessibilityLabel={i18n.t("common.close")}
-          >
-            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-          </TouchableOpacity>
-          <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-            {i18n.t("history.title")}
-          </Text>
-          <View style={{ width: 40 }} />
+      <StudyFrame title={title} onClose={close}>
+        <View style={styles.centered}>
+          <ErrorState error={result.error ?? "errors.NOT_FOUND"} onRetry={result.reload} />
         </View>
-        <ErrorState error={error} onRetry={fetchSession} />
-      </SafeAreaView>
+      </StudyFrame>
     );
   }
 
-  if (!session) {
-    return (
-      <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.closeButton}
-            onPress={handleExit}
-            accessibilityLabel={i18n.t("common.close")}
-          >
-            <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-          </TouchableOpacity>
-          <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-            {i18n.t("history.title")}
-          </Text>
-          <View style={{ width: 40 }} />
-        </View>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  const score = session.score ?? 0;
-  const total = session.itemsTotal;
-  const answered = session.itemsAnswered;
-  const correctCount = answers.filter((a) => a.verdict === "correct").length;
-  const partialCount = answers.filter((a) => a.verdict === "partially_correct").length;
-  const incorrectCount = answers.filter((a) => a.verdict === "incorrect").length;
-
-  let scoreCardBg = theme.colors.primary;
-  if (score >= 80) scoreCardBg = theme.colors.success;
-  else if (score >= 60) scoreCardBg = theme.colors.warning;
-  else scoreCardBg = theme.colors.error;
+  const isQuiz = session.mode === "quiz";
+  const percent = isQuiz ? scoreToPercent(session.score) : null;
+  const tiles = isQuiz
+    ? verdictTiles(theme, tallyVerdicts(answers.map((a) => a.verdict)))
+    : ratingTiles(theme, tallyRatings(answers.map((a) => a.rating)));
+  const isMissed = (a: (typeof answers)[number]) =>
+    isQuiz ? a.verdict !== "correct" : a.rating === "again" || a.rating === "hard";
+  const visibleAnswers = missedOnly ? answers.filter(isMissed) : answers;
+  const language = i18n.language === "en" ? "en" : "th";
+  const studyRoute = isQuiz
+    ? (`/study/quiz/${session.materialId}` as const)
+    : (`/study/flashcards/${session.materialId}` as const);
 
   return (
-    <SafeAreaView style={[{ backgroundColor: theme.colors.background }, styles.container]}>
-      <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={handleExit}
-          accessibilityLabel={i18n.t("common.close")}
-        >
-          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-        </TouchableOpacity>
-        <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]}>
-          {material?.title || i18n.t("history.title")}
-        </Text>
-        <View style={{ width: 40 }} />
-      </View>
+    <StudyFrame
+      eyebrow={i18n.t(isQuiz ? "material.quizTitle" : "material.flashcardsTitle")}
+      title={material?.title ?? title}
+      onClose={close}
+    >
+      <ScrollView contentContainerStyle={styles.content}>
+        {material?.generatedBy?.mode === "fixture" ? (
+          <Banner message={i18n.t("material.fixtureWarning")} variant="fixture" />
+        ) : null}
 
-      <ScrollView>
-        {material?.generatedBy?.mode === "fixture" && (
-          <Banner
-            message={i18n.t("home.fixtureBanner")}
-            variant="fixture"
-            style={{ marginHorizontal: 20, marginTop: 16 }}
-          />
-        )}
-
-        {/* Score Card */}
-        <View style={[styles.scoreCard, { backgroundColor: scoreCardBg }]}>
-          <View style={[styles.scoreCircle, { shadowColor: scoreCardBg }]}>
-            <Text style={[styles.scoreNumber, { color: theme.colors.onPrimary }]}>{score}%</Text>
-          </View>
-          <Text style={[styles.scoreLabel, { color: theme.colors.onPrimary }]}>
-            {i18n.t("study.scoreLabel", { score })}
+        <View style={styles.summary}>
+          {percent !== null ? <ScoreBadge percent={percent} /> : null}
+          <Text style={styles.summaryText}>
+            {i18n.t(isQuiz ? "study.answeredOf" : "study.reviewedOf", {
+              answered: session.itemsAnswered,
+              total: session.itemsTotal,
+            })}
           </Text>
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: theme.colors.onPrimary }]}>
-                {correctCount}
-              </Text>
-              <Text style={[styles.statLabel, { color: "rgba(255,255,255,0.8)" }]}>
-                {i18n.t("enums.verdicts.correct")}
-              </Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: theme.colors.onPrimary }]}>
-                {partialCount}
-              </Text>
-              <Text style={[styles.statLabel, { color: "rgba(255,255,255,0.8)" }]}>
-                {i18n.t("enums.verdicts.partially_correct")}
-              </Text>
-            </View>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: theme.colors.onPrimary }]}>
-                {incorrectCount}
-              </Text>
-              <Text style={[styles.statLabel, { color: "rgba(255,255,255,0.8)" }]}>
-                {i18n.t("enums.verdicts.incorrect")}
-              </Text>
-            </View>
-          </View>
+          <Text style={styles.date}>
+            {formatDate(session.completedAt ?? session.startedAt, language)}
+          </Text>
         </View>
 
-        {/* Review Items */}
-        <Text style={[{ color: theme.colors.onSurface }, styles.sectionTitle]}>
-          {i18n.t("history.sessionsTitle")}
-        </Text>
-        {answers.map((item) => {
-          const verdict = item.verdict;
-          return (
-            <View
-              key={item.itemId}
-              style={[
-                styles.itemCard,
-                {
-                  backgroundColor: theme.colors.surface,
-                  borderColor: theme.colors.outlineVariant,
-                  marginBottom: 8,
-                },
-              ]}
-            >
-              <View style={styles.itemHeader}>
-                {verdict && (
-                  <View style={[styles.verdictBadge, styles[VERDICT_STYLES[verdict]]]}>
-                    <Text style={{ color: theme.colors.onSurface }}>
-                      {i18n.t(`enums.verdicts.${verdict}`)}
-                    </Text>
-                  </View>
-                )}
-              </View>
-              {material?.type === "flashcards" && item.rating && (
-                <View style={styles.itemContent}>
-                  <View style={styles.answerRow}>
-                    <Text style={[{ color: theme.colors.onSurface }, styles.answerLabel]}>
-                      {i18n.t("study.hint")}:{" "}
-                    </Text>
-                    <Text style={[{ color: theme.colors.onSurface }, styles.answerText]}>
-                      {i18n.t(`enums.cardRatings.${item.rating}`)}
-                    </Text>
-                  </View>
-                </View>
-              )}
-            </View>
-          );
-        })}
-        <View style={{ height: 100 }} />
+        {session.status !== "completed" ? (
+          <Banner message={i18n.t("study.sessionUnfinished")} variant="info" />
+        ) : null}
 
-        {/* Actions */}
-        <View style={styles.actionRow}>
-          <SecondaryButton
-            label={i18n.t("study.reviewMissed")}
-            onPress={() => {
-              /* TODO: filter missed items */
-            }}
-            style={styles.actionButton}
-          />
-          <PrimaryButton
-            label={i18n.t("study.returnHome")}
-            onPress={handleExit}
-            style={styles.actionButton}
-          />
-        </View>
+        <StatTiles tiles={tiles} />
+
+        <SectionHeading
+          title={i18n.t(isQuiz ? "study.answersTitle" : "study.ratingsTitle")}
+          trailing={
+            answers.length > 0 ? (
+              <TouchableOpacity
+                accessibilityRole="switch"
+                accessibilityState={{ checked: missedOnly }}
+                onPress={() => {
+                  haptics.light();
+                  setMissedOnly((v) => !v);
+                }}
+                style={styles.filter}
+                testID="result-missed-toggle"
+              >
+                <Text style={styles.filterText}>
+                  {missedOnly ? i18n.t("study.showAll") : i18n.t("study.missedOnly")}
+                </Text>
+              </TouchableOpacity>
+            ) : null
+          }
+        />
+
+        {visibleAnswers.length === 0 ? (
+          <EmptyState title={missedOnly ? i18n.t("study.noMissed") : i18n.t("study.noAnswers")} />
+        ) : (
+          visibleAnswers.map((answer) => (
+            <AnswerReviewItem
+              key={answer.itemId}
+              index={answers.indexOf(answer)}
+              answer={answer}
+              question={itemsById.questions.get(answer.itemId)}
+              card={itemsById.cards.get(answer.itemId)}
+            />
+          ))
+        )}
       </ScrollView>
-    </SafeAreaView>
+
+      <View style={styles.footer}>
+        {material ? (
+          <SecondaryButton
+            label={isQuiz ? i18n.t("study.retakeQuiz") : i18n.t("study.studyAgain")}
+            onPress={() => router.replace(studyRoute)}
+            style={styles.footerButton}
+            testID="result-retake"
+          />
+        ) : null}
+        <PrimaryButton
+          label={i18n.t("common.done")}
+          onPress={close}
+          style={styles.footerButton}
+          testID="result-done"
+        />
+      </View>
+    </StudyFrame>
   );
 }
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+      padding: 20,
+    },
+    content: {
+      paddingHorizontal: 20,
+      paddingBottom: 32,
+      gap: 16,
+    },
+    summary: {
+      alignItems: "center",
+      paddingVertical: 16,
+      gap: 6,
+    },
+    summaryText: {
+      fontSize: 15,
+      fontWeight: "500",
+      color: theme.colors.onSurface,
+    },
+    date: {
+      fontSize: 13,
+      color: theme.colors.onSurfaceVariant,
+    },
+    filter: {
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: tokens.radii.full,
+      backgroundColor: theme.colors.primaryContainer,
+    },
+    filterText: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: theme.colors.onPrimaryContainer,
+    },
+    footer: {
+      flexDirection: "row",
+      gap: 12,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 8,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.outlineVariant,
+      backgroundColor: theme.colors.background,
+    },
+    footerButton: {
+      flex: 1,
+      paddingHorizontal: 12,
+    },
+  });

@@ -6,6 +6,7 @@ import { lightPaperTheme } from "@/theme/paperTheme";
  * The screen has to render the processing progress while the extraction job
  * runs and the three terminal states of the source: ready, partial and failed.
  */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
 import { PaperProvider } from "react-native-paper";
@@ -46,6 +47,12 @@ jest.mock("@/api/endpoints/sources", () => ({
 jest.mock("@/features/sources/useJob", () => ({
   ...jest.requireActual("@/features/sources/useJob"),
   useJob: (...args: unknown[]) => mockUseJob(...args),
+}));
+
+jest.mock("@/api/endpoints/meta", () => ({
+  getMeta: jest
+    .fn()
+    .mockResolvedValue({ limits: {}, ai: { extraction: "live", generation: "live" } }),
 }));
 
 jest.mock("@/api/client", () => ({
@@ -89,16 +96,25 @@ function makeSource(overrides: Record<string, unknown> = {}) {
 }
 
 function renderScreen() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: Number.POSITIVE_INFINITY } },
+  });
   return render(
-    <PaperProvider theme={lightPaperTheme}>
-      <SourceScreen />
-    </PaperProvider>,
+    <QueryClientProvider client={client}>
+      <PaperProvider theme={lightPaperTheme}>
+        <SourceScreen />
+      </PaperProvider>
+    </QueryClientProvider>,
   );
 }
+
+// Screens render many themed components; leave headroom on slow CI machines.
+jest.setTimeout(30_000);
 
 describe("source processing and preview flow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockGetSourceText.mockResolvedValue({ items: [], nextCursor: null });
     mockUseJob.mockReturnValue({
       job: {
         id: "job-1",

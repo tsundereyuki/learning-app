@@ -26,6 +26,13 @@ type Warning = { code: string; message: string; page: number | null };
 
 const QUALITY_RANK: Record<Quality, number> = { good: 0, fair: 1, poor: 2, unreadable: 3 };
 const MIN_USABLE_CHARS = 20;
+/** Warnings that describe the source but do not mean any content was lost. */
+const INFORMATIONAL_WARNINGS = new Set(["EMBEDDED_IMAGES_NOT_ANALYZED"]);
+/** Provider errors that affect every page alike; continuing page by page cannot help. */
+const FATAL_PROVIDER_CODES = new Set(["AI_NOT_CONFIGURED"]);
+const TEXT_EXTRACTION_TIMEOUT_MS = 60_000;
+/** Time budget per OCR'd page (render plus OCR, including provider retries). */
+const OCR_MS_PER_PAGE = 120_000;
 
 /** Mutable accumulator shared by the per-kind extractors. */
 class ExtractionState {
@@ -35,17 +42,20 @@ class ExtractionState {
   readonly pages: RawPageText[] = [];
   readonly pagesFailed: number[] = [];
   readonly warnings: Warning[] = [];
+  /** Most recent page-level failure, reported if no page produced usable text. */
+  lastError: AppError | null = null;
 
   /** Keeps the worst page legibility seen ("good" < "fair" < "poor" < "unreadable"). */
   noteQuality(quality: Quality): void {
     if (QUALITY_RANK[quality] > QUALITY_RANK[this.quality]) this.quality = quality;
   }
 
-  failPage(page: number): void {
-    this.pagesFailed.push(page);
+  failPage(page: number, err?: unknown): void {
+    if (!this.pagesFailed.includes(page)) this.pagesFailed.push(page);
+    if (err instanceof AppError) this.lastError = err;
     this.warnings.push({
       code: "EXTRACTION_PAGE_FAILED",
-      message: `การสกัดข้อความหน้าที่ ${page} ล้มเหลว`,
+      message: `ไม่สามารถอ่านข้อความจากหน้าที่ ${page} ได้`,
       page,
     });
   }
@@ -66,7 +76,8 @@ class ExtractionState {
       );
     } catch (err) {
       if (signal.aborted) throw err;
-      this.failPage(page);
+      if (err instanceof AppError && FATAL_PROVIDER_CODES.has(err.code)) throw err;
+      this.failPage(page, err);
       return;
     }
 
@@ -75,15 +86,16 @@ class ExtractionState {
       this.pagesFailed.push(page);
       this.warnings.push({
         code: "PAGE_UNREADABLE",
-        message: `หน้าที่ ${page} ตัวหนังสือไม่ชัดเจนหรือไม่สามารถอ่านได้`,
+        message: `หน้าที่ ${page} ไม่ชัดเจนหรืออ่านข้อความไม่ได้`,
         page,
       });
     }
 
     const text = result.blocks
       .map((b) => (b.type === "diagram" ? `[แผนภาพ: ${b.text}]` : b.text))
+      .filter((t) => t.trim().length > 0)
       .join("\n\n");
-    this.pages.push({ page, text });
+    if (text) this.pages.push({ page, text });
   }
 }
 
@@ -107,7 +119,7 @@ export async function processSourceJob(
 
   await db
     .update(schema.sources)
-    .set({ status: "processing", updatedAt: new Date() })
+    .set({ status: "processing", error: null, updatedAt: new Date() })
     .where(eq(schema.sources.id, sourceId));
 
   const files = await db
@@ -126,24 +138,7 @@ export async function processSourceJob(
     source.language === "th" || source.language === "en" ? source.language : undefined;
 
   if (source.kind === "images") {
-    state.method = "vision_ocr";
-    state.pagesTotal = files.length;
-    await updateProgress("normalizing_images", 20);
-
-    const provider = getExtractionProvider();
-    for (const [i, file] of files.entries()) {
-      throwIfAborted(signal);
-      const page = i + 1;
-
-      const normalized = await normalizeImage(await storage.getFile(file.storageKey));
-      await storage.saveFile(file.storageKey, normalized.buffer);
-
-      await updateProgress("ocr", Math.round(20 + (60 * page) / files.length), {
-        page,
-        pagesTotal: files.length,
-      });
-      await state.ocrPage(provider, page, normalized.buffer, languageHint, signal);
-    }
+    await extractImages(files, state, languageHint, updateProgress, signal);
   } else if (source.kind === "txt") {
     await updateProgress("extracting_text", 40);
     const decoded = decodeText(await storage.getFile(files[0].storageKey));
@@ -151,13 +146,23 @@ export async function processSourceJob(
   } else if (source.kind === "docx") {
     await updateProgress("extracting_text", 40);
     const fileBytes = await storage.getFile(files[0].storageKey);
-    const docx = await runInSandbox(jobId, 60_000, () => extractDocxText(fileBytes));
+    const docx = await runInSandbox(
+      jobId,
+      TEXT_EXTRACTION_TIMEOUT_MS,
+      () => extractDocxText(fileBytes),
+      signal,
+    );
     state.warnings.push(...docx.warnings);
     state.pages.push({ page: 1, text: docx.text });
   } else if (source.kind === "pdf") {
     await extractPdf(jobId, files[0].storageKey, state, languageHint, updateProgress, signal);
+  } else {
+    throw new AppError("UNSUPPORTED_MEDIA_TYPE", {
+      message: `Unsupported source kind: ${source.kind}`,
+    });
   }
 
+  throwIfAborted(signal);
   await updateProgress("chunking", 85);
 
   const fullText = state.pages
@@ -165,7 +170,10 @@ export async function processSourceJob(
     .join("\n\n")
     .trim();
   if (fullText.length < MIN_USABLE_CHARS) {
-    if (source.kind === "images" && state.quality === "unreadable") {
+    // When every page failed for the same underlying reason (provider outage, missing
+    // renderer), report that reason: it may be retryable, unlike "no content".
+    if (state.lastError && state.pages.length === 0) throw state.lastError;
+    if (state.method !== "direct_text" && state.quality === "unreadable") {
       throw new AppError("IMAGE_UNREADABLE", {
         message: "ภาพไม่ชัดเจนหรือไม่สามารถอ่านข้อความได้",
       });
@@ -178,9 +186,12 @@ export async function processSourceJob(
   const chunks = chunkPages(state.pages, env.CHUNK_TARGET_CHARS, env.CHUNK_OVERLAP_CHARS);
 
   await updateProgress("finalizing", 95);
+  throwIfAborted(signal);
 
   const isPartial =
-    state.pagesFailed.length > 0 || state.warnings.length > 0 || state.quality === "poor";
+    state.pagesFailed.length > 0 ||
+    state.quality === "poor" ||
+    state.warnings.some((w) => !INFORMATIONAL_WARNINGS.has(w.code));
   const failed = new Set(state.pagesFailed);
   const pagesExtracted = state.pages.filter((p) => p.page === null || !failed.has(p.page)).length;
 
@@ -212,7 +223,7 @@ export async function processSourceJob(
           quality: state.quality,
           pagesTotal: state.pagesTotal,
           pagesExtracted,
-          pagesFailed: state.pagesFailed,
+          pagesFailed: [...state.pagesFailed].sort((a, b) => a - b),
           warnings: state.warnings,
         },
         error: null,
@@ -222,6 +233,43 @@ export async function processSourceJob(
   });
 
   return { sourceId };
+}
+
+async function extractImages(
+  files: { storageKey: string }[],
+  state: ExtractionState,
+  languageHint: "th" | "en" | undefined,
+  updateProgress: UpdateProgress,
+  signal: AbortSignal,
+): Promise<void> {
+  state.method = "vision_ocr";
+  state.pagesTotal = files.length;
+  await updateProgress("normalizing_images", 20);
+
+  const provider = getExtractionProvider();
+  for (const [i, file] of files.entries()) {
+    throwIfAborted(signal);
+    const page = i + 1;
+
+    let image: Uint8Array;
+    try {
+      const normalized = await normalizeImage(await storage.getFile(file.storageKey));
+      image = normalized.buffer;
+      // Keep the normalized copy so retries and previews use the oriented, stripped image.
+      await storage.saveFile(file.storageKey, image);
+    } catch (err) {
+      // One bad photo should not sink the whole set.
+      if (!(err instanceof AppError)) throw err;
+      state.failPage(page, err);
+      continue;
+    }
+
+    await updateProgress("ocr", Math.round(20 + (60 * page) / files.length), {
+      page,
+      pagesTotal: files.length,
+    });
+    await state.ocrPage(provider, page, image, languageHint, signal);
+  }
 }
 
 async function extractPdf(
@@ -235,7 +283,12 @@ async function extractPdf(
   await updateProgress("extracting_text", 30);
 
   const fileBytes = await storage.getFile(storageKey);
-  const pdf = await runInSandbox(jobId, 60_000, () => parsePdfText(fileBytes, env.MAX_PDF_PAGES));
+  const pdf = await runInSandbox(
+    jobId,
+    TEXT_EXTRACTION_TIMEOUT_MS,
+    () => parsePdfText(fileBytes, env.MAX_PDF_PAGES),
+    signal,
+  );
   state.pagesTotal = pdf.totalPageCount;
   state.method = pdf.isAllImageOnly ? "vision_ocr" : pdf.isHybrid ? "hybrid" : "direct_text";
 
@@ -246,52 +299,70 @@ async function extractPdf(
       page: null,
     });
     for (const p of pdf.pages) {
-      state.pages.push({ page: p.pageNumber, text: p.text });
+      if (p.text) state.pages.push({ page: p.pageNumber, text: p.text });
     }
     return;
   }
 
-  // Vision OCR or hybrid: text-layer pages are used as-is (hybrid only); image-only pages are
-  // rendered and OCR'd, up to OCR_PAGE_CAP.
+  // Vision OCR or hybrid: text-layer pages are used as-is (hybrid only); pages without a usable
+  // text layer are rendered and OCR'd, up to OCR_PAGE_CAP of them.
+  const ocrTargets: number[] = [];
+  let skippedByCap = 0;
+  for (const p of pdf.pages) {
+    if (!p.isImageOnly) {
+      state.pages.push({ page: p.pageNumber, text: p.text });
+    } else if (ocrTargets.length < env.OCR_PAGE_CAP) {
+      ocrTargets.push(p.pageNumber);
+    } else {
+      skippedByCap++;
+    }
+  }
+  if (pdf.pages.some((p) => p.isGarbled)) {
+    state.warnings.push({
+      code: "PDF_TEXT_LAYER_UNREADABLE",
+      message: "ข้อความบางหน้าใน PDF ใช้ฟอนต์ที่อ่านไม่ได้ จึงอ่านจากภาพของหน้าแทน",
+      page: null,
+    });
+  }
+
   const provider = getExtractionProvider();
   const filePath = storage.getFilePath(storageKey);
-  let skippedByCap = false;
+  const ocrBudgetMs = Math.max(180_000, ocrTargets.length * OCR_MS_PER_PAGE);
 
-  await runInSandbox(jobId, 180_000, async (tempDir) => {
-    for (const pdfPage of pdf.pages) {
-      throwIfAborted(signal);
-      const page = pdfPage.pageNumber;
+  await runInSandbox(
+    jobId,
+    ocrBudgetMs,
+    async (tempDir, sandboxSignal) => {
+      for (const [i, page] of ocrTargets.entries()) {
+        throwIfAborted(sandboxSignal);
+        await updateProgress("ocr", Math.round(30 + (50 * (i + 1)) / ocrTargets.length), {
+          page,
+          pagesTotal: pdf.totalPageCount,
+        });
 
-      if (state.method === "hybrid" && !pdfPage.isImageOnly) {
-        state.pages.push({ page, text: pdfPage.text });
-        continue;
+        let image: Uint8Array;
+        try {
+          image = await renderPdfPageToJpeg(filePath, page, tempDir, 150, 30_000, sandboxSignal);
+        } catch (err) {
+          if (sandboxSignal.aborted) throw err;
+          state.failPage(page, err);
+          continue;
+        }
+        await state.ocrPage(provider, page, image, languageHint, sandboxSignal);
       }
-      if (page > env.OCR_PAGE_CAP) {
-        skippedByCap = true;
-        continue;
-      }
+    },
+    signal,
+  );
 
-      await updateProgress("ocr", Math.round(30 + (50 * page) / pdf.totalPageCount), {
-        page,
-        pagesTotal: pdf.totalPageCount,
-      });
+  // Keep page order stable for chunking when text-layer and OCR pages are interleaved.
+  state.pages.sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
 
-      let image: Uint8Array;
-      try {
-        image = await renderPdfPageToJpeg(filePath, page, tempDir);
-      } catch {
-        state.failPage(page);
-        continue;
-      }
-      await state.ocrPage(provider, page, image, languageHint, signal);
-    }
-  });
-
-  if (skippedByCap) {
+  if (skippedByCap > 0) {
+    const firstSkipped = pdf.pages.filter((p) => p.isImageOnly)[env.OCR_PAGE_CAP]?.pageNumber;
     state.warnings.push({
       code: "OCR_PAGE_CAP",
-      message: `ระบบวิเคราะห์หน้าเอกสารถึงหน้าที่ ${env.OCR_PAGE_CAP} หน้าถัดไปถูกข้าม`,
-      page: env.OCR_PAGE_CAP + 1,
+      message: `อ่านหน้าที่เป็นภาพได้สูงสุด ${env.OCR_PAGE_CAP} หน้า ข้ามไป ${skippedByCap} หน้า`,
+      page: firstSkipped ?? null,
     });
   }
 }

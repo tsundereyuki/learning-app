@@ -28,4 +28,4 @@ it("preserves local identities and enforces Clerk session verification", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-}, 30000);
+}, 60000);

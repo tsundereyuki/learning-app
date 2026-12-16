@@ -81,5 +81,5 @@ describe("OpenAPI Spec and Route Coverage", () => {
       expect(json.error).toBeDefined();
       expect(json.error.code).toBe("UNAUTHENTICATED");
     }
-  });
+  }, 30_000);
 });

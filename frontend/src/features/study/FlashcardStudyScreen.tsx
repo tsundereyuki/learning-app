@@ -1,215 +1,221 @@
-import { completeStudySession, submitFlashcardAnswer } from "@/api/endpoints/study";
-import type { CardRating, FlashcardsContent } from "@/api/types";
+import type { FlashcardsContent, Material } from "@/api/types";
 import { useAuth } from "@/auth/AuthProvider";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { FlashCard } from "@/components/ui/FlashCard";
 import { RatingButtons } from "@/components/ui/RatingButtons";
 import { Text } from "@/components/ui/Typography";
+import { LoadingView } from "@/features/materials/components/LoadingView";
+import { goBackOr } from "@/features/materials/navigation";
 import i18n from "@/i18n";
-import { haptics } from "@/lib/haptics";
-import { useAppTheme as useTheme } from "@/theme/useAppTheme";
+import { type AppTheme, useAppTheme } from "@/theme/useAppTheme";
 import { useThemedStyles } from "@/theme/useThemedStyles";
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useRef, useState } from "react";
-import { Modal, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { createStyles } from "./FlashcardStudyScreen.styles";
+import { useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { StudyCompleteView } from "./StudyCompleteView";
+import { StudyFrame } from "./components/StudyFrame";
+import { StudyProgressBar } from "./components/StudyProgressBar";
+import { ratingTiles } from "./studyDisplay";
+import { tallyRatings } from "./studyScore";
+import { useFlashcardSession } from "./useFlashcardSession";
 import { useStudySession } from "./useStudySession";
 
 export default function FlashcardStudyScreen() {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles, theme);
   const { isAuthenticated } = useAuth();
   const { materialId } = useLocalSearchParams<{ materialId: string }>();
-  const { material, sessionId, loading, error, reload } = useStudySession(materialId, "flashcards");
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [submitting, setSubmitting] = useState(false);
-  const submittingRef = useRef(false);
-  const [submitError, setSubmitError] = useState<unknown>(null);
-  const [showExitConfirm, setShowExitConfirm] = useState(false);
-  const [completed, setCompleted] = useState(false);
-
-  const cards = (material?.content as FlashcardsContent | undefined)?.cards ?? [];
-
-  const handleRating = useCallback(
-    async (rating: CardRating) => {
-      if (!sessionId || submittingRef.current || currentIndex >= cards.length) return;
-      submittingRef.current = true;
-      setSubmitting(true);
-      setSubmitError(null);
-      try {
-        await submitFlashcardAnswer(sessionId, { itemId: cards[currentIndex].id, rating });
-        const nextIndex = currentIndex + 1;
-        if (nextIndex >= cards.length) {
-          await completeStudySession(sessionId);
-          setCompleted(true);
-        } else {
-          setCurrentIndex(nextIndex);
-        }
-        haptics.light();
-      } catch (cause) {
-        // Keep the current card so the student can rate it again.
-        setSubmitError(cause);
-      } finally {
-        submittingRef.current = false;
-        setSubmitting(false);
-      }
-    },
-    [sessionId, currentIndex, cards],
-  );
-
-  const handleExit = useCallback(() => {
-    if (completed || currentIndex === 0) {
-      router.back();
-    } else {
-      setShowExitConfirm(true);
-    }
-  }, [completed, currentIndex]);
-
-  const confirmExit = useCallback(() => {
-    setShowExitConfirm(false);
-    router.back();
-  }, []);
+  const session = useStudySession(materialId, "flashcards");
 
   if (!isAuthenticated) return null;
 
-  const renderHeader = (title: string, closable = true) => (
-    <View style={styles.header}>
-      {closable ? (
-        <TouchableOpacity
-          style={styles.closeButton}
-          onPress={handleExit}
-          accessibilityLabel={i18n.t("common.close")}
-        >
-          <Text style={[{ color: theme.colors.onSurfaceVariant, fontSize: 20 }]}>✕</Text>
-        </TouchableOpacity>
-      ) : (
-        <View style={{ width: 40 }} />
-      )}
-      <Text style={[{ color: theme.colors.onSurface }, styles.headerTitle]} numberOfLines={2}>
-        {title}
-      </Text>
-      <View style={{ width: 40 }} />
-    </View>
+  const leave = () => goBackOr(materialId ? `/material/${materialId}` : "/");
+  const eyebrow = i18n.t("material.flashcardsTitle");
+
+  if (session.loading) {
+    return (
+      <StudyFrame eyebrow={eyebrow} onClose={leave}>
+        <LoadingView />
+      </StudyFrame>
+    );
+  }
+
+  if (session.error || !session.material || !session.sessionId) {
+    return (
+      <StudyFrame eyebrow={eyebrow} onClose={leave}>
+        <View style={layout.centered}>
+          <ErrorState error={session.error ?? "errors.GENERIC_FALLBACK"} onRetry={session.reload} />
+        </View>
+      </StudyFrame>
+    );
+  }
+
+  const cards = (session.material.content as FlashcardsContent | undefined)?.cards ?? [];
+  if (cards.length === 0) {
+    return (
+      <StudyFrame eyebrow={eyebrow} title={session.material.title} onClose={leave}>
+        <EmptyState
+          title={i18n.t("study.emptyFlashcards")}
+          actionLabel={i18n.t("study.backToMaterial")}
+          onAction={leave}
+        />
+      </StudyFrame>
+    );
+  }
+
+  return (
+    <FlashcardSession
+      key={session.sessionId}
+      material={session.material}
+      sessionId={session.sessionId}
+      onLeave={leave}
+      onRestart={session.reload}
+    />
   );
+}
 
-  const screenStyle = [{ backgroundColor: theme.colors.background }, styles.container];
+function FlashcardSession({
+  material,
+  sessionId,
+  onLeave,
+  onRestart,
+}: {
+  material: Material;
+  sessionId: string;
+  onLeave: () => void;
+  onRestart: () => void;
+}) {
+  const theme = useAppTheme();
+  const styles = useThemedStyles(createStyles, theme);
+  const cards = (material.content as FlashcardsContent).cards;
+  const study = useFlashcardSession(sessionId, cards);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const eyebrow = i18n.t("material.flashcardsTitle");
 
-  if (loading) {
+  const handleClose = () => {
+    if (study.phase === "done" || study.answeredCount === 0) onLeave();
+    else setConfirmExit(true);
+  };
+
+  if (study.phase === "done") {
+    const tally = tallyRatings(Object.values(study.ratings));
     return (
-      <SafeAreaView style={screenStyle}>
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.loading")}</Text>
+      <StudyFrame eyebrow={eyebrow} title={material.title} onClose={onLeave}>
+        <StudyCompleteView
+          title={i18n.t("study.flashcardsDoneTitle")}
+          summary={i18n.t("study.flashcardsDoneSummary", { count: study.answeredCount })}
+          tiles={ratingTiles(theme, tally)}
+          primaryAction={{ label: i18n.t("common.done"), onPress: onLeave, testID: "study-done" }}
+          secondaryActions={[
+            { label: i18n.t("study.studyAgain"), onPress: onRestart, testID: "study-again" },
+            {
+              label: i18n.t("study.reviewSession"),
+              onPress: () => router.replace(`/study/result/${sessionId}`),
+            },
+          ]}
+        />
+      </StudyFrame>
+    );
+  }
+
+  if (study.phase === "finishing" || study.phase === "finishFailed") {
+    return (
+      <StudyFrame eyebrow={eyebrow} title={material.title} onClose={onLeave}>
+        <View style={styles.centered}>
+          {study.phase === "finishing" ? (
+            <LoadingView label={i18n.t("study.finishing")} />
+          ) : (
+            <ErrorState error={study.error} onRetry={study.retryFinish} />
+          )}
         </View>
-      </SafeAreaView>
+      </StudyFrame>
     );
   }
 
-  if (error) {
-    return (
-      <SafeAreaView style={screenStyle}>
-        {renderHeader(i18n.t("material.flashcardsTitle"))}
-        <ErrorState error={error} onRetry={reload} />
-      </SafeAreaView>
-    );
-  }
-
-  if (!material || !sessionId || cards.length === 0) {
-    return (
-      <SafeAreaView style={screenStyle}>
-        {renderHeader(i18n.t("material.flashcardsTitle"))}
-        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-          <Text style={[{ color: theme.colors.onSurfaceVariant }]}>{i18n.t("common.error")}</Text>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  if (completed) {
-    return (
-      <SafeAreaView style={screenStyle}>
-        {renderHeader(i18n.t("study.completedTitle"), false)}
-        <StudyCompleteView summary={i18n.t("material.cardsCount", { count: cards.length })} />
-      </SafeAreaView>
-    );
-  }
-
-  const currentCard = cards[currentIndex];
-  const progress = (currentIndex + 1) / cards.length;
-  const cardsRemaining = i18n.t("study.cardsRemaining", {
-    count: cards.length - currentIndex - 1,
+  const progressLabel = i18n.t("study.cardProgress", {
+    current: study.index + 1,
+    total: study.total,
   });
 
   return (
-    <SafeAreaView style={screenStyle}>
-      {renderHeader(material.title)}
+    <StudyFrame eyebrow={eyebrow} title={material.title} onClose={handleClose}>
+      <StudyProgressBar completed={study.index} total={study.total} label={progressLabel} />
 
-      <View style={styles.progressBar}>
-        <View
-          style={[
-            styles.progressFill,
-            { backgroundColor: theme.colors.primary, width: `${progress * 100}%` },
-          ]}
-        />
-      </View>
-      <Text style={[styles.progressText, { color: theme.colors.onSurfaceVariant }]}>
-        {cardsRemaining}
-      </Text>
-
-      <View style={styles.cardContainer}>
-        <FlashCard card={currentCard} sourceId={material.sourceId} style={{ minHeight: 320 }} />
+      <View style={styles.cardArea}>
+        {study.card ? (
+          <FlashCard card={study.card} sourceId={material.sourceId} style={styles.card} />
+        ) : null}
       </View>
 
-      {submitError ? <ErrorState error={submitError} /> : null}
-
-      {submitting ? (
-        <View style={styles.dueInfo}>
-          <Text style={[{ color: theme.colors.onSurface }, styles.dueText]}>
-            {i18n.t("study.feedbackLoading")}
-          </Text>
-        </View>
-      ) : (
-        <RatingButtons onRate={handleRating} />
-      )}
-
-      <Modal
-        visible={showExitConfirm}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowExitConfirm(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={[styles.modalTitle, { color: theme.colors.onSurface }]}>
-              {i18n.t("common.close")}
-            </Text>
-            <Text style={[styles.modalText, { color: theme.colors.onSurface }]}>
-              {cardsRemaining} {i18n.t("common.cancel")}?
-            </Text>
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={styles.modalButtonCancel}
-                onPress={() => setShowExitConfirm(false)}
-                activeOpacity={0.9}
-              >
-                <Text style={[{ color: theme.colors.onSurface }, styles.modalButtonTextCancel]}>
-                  {i18n.t("common.cancel")}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.modalButtonConfirm}
-                onPress={confirmExit}
-                activeOpacity={0.9}
-              >
-                <Text style={[{ color: theme.colors.onSurface }, styles.modalButtonTextConfirm]}>
-                  {i18n.t("common.close")}
-                </Text>
-              </TouchableOpacity>
-            </View>
+      <View style={styles.footer}>
+        {study.error ? <ErrorState error={study.error} style={styles.inlineError} /> : null}
+        <Text style={styles.prompt}>{i18n.t("study.ratingQuestion")}</Text>
+        {study.submitting ? (
+          <View style={styles.submitting}>
+            <ActivityIndicator color={theme.colors.primary} />
           </View>
-        </View>
-      </Modal>
-    </SafeAreaView>
+        ) : (
+          <RatingButtons onRate={study.rate} disabled={study.submitting} />
+        )}
+      </View>
+
+      <ConfirmDialog
+        visible={confirmExit}
+        title={i18n.t("study.exitTitle")}
+        message={i18n.t("study.exitMessage")}
+        confirmLabel={i18n.t("study.exitConfirm")}
+        cancelLabel={i18n.t("study.keepStudying")}
+        onConfirm={() => {
+          setConfirmExit(false);
+          onLeave();
+        }}
+        onCancel={() => setConfirmExit(false)}
+      />
+    </StudyFrame>
   );
 }
+
+const layout = StyleSheet.create({
+  centered: {
+    flex: 1,
+    justifyContent: "center",
+    padding: 20,
+  },
+});
+
+const createStyles = (theme: AppTheme) =>
+  StyleSheet.create({
+    centered: {
+      flex: 1,
+      justifyContent: "center",
+      padding: 20,
+    },
+    cardArea: {
+      flex: 1,
+      paddingHorizontal: 20,
+      paddingVertical: 8,
+    },
+    card: {
+      flex: 1,
+    },
+    footer: {
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 8,
+      gap: 10,
+    },
+    inlineError: {
+      padding: 12,
+    },
+    prompt: {
+      fontSize: 13,
+      fontWeight: "500",
+      textAlign: "center",
+      color: theme.colors.onSurfaceVariant,
+    },
+    submitting: {
+      minHeight: 56,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+  });

@@ -1,3 +1,4 @@
+import { tokens } from "@/theme/tokens";
 import type { AppTheme } from "@/theme/useAppTheme";
 import { StyleSheet } from "react-native";
 
@@ -5,78 +6,65 @@ export const createStyles = (theme: AppTheme) =>
   StyleSheet.create({
     container: {
       flex: 1,
-      paddingHorizontal: 28,
-      paddingVertical: 40,
-      justifyContent: "center",
+      backgroundColor: theme.colors.background,
+      paddingHorizontal: tokens.layout.screenPadding,
     },
-    title: {
-      fontSize: 28,
-      fontWeight: "700",
-      textAlign: "center",
-      marginBottom: 10,
-      lineHeight: 36,
-    },
-    subtitle: {
-      fontSize: 16,
-      textAlign: "center",
-      marginBottom: 40,
-      lineHeight: 24,
-    },
-    step: {
+    topBar: {
+      minHeight: 48,
       flexDirection: "row",
-      alignItems: "flex-start",
-      marginBottom: 24,
-      gap: 14,
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingTop: tokens.spacing.sm,
     },
-    stepNumber: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
+    body: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
+    },
+    illustration: {
+      width: 128,
+      height: 128,
+      borderRadius: tokens.radii["3xl"],
       backgroundColor: theme.colors.primaryContainer,
       alignItems: "center",
       justifyContent: "center",
-      flexShrink: 0,
+      marginBottom: tokens.spacing["3xl"],
     },
-    stepNumberText: {
-      fontSize: 16,
-      fontWeight: "700",
-      color: theme.colors.primary,
+    counter: {
+      marginBottom: tokens.spacing.sm,
+      textTransform: "uppercase",
     },
-    stepText: {
-      flex: 1,
+    title: {
+      textAlign: "center",
+      color: theme.colors.onBackground,
     },
-    stepTitle: {
-      fontSize: 17,
-      fontWeight: "700",
-      lineHeight: 26,
+    description: {
+      marginTop: tokens.spacing.md,
+      textAlign: "center",
     },
-    stepDescription: {
-      fontSize: 15,
-      lineHeight: 22,
-      marginTop: 2,
+    footer: {
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
+      paddingBottom: tokens.spacing["2xl"],
+      gap: tokens.spacing["2xl"],
     },
     dots: {
       flexDirection: "row",
       justifyContent: "center",
-      gap: 8,
-      marginBottom: 24,
+      gap: tokens.spacing.sm,
     },
     dot: {
       width: 8,
       height: 8,
-      borderRadius: 4,
+      borderRadius: tokens.radii.full,
       backgroundColor: theme.colors.outlineVariant,
     },
     dotActive: {
+      width: 24,
       backgroundColor: theme.colors.primary,
-      width: 22,
-    },
-    buttonGroup: {
-      flexDirection: "row",
-      gap: 12,
-      marginTop: 24,
-    },
-    button: {
-      flex: 1,
     },
   });

@@ -8,21 +8,28 @@ export interface NormalizedImage {
   height: number;
 }
 
+const MAX_INPUT_PIXELS = 50_000_000;
+
+/**
+ * Prepares an uploaded image for OCR: decodes it (rejecting corrupt files and decompression
+ * bombs), applies EXIF orientation, bounds the long edge, and re-encodes as JPEG without metadata.
+ */
 export async function normalizeImage(
   input: Uint8Array,
   maxLongEdge = 2048,
   quality = 85,
 ): Promise<NormalizedImage> {
   try {
-    const image = sharp(input);
+    // Phone photos are often slightly malformed; only give up on real decode errors.
+    const image = sharp(input, { failOn: "error" });
     const metadata = await image.metadata();
 
     if (!metadata.width || !metadata.height) {
       throw new AppError("FILE_CORRUPT", { message: "Cannot decode image dimensions" });
     }
 
-    // Decompression bomb protection: cap total pixels at 50 Megapixels
-    if (metadata.width * metadata.height > 50_000_000) {
+    // Decompression bomb protection: cap total pixels.
+    if (metadata.width * metadata.height > MAX_INPUT_PIXELS) {
       throw new AppError("FILE_TOO_LARGE", {
         message: "Image pixel dimensions exceed maximum allowed limit (50 MP)",
       });

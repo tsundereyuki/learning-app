@@ -8,6 +8,7 @@ import { lightPaperTheme } from "@/theme/paperTheme";
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import React from "react";
+import { Keyboard } from "react-native";
 import { PaperProvider } from "react-native-paper";
 
 const mockGetSource = jest.fn();
@@ -98,6 +99,12 @@ let mockIsJobError = false;
 describe("generate flow", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    // The Jest preset's Keyboard mock returns no subscription; KeyboardAvoidingView removes it on unmount.
+    jest
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation(
+        () => ({ remove: jest.fn() }) as unknown as ReturnType<typeof Keyboard.addListener>,
+      );
     mockJob = null;
     mockJobError = null;
     mockIsJobError = false;
@@ -167,6 +174,53 @@ describe("generate flow", () => {
       "true_false",
       "short_answer",
     ]);
+  });
+
+  it("lets the quiz question count be changed", async () => {
+    mockCreateMaterial.mockResolvedValue({ job: { id: "job-2", status: "queued" } });
+
+    await renderScreen("quiz");
+    await waitFor(() => expect(screen.getByTestId("generate-submit")).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId("generate-quiz-count-plus"));
+    await fireEvent.press(screen.getByTestId("generate-quiz-count-plus"));
+    await fireEvent.press(screen.getByTestId("generate-submit"));
+
+    await waitFor(() => expect(mockCreateMaterial).toHaveBeenCalledTimes(1));
+    expect(mockCreateMaterial.mock.calls[0][0].options.count).toBe(12);
+  });
+
+  it("switches the material type inside the sheet", async () => {
+    mockCreateMaterial.mockResolvedValue({ job: { id: "job-2", status: "queued" } });
+
+    await renderScreen("summary");
+    await waitFor(() => expect(screen.getByTestId("generate-submit")).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId("generate-type-flashcards"));
+    await fireEvent.press(screen.getByTestId("generate-submit"));
+
+    await waitFor(() => expect(mockCreateMaterial).toHaveBeenCalledTimes(1));
+    expect(mockCreateMaterial.mock.calls[0][0].type).toBe("flashcards");
+  });
+
+  it("blocks an invalid page range and sends a valid one", async () => {
+    mockCreateMaterial.mockResolvedValue({ job: { id: "job-2", status: "queued" } });
+
+    await renderScreen("summary");
+    await waitFor(() => expect(screen.getByTestId("generate-submit")).toBeTruthy());
+
+    await fireEvent.changeText(screen.getByTestId("generate-page-from"), "3");
+    await fireEvent.changeText(screen.getByTestId("generate-page-to"), "9");
+    expect(screen.getByText(i18n.t("generate.pageRangeInvalid", { count: 3 }))).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("generate-submit"));
+    expect(mockCreateMaterial).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(screen.getByTestId("generate-page-from"), "2");
+    await fireEvent.changeText(screen.getByTestId("generate-page-to"), "3");
+    await fireEvent.press(screen.getByTestId("generate-submit"));
+
+    await waitFor(() => expect(mockCreateMaterial).toHaveBeenCalledTimes(1));
+    expect(mockCreateMaterial.mock.calls[0][0].options.pageRange).toEqual({ from: 2, to: 3 });
   });
 
   it("opens the material once the generation job succeeded", async () => {

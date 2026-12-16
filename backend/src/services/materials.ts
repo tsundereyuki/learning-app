@@ -1,10 +1,28 @@
-import { and, desc, eq, ilike, lt } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, lt } from "drizzle-orm";
 import { getDb, schema } from "../db/client.ts";
 import { AppError } from "../lib/errors.ts";
 import { sha256 } from "../lib/hash.ts";
 import { generateId } from "../lib/ids.ts";
 import { checkAndIncrementGenerationQuota } from "./quota.ts";
-import { pageLimit, parseDateCursor, toMaterialSummary } from "./serializers.ts";
+import {
+  containsPattern,
+  pageLimit,
+  parseDateCursor,
+  requireTitle,
+  toMaterialSummary,
+} from "./serializers.ts";
+
+/** JSON with object keys sorted, so equal options always produce the same dedupe key. */
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`).join(",")}}`;
+  }
+  return JSON.stringify(value ?? null);
+}
 
 export class MaterialService {
   public async createMaterial(params: {
@@ -37,50 +55,50 @@ export class MaterialService {
       throw new AppError("SOURCE_NOT_READY", { message: "Source is not ready for generation" });
     }
 
-    // 3. Deduplication check: same user, source, type, normalized options
-    const normalizedOptions = JSON.stringify(options || {});
-    const dedupeKey = sha256(`${userId}:${sourceId}:${type}:${normalizedOptions}`);
+    // 3. Deduplicate (same user, source, type and options), charge quota and enqueue as one
+    // atomic step, so concurrent identical requests produce a single job and a single charge.
+    const dedupeKey = sha256(`${userId}:${sourceId}:${type}:${stableStringify(options ?? {})}`);
 
-    const existingJobs = await db
-      .select()
-      .from(schema.jobs)
-      .where(and(eq(schema.jobs.userId, userId), eq(schema.jobs.dedupeKey, dedupeKey)));
+    return db.transaction(async (tx) => {
+      const [activeJob] = await tx
+        .select()
+        .from(schema.jobs)
+        .where(
+          and(
+            eq(schema.jobs.userId, userId),
+            eq(schema.jobs.dedupeKey, dedupeKey),
+            inArray(schema.jobs.status, ["queued", "running"]),
+          ),
+        )
+        .limit(1);
+      if (activeJob) return { job: activeJob };
 
-    const activeJob = existingJobs.find((j) => j.status === "queued" || j.status === "running");
-    if (activeJob) {
-      return { job: activeJob };
-    }
+      await checkAndIncrementGenerationQuota(userId);
 
-    // 4. Increment generation quota
-    await checkAndIncrementGenerationQuota(userId);
-
-    // 5. Enqueue job
-    const jobId = generateId();
-    const jobType = `generate_${type}` as any;
-
-    const [job] = await db
-      .insert(schema.jobs)
-      .values({
-        id: jobId,
-        userId,
-        type: jobType,
-        status: "queued",
-        stage: "preparing_context",
-        progress: 0,
-        attempt: 0,
-        maxAttempts: 3,
-        dedupeKey,
-        payload: {
-          sourceId,
+      const [job] = await tx
+        .insert(schema.jobs)
+        .values({
+          id: generateId(),
           userId,
-          type,
-          title,
-          options,
-        },
-      })
-      .returning();
+          type: `generate_${type}`,
+          status: "queued",
+          stage: "preparing_context",
+          progress: 0,
+          attempt: 0,
+          maxAttempts: 3,
+          dedupeKey,
+          payload: {
+            sourceId,
+            userId,
+            type,
+            title: title?.trim() || undefined,
+            options: options ?? {},
+          },
+        })
+        .returning();
 
-    return { job };
+      return { job };
+    });
   }
 
   public async getMaterial(userId: string, materialId: string) {
@@ -107,7 +125,7 @@ export class MaterialService {
     const db = getDb();
 
     const updates: Record<string, any> = { updatedAt: new Date() };
-    if (title !== undefined) updates.title = title.trim();
+    if (title !== undefined) updates.title = requireTitle(title);
     if (isSaved !== undefined) updates.isSaved = isSaved;
 
     const [updated] = await db
@@ -146,8 +164,8 @@ export class MaterialService {
     if (params.saved !== undefined) {
       conditions.push(eq(schema.materials.isSaved, params.saved));
     }
-    if (params.q) {
-      conditions.push(ilike(schema.materials.title, `%${params.q.trim()}%`));
+    if (params.q?.trim()) {
+      conditions.push(ilike(schema.materials.title, containsPattern(params.q)));
     }
     if (params.cursor) {
       conditions.push(lt(schema.materials.createdAt, parseDateCursor(params.cursor)));
@@ -172,7 +190,9 @@ export class MaterialService {
   public async deleteMaterial(userId: string, materialId: string) {
     await this.getMaterial(userId, materialId); // verify ownership
     // Study sessions, answers and card progress cascade with the material.
-    await getDb().delete(schema.materials).where(eq(schema.materials.id, materialId));
+    await getDb()
+      .delete(schema.materials)
+      .where(and(eq(schema.materials.id, materialId), eq(schema.materials.userId, userId)));
   }
 
   public async getFlashcardProgress(userId: string, materialId: string) {
@@ -194,24 +214,26 @@ export class MaterialService {
     const progressMap = new Map(existingProgress.map((p) => [p.cardId, p]));
     const now = new Date().toISOString();
 
-    const items = cards.map((c: any) => {
-      const prog = progressMap.get(c.id);
-      if (prog) {
+    const items = cards
+      .filter((c: any) => c && typeof c.id === "string")
+      .map((c: any) => {
+        const prog = progressMap.get(c.id);
+        if (prog) {
+          return {
+            cardId: prog.cardId,
+            dueAt: prog.dueAt.toISOString(),
+            box: prog.box,
+            lastRating: prog.lastRating,
+          };
+        }
+        // Unreviewed card returns dueAt = now, box = 1
         return {
-          cardId: prog.cardId,
-          dueAt: prog.dueAt.toISOString(),
-          box: prog.box,
-          lastRating: prog.lastRating,
+          cardId: c.id,
+          dueAt: now,
+          box: 1,
+          lastRating: null,
         };
-      }
-      // Unreviewed card returns dueAt = now, box = 1
-      return {
-        cardId: c.id,
-        dueAt: now,
-        box: 1,
-        lastRating: null,
-      };
-    });
+      });
 
     return { items };
   }

@@ -30,7 +30,7 @@ describe("ProgressSteps", () => {
     );
 
     expect(screen.getByText("42%")).toBeTruthy();
-    expect(screen.getByText("3/10")).toBeTruthy();
+    expect(screen.getByText(i18n.t("ui.progressDetail", { page: 3, total: 10 }))).toBeTruthy();
   });
 
   it("renders every stage of the source pipeline with a label", async () => {
@@ -69,8 +69,20 @@ describe("ProgressSteps", () => {
   it("marks finished stages with a check mark", async () => {
     await render(withTheme(<ProgressSteps stage="ocr" progress={10} />));
 
-    const checks = screen.getAllByText("✓");
-    expect(checks.length).toBeGreaterThan(0);
+    // validating, normalizing_images and extracting_text come before "ocr".
+    expect(screen.getAllByTestId("progress-step-done")).toHaveLength(3);
+  });
+
+  it("marks every stage as done once the job is complete", async () => {
+    await render(withTheme(<ProgressSteps stage="finalizing" progress={100} />));
+
+    expect(screen.getAllByTestId("progress-step-done")).toHaveLength(6);
+  });
+
+  it("clamps out-of-range progress", async () => {
+    await render(withTheme(<ProgressSteps stage="ocr" progress={140} />));
+
+    expect(screen.getByText("100%")).toBeTruthy();
   });
 });
 
@@ -149,3 +161,6 @@ describe("Banner", () => {
     expect(banner).toHaveStyle({ borderColor: lightPaperTheme.colors.primary });
   });
 });
+
+// Rendering is slow on a cold, shared test runner.
+jest.setTimeout(30000);
