@@ -66,7 +66,11 @@ PKCE/state before activating a session.
 
 Only Expo Go uses Expo's redirect helper for an `exp://` callback. Development
 and production currently allow `exp://192.168.1.39:8081/--/auth/callback` for Expo Go
-testing. Update that exact allowlist entry when Metro's host/port changes. The old
+testing. Update that exact allowlist entry when Metro's host/port changes. For Expo
+Go over a USB cable (`bun run android:usb`, which runs `adb reverse tcp:8081 tcp:8081`
+and `expo start --localhost`), the callback is `exp://127.0.0.1:8081/--/auth/callback`;
+allowlist it in both instances as well. In development the app logs the exact
+redirect URL (`Clerk Expo Go redirect URL: ...`) when sign-in starts. The old
 `thaistudy://auth/callback` entry can remain for previously installed APKs. Browser
 cancellation does not sign in a user.
 
